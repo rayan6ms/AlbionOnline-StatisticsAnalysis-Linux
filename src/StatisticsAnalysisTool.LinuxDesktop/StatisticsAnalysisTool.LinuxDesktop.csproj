@@ -1,0 +1,99 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <Version>10.0.6</Version>
+    <AssemblyVersion>10.0.0.0</AssemblyVersion>
+    <FileVersion>10.0.6.0</FileVersion>
+    <InformationalVersion>10.0.6</InformationalVersion>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Controls.ItemsRepeater" Version="12.0.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
+    <PackageReference Include="FontAwesome5" Version="2.1.11" GeneratePathProperty="true" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" Version="2.1.0-dev-798" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StatisticAnalysisTool.Extractor\StatisticAnalysisTool.Extractor.csproj" />
+    <ProjectReference Include="..\StatisticsAnalysisTool.ApplicationCore\StatisticsAnalysisTool.ApplicationCore.csproj" />
+    <ProjectReference Include="..\StatisticsAnalysisTool.LinuxIpc\StatisticsAnalysisTool.LinuxIpc.csproj" />
+    <ProjectReference Include="..\StatisticsAnalysisTool.Network\StatisticsAnalysisTool.Network.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\bg01.png" Link="Assets\bg01.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\sat-icon.png" Link="Assets\sat-icon.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ava_chest.png" Link="Assets\ava_chest.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\static_chest.png" Link="Assets\static_chest.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\green_glow.png" Link="Assets\green_glow.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\blue_glow.png" Link="Assets\blue_glow.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\purple_glow.png" Link="Assets\purple_glow.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\gold_glow.png" Link="Assets\gold_glow.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\repair_cross.png" Link="Assets\repair_cross.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\preparation_folder.png" Link="Assets\preparation_folder.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\preparation_folder_steam.png" Link="Assets\preparation_folder_steam.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\heart.png" Link="Assets\heart.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ko-fi-icon.png" Link="Assets\ko-fi-icon.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ko-fi-qrcode.png" Link="Assets\ko-fi-qrcode.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\paypal-QR-Code.png" Link="Assets\paypal-QR-Code.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\dungeon.png" Link="Assets\dungeon.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\gem_level*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\bag.png" Link="Assets\bag.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\brecilien_standing_coin.png" Link="Assets\brecilien_standing_coin.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\mists_dungeon.png" Link="Assets\mists_dungeon.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\abyssal_depths.png" Link="Assets\abyssal_depths.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\shiny_*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\butterfly_*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\book_oblique.png" Link="Assets\book_oblique.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\chest_locked.png" Link="Assets\chest_locked.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\checkpoint.png" Link="Assets\checkpoint.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\pickaxe*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\map_*_icon.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\seal_*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\hellgate.png" Link="Assets\hellgate.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\currupted_dungeon.png" Link="Assets\currupted_dungeon.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ancient_lands_portal_small.png" Link="Assets\ancient_lands_portal_small.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\MiniMapMarker\*.png" Link="Assets\MiniMapMarker\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\skull*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\loggingcomparator_description01.jpg" Link="Assets\loggingcomparator_description01.jpg" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\siphoned_energy_description01.jpg" Link="Assets\siphoned_energy_description01.jpg" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\loot_cpmparator_slot_*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(PkgFontAwesome5)\lib\uap10.0\FontAwesome5.UWP\Fonts\Font Awesome 5 Brands-Regular-400.otf" Link="Assets\Fonts\Font Awesome 5 Brands-Regular-400.otf" />
+    <AvaloniaResource Include="$(PkgFontAwesome5)\lib\uap10.0\FontAwesome5.UWP\Fonts\Font Awesome 5 Free-Regular-400.otf" Link="Assets\Fonts\Font Awesome 5 Free-Regular-400.otf" />
+    <AvaloniaResource Include="$(PkgFontAwesome5)\lib\uap10.0\FontAwesome5.UWP\Fonts\Font Awesome 5 Free-Solid-900.otf" Link="Assets\Fonts\Font Awesome 5 Free-Solid-900.otf" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\Navigation\*.png" Link="Assets\Navigation\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\fame.png" Link="Resources\fame.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\silver.png" Link="Resources\silver.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\zone.png" Link="Resources\zone.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\crown.png" Link="Resources\crown.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\satchel.png" Link="Resources\satchel.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\shields.png" Link="Resources\shields.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\factioncoin_*.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\factionflag_*.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\respec.png" Link="Resources\respec.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\might.png" Link="Resources\might.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\favor.png" Link="Resources\favor.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\*_banner.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="Compatibility\Resources\chest_close_*.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\shrine_*.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\boss.png" Link="Resources\boss.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\book.png" Link="Resources\book.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\Trash.png" Link="Resources\Trash.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\alert_window_background.jpg" Link="Resources\alert_window_background.jpg" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\DonationIcon\*.png" Link="Resources\DonationIcon\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Localization\localization.json" Link="Localization\localization.json" />
+    <Content Include="..\StatisticsAnalysisTool\Sounds\alert*.wav" Link="Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\StatisticsAnalysisTool\Sounds\deathalert*.wav" Link="Sounds\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Compatibility\Sounds\dungeon_closed.wav" Link="Sounds\dungeon_closed.wav" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
