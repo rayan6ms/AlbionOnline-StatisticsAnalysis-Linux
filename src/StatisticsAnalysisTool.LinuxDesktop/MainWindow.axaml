@@ -1,0 +1,660 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+        xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.MainWindow"
+        Title="AlbionOnline - StatisticsAnalysisTool"
+        Icon="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/sat-icon.png"
+        Width="1000"
+        Height="550"
+        MinWidth="1000"
+        MinHeight="500"
+        WindowDecorations="None"
+        CanResize="True"
+        Background="#1E2126">
+  <Window.Resources>
+    <DataTemplate x:Key="ChestCategoryTemplate">
+      <StackPanel MinWidth="200" Margin="20,5">
+        <TextBlock Text="{Binding DisplayName}"
+                   Foreground="#E9EDF1"
+                   FontSize="16"
+                   HorizontalAlignment="Center" />
+        <ItemsControl ItemsSource="{Binding Rarities}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Width="45" Margin="5,0">
+                <Grid Width="40" Height="45">
+                  <Image Source="{Binding GlowSource}"
+                         Width="40"
+                         Height="40"
+                         Opacity="0.4"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+                  <Image Source="{Binding IconSource}"
+                         Width="{Binding IconSize}"
+                         Height="{Binding IconSize}"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding Last7Days}" Classes="ChestNumber" />
+                <TextBlock Text="{Binding Last30Days}" Classes="ChestNumber" />
+                <TextBlock Text="{Binding Last365Days}" Classes="ChestNumber" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="Border.TopBar">
+      <Setter Property="Background" Value="#800D0F11" />
+    </Style>
+    <Style Selector="TextBlock.WindowTitle">
+      <Setter Property="Foreground" Value="#edf2f5" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.HeaderTitle">
+      <Setter Property="Foreground" Value="#9fbfd2" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,3,0" />
+    </Style>
+    <Style Selector="TextBlock.HeaderValue">
+      <Setter Property="Foreground" Value="#edf2f5" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.StatusTitle">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="TextBlock.StatusText">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.WindowButton">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+    <Style Selector="TabControl.MainTabs">
+      <Setter Property="TabStripPlacement" Value="Left" />
+      <Setter Property="Margin" Value="0,90,0,40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Vertical" />
+        </ItemsPanelTemplate>
+      </Setter>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="Auto,*" ClipToBounds="True">
+            <Border Grid.Column="0" Background="Transparent">
+              <DockPanel>
+                <Button DockPanel.Dock="Top"
+                        Width="{Binding NavigationMenuWidth}"
+                        Height="30"
+                        Margin="0,0,0,4"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderBrush="#677683"
+                        BorderThickness="0,0,0,1"
+                        Foreground="#3498DB"
+                        FontSize="20"
+                        Content="{Binding NavigationToggleGlyph}"
+                        Command="{Binding ToggleNavigationCommand}"
+                        AutomationProperties.Name="Toggle navigation menu" />
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                  <ItemsPresenter Name="PART_ItemsPresenter"
+                                  ItemsPanel="{TemplateBinding ItemsPanel}"
+                                  Margin="2,0" />
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="1">
+              <ContentPresenter Name="PART_SelectedContentHost"
+                                Content="{TemplateBinding SelectedContent}"
+                                ContentTemplate="{TemplateBinding SelectedContentTemplate}"
+                                Padding="{TemplateBinding Padding}" />
+            </Border>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="Width" Value="{Binding NavigationMenuWidth}" />
+      <Setter Property="Foreground" Value="#677683" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Margin="0,2" Background="Transparent" ColumnDefinitions="14,42,*">
+            <StackPanel Grid.Column="0" Width="14">
+              <Border x:Name="SelectedPipe"
+                      IsVisible="False"
+                      Background="#2280BF"
+                      Width="2"
+                      Height="26"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center"
+                      Margin="10,7,0,0" />
+            </StackPanel>
+            <Image x:Name="HeaderIcon"
+                   Grid.Column="1"
+                   Source="{TemplateBinding Tag}"
+                   Width="24"
+                   Height="24"
+                   IsVisible="{Binding IsNavigationMenuClosed}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+            <TextBlock x:Name="HeaderText"
+                       Grid.Column="1"
+                       Grid.ColumnSpan="2"
+                       Text="{TemplateBinding Header}"
+                       IsVisible="{Binding IsNavigationMenuOpen}"
+                       Foreground="#677683"
+                       FontSize="16"
+                       Height="40"
+                       VerticalAlignment="Center"
+                       Margin="9,0,0,0"
+                       TextWrapping="NoWrap" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabItem:pointerover /template/ TextBlock#HeaderText">
+      <Setter Property="Foreground" Value="#CBD4DC" />
+    </Style>
+    <Style Selector="TabItem:selected /template/ TextBlock#HeaderText">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+    <Style Selector="TabItem:selected /template/ Border#SelectedPipe">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.Panel">
+      <Setter Property="Background" Value="#CC1A1D21" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Border.StatCell">
+      <Setter Property="Background" Value="#1E2126" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="MinHeight" Value="54" />
+    </Style>
+    <Style Selector="TextBlock.SectionTitle">
+      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="Light" />
+    </Style>
+    <Style Selector="TextBlock.MetricLabel">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.MetricValue">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,3,0,0" />
+    </Style>
+    <Style Selector="ComboBox.GatheringCombo">
+      <Setter Property="Width" Value="180" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Margin" Value="5" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+      <Setter Property="Background" Value="#444F5A" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#1E2126" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+      <Setter Property="BorderBrush" Value="#3498DB" />
+    </Style>
+    <Style Selector="Button.FooterLink">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Margin" Value="5,0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.FooterLink:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+    <Style Selector="Button.GatheringButton">
+      <Setter Property="Width" Value="200" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Margin" Value="5,0,0,4" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.PlaceholderTitle">
+      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.PlaceholderBody">
+      <Setter Property="Foreground" Value="#CBD4DC" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Image.DashboardIcon">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Border.DashboardSectionHeader">
+      <Setter Property="Background" Value="#16191C" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Margin" Value="0,10,0,0" />
+    </Style>
+    <Style Selector="Button.DashboardSectionHeader">
+      <Setter Property="Background" Value="#16191C" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Margin" Value="0,10,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.DashboardSectionHeader:pointerover">
+      <Setter Property="Background" Value="#1B2024" />
+    </Style>
+    <Style Selector="TextBlock.ChestNumber">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="26" />
+      <Setter Property="FontWeight" Value="Light" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ChestPeriodLabel">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="TextBlock.SettingsSection">
+      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.SettingsLabel">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBox.SettingsField">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+      <Setter Property="Padding" Value="7,2" />
+    </Style>
+    <Style Selector="Button.SettingsAction">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Padding" Value="10,1" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Border Width="960"
+            Height="398"
+            Opacity="0.2"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top">
+      <Border.Background>
+        <ImageBrush Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/bg01.png" Stretch="Fill" />
+      </Border.Background>
+    </Border>
+
+    <Border Classes="TopBar"
+            Height="90"
+            VerticalAlignment="Top"
+            PointerPressed="Header_PointerPressed"
+            ToolTip.Tip="{Binding DiagnosticSummary}">
+      <Grid>
+        <StackPanel Margin="35,0,280,0"
+                    Height="38"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Orientation="Horizontal">
+          <TextBlock Classes="WindowTitle"
+                     Text="AlbionOnline - STATISTICS ANALYSIS TOOL"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Margin="10,38,280,0"
+                    Height="20"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Orientation="Horizontal">
+          <TextBlock Classes="HeaderTitle"
+                     Text="{Binding Translations.Username, StringFormat={}{0}: }"
+                     IsVisible="{Binding IsCharacterDetected}" />
+          <TextBlock Classes="HeaderValue"
+                     Text="{Binding CurrentCharacterName}"
+                     IsVisible="{Binding IsCharacterDetected}" />
+          <TextBlock Classes="HeaderValue"
+                     Text=" | "
+                     IsVisible="{Binding IsLocationDetected}" />
+          <TextBlock Classes="HeaderTitle"
+                     Text="{Binding Translations.CurrentMap, StringFormat={}{0}: }"
+                     IsVisible="{Binding IsLocationDetected}" />
+          <TextBlock Classes="HeaderValue"
+                     Text="{Binding CurrentMapName}"
+                     IsVisible="{Binding IsLocationDetected}" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding SessionElapsed}"
+                   Margin="0,38,5,0"
+                   Height="20"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Top"
+                   Foreground="#E9EDF1"
+                   FontSize="14"
+                   FontWeight="Bold" />
+
+        <StackPanel Margin="0,4,90,0"
+                    MinWidth="170"
+                    Height="82"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top">
+          <TextBlock Classes="StatusTitle" Text="{Binding Translations.Status}" />
+          <StackPanel Height="14" Orientation="Horizontal">
+            <Ellipse Width="8" Height="8" Margin="0,3,5,0" Fill="{Binding InGameStatusBrush}" />
+            <TextBlock Classes="StatusText" Text="{Binding InGameStatusText}" Foreground="{Binding InGameStatusBrush}" />
+          </StackPanel>
+          <StackPanel Height="14" Orientation="Horizontal">
+            <Ellipse Width="8" Height="8" Margin="0,3,5,0" Fill="{Binding ServerStatusBrush}" />
+            <TextBlock Classes="StatusText" Text="{Binding ServerStatusText}" Foreground="{Binding ServerStatusBrush}" />
+          </StackPanel>
+          <StackPanel Height="14" Orientation="Horizontal">
+            <Ellipse Width="8" Height="8" Margin="0,3,5,0" Fill="{Binding CharacterStatusBrush}" />
+            <TextBlock Classes="StatusText" Text="{Binding CharacterStatusText}" Foreground="{Binding CharacterStatusBrush}" />
+          </StackPanel>
+          <StackPanel Height="14" Orientation="Horizontal">
+            <Ellipse Width="8" Height="8" Margin="0,3,5,0" Fill="{Binding LocationStatusBrush}" />
+            <TextBlock Classes="StatusText" Text="{Binding LocationStatusText}" Foreground="{Binding LocationStatusBrush}" />
+          </StackPanel>
+        </StackPanel>
+
+        <Button Classes="WindowButton"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Content="×"
+                AutomationProperties.Name="Close"
+                Click="CloseButton_Click" />
+        <Button Classes="WindowButton"
+                Margin="0,0,28,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Content="□"
+                AutomationProperties.Name="Maximize or restore"
+                Click="MaximizeButton_Click" />
+        <Button Classes="WindowButton"
+                Margin="0,0,58,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Content="—"
+                AutomationProperties.Name="Minimize"
+                Click="MinimizeButton_Click" />
+
+        <ProgressBar Height="1"
+                     Minimum="0"
+                     Maximum="100"
+                     Value="0"
+                     VerticalAlignment="Bottom" />
+      </Grid>
+    </Border>
+
+    <TabControl Classes="MainTabs"
+                SelectedIndex="{Binding InitialTabIndex, Mode=OneTime}">
+      <TabItem Header="{Binding Translations.Dashboard}"
+               Tag="{Binding Navigation[Dashboard]}"
+               IsVisible="{Binding IsDashboardTabVisible}">
+        <local:DashboardControl x:Name="DashboardTabControl"
+                                DataContext="{Binding DashboardPanel}" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.ItemSearch}"
+               Tag="{Binding Navigation[ItemSearch]}"
+               IsVisible="{Binding IsItemSearchTabVisible}">
+        <local:ItemSearchControl DataContext="{Binding ItemSearchPanel}" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.Logging}"
+               Tag="{Binding Navigation[Logging]}"
+               IsVisible="{Binding IsLoggingTabVisible}">
+        <local:LoggingControl DataContext="{Binding LoggingPanel}" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.Dungeons}"
+               Tag="{Binding Navigation[Dungeons]}"
+               IsVisible="{Binding IsDungeonsTabVisible}">
+        <local:DungeonControl DataContext="{Binding DungeonsPanel}" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.DamageMeter}"
+               Tag="{Binding Navigation[DamageMeter]}"
+               IsVisible="{Binding IsDamageMeterTabVisible}">
+        <local:DamageMeterControl
+            DataContext="{Binding DamageMeterPanel}"
+            OpenExtendedDamageMeterRequested="OpenExtendedDamageMeterRequested" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.TradeMonitoring}"
+               Tag="{Binding Navigation[TradeMonitoring]}"
+               IsVisible="{Binding IsTradeMonitoringTabVisible}">
+        <local:TradeControl DataContext="{Binding TradePanel}" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.Gathering}"
+               Tag="{Binding Navigation[Gathering]}"
+               IsVisible="{Binding IsGatheringTabVisible}">
+        <local:GatheringControl x:Name="GatheringTabControl"
+                                DataContext="{Binding GatheringPanel}" />
+      </TabItem>
+      <TabItem Header="{Binding Translations.Crafting}"
+               Tag="{Binding Navigation[Crafting]}"
+               IsVisible="{Binding IsCraftingTabVisible}">
+        <Border Classes="Panel" Margin="0">
+          <local:CraftingControl x:Name="CraftingControl"
+                                 DataContext="{Binding CraftingPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.Party}"
+               Tag="{Binding Navigation[Party]}"
+               IsVisible="{Binding IsPartyTabVisible}">
+        <Border Classes="Panel" Margin="0">
+          <local:PartyControl x:Name="PartyControl"
+                              DataContext="{Binding PartyPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.Guild}"
+               Tag="{Binding Navigation[Guild]}"
+               IsVisible="{Binding IsGuildTabVisible}">
+        <Border Classes="Panel" Margin="0">
+          <local:GuildControl x:Name="GuildControl"
+                              DataContext="{Binding GuildPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.StorageHistory}"
+               Tag="{Binding Navigation[StorageHistory]}"
+               IsVisible="{Binding IsStorageHistoryTabVisible}">
+        <Border Classes="Panel" Margin="0">
+          <local:StorageHistoryControl x:Name="StorageHistoryControl"
+                                       DataContext="{Binding StorageHistoryPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.MapHistory}"
+               Tag="{Binding Navigation[MapHistory]}"
+               IsVisible="{Binding IsMapHistoryTabVisible}">
+        <Border Classes="Panel" Margin="0">
+          <local:MapHistoryControl x:Name="MapHistoryControl"
+                                   DataContext="{Binding MapHistoryPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.PlayerInformation}"
+               Tag="{Binding Navigation[PlayerInformation]}"
+               IsVisible="{Binding IsPlayerInformationTabVisible}">
+        <Border Classes="Panel" Margin="0">
+          <local:PlayerInformationControl x:Name="PlayerInformationControl"
+                                          DataContext="{Binding PlayerInformationPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.Donations}"
+               Tag="{Binding Navigation[Donations]}">
+        <Border Classes="Panel" Margin="0">
+          <local:DonationControl x:Name="DonationsControl"
+                                 DataContext="{Binding DonationsPanel}"
+                                 ExternalLinkRequested="DonationControl_ExternalLinkRequested" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.Thanks}"
+               Tag="{Binding Navigation[Thanks]}">
+        <Border Classes="Panel" Margin="0">
+          <local:ThanksControl x:Name="ThanksControl"
+                               DataContext="{Binding ThanksPanel}" />
+        </Border>
+      </TabItem>
+      <TabItem Header="{Binding Translations.Settings}"
+               Tag="{Binding Navigation[Settings]}">
+        <Border Classes="Panel" Margin="0">
+          <local:SettingsControl x:Name="SettingsControl"
+                                 DataContext="{Binding SettingsPanel}"
+                                 GameFolderRequested="SettingsGameFolder_PointerPressed"
+                                 PrepareGameDataRequested="SettingsPrepareGameData_Click"
+                                 CheckCaptureSetupRequested="SettingsCaptureStatus_Click"
+                                 CheckForUpdateRequested="SettingsCheckForUpdate_Click"
+                                 OpenToolDirectoryRequested="SettingsOpenToolDirectory_Click"
+                                 OpenUserDataDirectoryRequested="SettingsOpenUserDataDirectory_Click"
+                                 BackupNowRequested="SettingsBackupNow_Click"
+                                 OpenDebugConsoleRequested="SettingsOpenDebugConsole_Click"
+                                 SaveRequested="SettingsSave_Click" />
+        </Border>
+      </TabItem>
+    </TabControl>
+
+    <Border Height="40" VerticalAlignment="Bottom">
+      <Grid Height="30"
+            Margin="10,0,20,10"
+            VerticalAlignment="Bottom">
+        <Label Content="Made by Triky313"
+               Foreground="#E9EDF1"
+               FontSize="14"
+               Padding="0"
+               Margin="0,0,0,14"
+               Height="24"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Bottom"
+               VerticalContentAlignment="Bottom" />
+        <Label Content="{Binding FooterVersionText}"
+               Foreground="{Binding FooterVersionBrush}"
+               ToolTip.Tip="{Binding FooterUpdateMessage}"
+               FontSize="14"
+               Padding="0"
+               Height="24"
+               Cursor="Arrow"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Bottom"
+               VerticalContentAlignment="Bottom"
+               PointerPressed="FooterVersion_PointerPressed" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+          <Button Classes="FooterLink"
+                  Tag="{Binding FooterGitHubUrl}"
+                  ToolTip.Tip="GitHub"
+                  AutomationProperties.Name="Open project on GitHub"
+                  Click="FooterLink_Click">
+            <TextBlock Text="&#xF09B;"
+                       FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                       FontSize="22"
+                       Foreground="{Binding $parent[Button].Foreground}"
+                       TextAlignment="Center" />
+          </Button>
+          <Button Classes="FooterLink"
+                  Tag="{Binding FooterDiscordUrl}"
+                  ToolTip.Tip="Discord"
+                  AutomationProperties.Name="Open Discord community"
+                  Click="FooterLink_Click">
+            <TextBlock Text="&#xF392;"
+                       FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                       FontSize="22"
+                       Foreground="{Binding $parent[Button].Foreground}"
+                       TextAlignment="Center" />
+          </Button>
+          <Button Classes="FooterLink"
+                  Tag="{Binding FooterDonateUrl}"
+                  ToolTip.Tip="PayPal"
+                  AutomationProperties.Name="Donate with PayPal"
+                  Click="FooterLink_Click">
+            <TextBlock Text="&#xF1ED;"
+                       FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                       FontSize="22"
+                       Foreground="{Binding $parent[Button].Foreground}"
+                       TextAlignment="Center" />
+          </Button>
+          <Button Classes="FooterLink"
+                  Tag="{Binding FooterPatreonUrl}"
+                  ToolTip.Tip="Patreon"
+                  AutomationProperties.Name="Open Patreon"
+                  Click="FooterLink_Click">
+            <TextBlock Text="&#xF3D9;"
+                       FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                       FontSize="22"
+                       Foreground="{Binding $parent[Button].Foreground}"
+                       TextAlignment="Center" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
