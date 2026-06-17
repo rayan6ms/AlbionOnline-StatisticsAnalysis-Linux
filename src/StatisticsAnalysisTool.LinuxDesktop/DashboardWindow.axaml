@@ -1,0 +1,316 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.DashboardWindow"
+        Title="{Binding Translations.Title}"
+        Width="650"
+        Height="500"
+        MinWidth="600"
+        MinHeight="450"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        CanResize="True"
+        Background="#1E2126">
+  <Window.Resources>
+    <DataTemplate x:Key="ChestCategoryTemplate">
+      <StackPanel MinWidth="200" Margin="20,5">
+        <TextBlock Text="{Binding DisplayName}" Foreground="#E9EDF1" FontSize="16" HorizontalAlignment="Center" />
+        <ItemsControl ItemsSource="{Binding Rarities}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Width="45" Margin="5,0">
+                <Grid Width="40" Height="45">
+                  <Image Source="{Binding GlowSource}" Width="40" Height="40" Opacity="0.4"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Image Source="{Binding IconSource}" Width="{Binding IconSize}" Height="{Binding IconSize}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding Last7Days}" Classes="ChestNumber" />
+                <TextBlock Text="{Binding Last30Days}" Classes="ChestNumber" />
+                <TextBlock Text="{Binding Last365Days}" Classes="ChestNumber" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+      <Setter Property="BorderBrush" Value="#3498DB" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#1E2126" />
+    </Style>
+    <Style Selector="Image.DashboardIcon">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ChestNumber">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="26" />
+      <Setter Property="FontWeight" Value="Light" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ChestPeriodLabel">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.WindowButton">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="33,*" Background="#1E2126" PointerPressed="Window_PointerPressed">
+    <Grid Grid.Row="0" Background="#1A1D21" ColumnDefinitions="*,28,28,28">
+      <TextBlock Grid.Column="0"
+                 Text="{Binding Translations.Title}"
+                 Margin="8,0,0,0"
+                 FontSize="16"
+                 FontWeight="Bold"
+                 VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="WindowButton" Content="—" AutomationProperties.Name="Minimize" Click="MinimizeButton_Click" />
+      <Button Grid.Column="2" Classes="WindowButton" Content="□" AutomationProperties.Name="Maximize or restore" Click="MaximizeButton_Click" />
+      <Button Grid.Column="3" Classes="WindowButton" Content="×" AutomationProperties.Name="Close" Click="CloseButton_Click" />
+      <Border Grid.ColumnSpan="4" Height="1" Background="#323B43" VerticalAlignment="Bottom" Margin="5,0" />
+    </Grid>
+
+    <ScrollViewer Grid.Row="1">
+      <StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10" Spacing="20">
+          <StackPanel Margin="10,0">
+            <Image Classes="DashboardIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png"
+                   ToolTip.Tip="{Binding Translations.Fame}" />
+            <TextBlock Text="{Binding FameGained}" FontSize="16" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding FamePerHour}" FontSize="16" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Margin="10,0">
+            <Image Classes="DashboardIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
+                   ToolTip.Tip="{Binding Translations.Silver}" />
+            <TextBlock Text="{Binding SilverGained}" FontSize="16" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding SilverPerHour}" FontSize="16" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Margin="10,0">
+            <Image Classes="DashboardIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/respec.png"
+                   ToolTip.Tip="{Binding Translations.ReSpec}" />
+            <TextBlock Text="{Binding ReSpecGained}" FontSize="16" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding ReSpecPerHour}" FontSize="16" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Margin="10,0">
+            <Image Classes="DashboardIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/might.png"
+                   ToolTip.Tip="{Binding Translations.Might}" />
+            <TextBlock Text="{Binding MightGained}" FontSize="16" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding MightPerHour}" FontSize="16" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Margin="10,0">
+            <Image Classes="DashboardIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/favor.png"
+                   ToolTip.Tip="{Binding Translations.Favor}" />
+            <TextBlock Text="{Binding FavorGained}" FontSize="16" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding FavorPerHour}" FontSize="16" HorizontalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Height="4" Background="#16191C" />
+        <StackPanel Margin="3" HorizontalAlignment="Center" Spacing="10">
+          <Grid ColumnDefinitions="160,160,160" ColumnSpacing="20" HorizontalAlignment="Center">
+            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding Translations.SoloKills}" FontSize="24" FontWeight="Bold" Foreground="#3498DB" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding SoloKillsToday}" FontSize="32" FontWeight="Light" Foreground="#3498DB" />
+                <TextBlock Text="{Binding Translations.TodaySuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding SoloKillsThisWeek}" FontSize="32" FontWeight="Light" Foreground="#3498DB" />
+                <TextBlock Text="{Binding Translations.WeekSuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding SoloKillsThisMonth}" FontSize="32" FontWeight="Light" Foreground="#3498DB" />
+                <TextBlock Text="{Binding Translations.MonthSuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+              <TextBlock Text="{Binding Translations.Kills}" FontSize="24" FontWeight="Bold" Foreground="#3498DB" HorizontalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding KillsToday}" FontSize="32" FontWeight="Light" Foreground="#3498DB" />
+                <TextBlock Text="{Binding Translations.TodaySuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding KillsThisWeek}" FontSize="32" FontWeight="Light" Foreground="#3498DB" />
+                <TextBlock Text="{Binding Translations.WeekSuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding KillsThisMonth}" FontSize="32" FontWeight="Light" Foreground="#3498DB" />
+                <TextBlock Text="{Binding Translations.MonthSuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding Translations.Deaths}" FontSize="24" FontWeight="Bold" Foreground="#E74C3C" />
+                <TextBlock Text="*" FontSize="14" Foreground="#7C8A96" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding DeathsToday}" FontSize="32" FontWeight="Light" Foreground="#E74C3C" />
+                <TextBlock Text="{Binding Translations.TodaySuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding DeathsThisWeek}" FontSize="32" FontWeight="Light" Foreground="#E74C3C" />
+                <TextBlock Text="{Binding Translations.WeekSuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding DeathsThisMonth}" FontSize="32" FontWeight="Light" Foreground="#E74C3C" />
+                <TextBlock Text="{Binding Translations.MonthSuffix}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+          <Grid Width="520" ColumnDefinitions="400,100" RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Text="{Binding Translations.AverageItemPowerWhenKilling}" FontSize="14" FontWeight="Light" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding AverageItemPowerWhenKilling}" FontSize="24" FontWeight="Light" Foreground="#3498DB" />
+            <TextBlock Grid.Row="1" Text="{Binding Translations.AverageItemPowerOfTheKilledEnemies}" FontSize="14" FontWeight="Light" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AverageItemPowerOfKilledEnemies}" FontSize="24" FontWeight="Light" Foreground="#3498DB" />
+            <TextBlock Grid.Row="2" Text="{Binding Translations.AverageItemPowerWhenDying}" FontSize="14" FontWeight="Light" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AverageItemPowerWhenDying}" FontSize="24" FontWeight="Light" Foreground="#E74C3C" />
+          </Grid>
+          <StackPanel Width="520">
+            <TextBlock Text="{Binding Translations.DataFromAlbionOnlineServersFootnote}" FontSize="12" Foreground="#7C8A96" />
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{Binding Translations.LastUpdatePrefix}" FontSize="12" Foreground="#7C8A96" />
+              <TextBlock Text="{Binding KillDeathLastUpdate}" FontSize="12" Foreground="#7C8A96" />
+            </StackPanel>
+            <TextBlock Text="{Binding KillDeathStatus}" FontSize="11" Foreground="#A9B5C1" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Height="4" Background="#16191C" Margin="0,2" />
+        <StackPanel HorizontalAlignment="Center">
+          <Grid ColumnDefinitions="90,Auto" HorizontalAlignment="Center">
+            <StackPanel Grid.Column="0" Margin="0,77,8,0">
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last7Days}" />
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last30Days}" />
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last365Days}" />
+            </StackPanel>
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding ChestRowOne}" ItemTemplate="{StaticResource ChestCategoryTemplate}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Grid>
+          <Grid ColumnDefinitions="90,Auto" HorizontalAlignment="Center">
+            <StackPanel Grid.Column="0" Margin="0,77,8,0">
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last7Days}" />
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last30Days}" />
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last365Days}" />
+            </StackPanel>
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding ChestRowTwo}" ItemTemplate="{StaticResource ChestCategoryTemplate}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Grid>
+          <Grid ColumnDefinitions="90,Auto" HorizontalAlignment="Center">
+            <StackPanel Grid.Column="0" Margin="0,77,8,0">
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last7Days}" />
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last30Days}" />
+              <TextBlock Classes="ChestPeriodLabel" Text="{Binding Translations.Last365Days}" />
+            </StackPanel>
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding ChestRowThree}" ItemTemplate="{StaticResource ChestCategoryTemplate}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Grid>
+        </StackPanel>
+
+        <Border Height="4" Background="#16191C" Margin="0,2" />
+        <Grid Margin="3" ColumnDefinitions="60,350,Auto" RowDefinitions="Auto,Auto" HorizontalAlignment="Center">
+          <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Translations.PaidSilverForReSpecThisSession}"
+                     MinWidth="350" FontSize="18" FontWeight="Light" />
+          <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal">
+            <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="0,0,10,0" />
+            <TextBlock Text="{Binding PaidSilverForReSpec}" MinWidth="100" FontSize="18" FontWeight="Light" Foreground="#E74C3C" />
+          </StackPanel>
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Translations.PaidSilverForReSpecPerHour}"
+                     MinWidth="350" FontSize="18" FontWeight="Light" />
+          <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+            <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="0,0,10,0" />
+            <TextBlock Text="{Binding PaidSilverForReSpecPerHour}" MinWidth="100" FontSize="18" FontWeight="Light" Foreground="#E74C3C" />
+          </StackPanel>
+        </Grid>
+
+        <Border Height="4" Background="#16191C" Margin="0,2" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="3">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/repair_cross.png" Width="50" Height="50" Margin="0,0,10,0" />
+          <Grid ColumnDefinitions="300,Auto" RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Text="{Binding Translations.RepairCostsToday}" MinWidth="300" FontSize="18" FontWeight="Light" />
+            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="0,0,10,0" />
+              <TextBlock Text="{Binding RepairCostsToday}" FontSize="18" FontWeight="Light" Foreground="#E74C3C" />
+            </StackPanel>
+            <TextBlock Grid.Row="1" Text="{Binding Translations.RepairCostsLast7Days}" MinWidth="300" FontSize="18" FontWeight="Light" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="0,0,10,0" />
+              <TextBlock Text="{Binding RepairCostsLast7Days}" FontSize="18" FontWeight="Light" Foreground="#E74C3C" />
+            </StackPanel>
+            <TextBlock Grid.Row="2" Text="{Binding Translations.RepairCostsLast30Days}" MinWidth="300" FontSize="18" FontWeight="Light" />
+            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="0,0,10,0" />
+              <TextBlock Text="{Binding RepairCostsLast30Days}" FontSize="18" FontWeight="Light" Foreground="#E74C3C" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+
+        <Border Height="4" Background="#16191C" Margin="0,2" />
+        <Grid Margin="10,6,10,16" RowDefinitions="Auto,Auto,300">
+          <StackPanel Grid.Row="0" Orientation="Horizontal">
+            <TextBlock Text="{Binding Translations.History}" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <ComboBox Width="180" Height="26" ItemsSource="{Binding DashboardHistoryRanges}" SelectedItem="{Binding SelectedDashboardHistoryRange}">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <ItemsControl Grid.Row="1" Margin="0,10" ItemsSource="{Binding DashboardHistoryFilters}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="#101215" BorderThickness="1" Margin="0,0,8,8" Padding="8,4" Background="#1A1D21">
+                  <StackPanel Orientation="Horizontal">
+                    <Rectangle Width="10" Height="10" Fill="{Binding Brush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <lvc:CartesianChart Grid.Row="2" Series="{Binding DashboardHistorySeries}" XAxes="{Binding DashboardHistoryXAxes}"
+                              TooltipPosition="Center" FindingStrategy="ExactMatchTakeClosest"
+                              LegendPosition="Hidden" Background="Transparent" />
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Window>

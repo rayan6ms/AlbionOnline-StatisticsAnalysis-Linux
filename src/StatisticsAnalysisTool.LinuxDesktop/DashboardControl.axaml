@@ -1,0 +1,1024 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.DashboardControl"
+             Background="Transparent">
+  <UserControl.Styles>
+    <Style Selector="Border.DashCard">
+      <Setter Property="Background" Value="#252A31" />
+      <Setter Property="BorderBrush" Value="#343D48" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="Border.DashInnerCard">
+      <Setter Property="Background" Value="#1E2228" />
+      <Setter Property="BorderBrush" Value="#313944" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Button.DashSectionToggle">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="2,4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.DashSectionToggle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2C333D" />
+    </Style>
+    <Style Selector="TextBlock.DashLabel">
+      <Setter Property="Foreground" Value="#9BA7B4" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="TextBlock.DashSectionTitle">
+      <Setter Property="Foreground" Value="#3498DB" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.DashKpiValue">
+      <Setter Property="Foreground" Value="#F1F5F9" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TabControl.DashInnerTabs > TabItem">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Padding" Value="14,6" />
+      <Setter Property="MinHeight" Value="32" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*" Margin="8" RowSpacing="8">
+    <!-- Top Filter Bar (matches WPF App.TopFilterCard) -->
+    <Border x:Name="DashboardTopFilterCard" Grid.Row="0" Classes="DashCard" Padding="10,8">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,12,2" VerticalAlignment="Center">
+            <TextBlock Classes="DashLabel" Text="{Binding Translations.TimeRange}" VerticalAlignment="Center" />
+            <ComboBox x:Name="DashboardRangeComboBox"
+                      Width="128"
+                      ItemsSource="{Binding ChartRanges}"
+                      SelectedItem="{Binding SelectedChartRange}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,12,2" VerticalAlignment="Center">
+            <TextBlock Classes="DashLabel" Text="{Binding Translations.Content}" VerticalAlignment="Center" />
+            <ComboBox x:Name="DashboardContentComboBox"
+                      Width="160"
+                      ItemsSource="{Binding ContentFilters}"
+                      SelectedItem="{Binding SelectedContentFilter}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,12,2" VerticalAlignment="Center">
+            <TextBlock Classes="DashLabel" Text="{Binding Translations.Session}" VerticalAlignment="Center" />
+            <ComboBox x:Name="DashboardSessionComboBox"
+                      Width="230"
+                      ItemsSource="{Binding SessionFilters}"
+                      SelectedItem="{Binding SelectedSessionFilter}" />
+            <Button x:Name="DashboardDeleteSessionButton"
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    Content="✕"
+                    Command="{Binding DeleteSessionCommand}"
+                    IsEnabled="{Binding CanDeleteSelectedSession}"
+                    ToolTip.Tip="{Binding Translations.DeleteSession}" />
+          </StackPanel>
+
+          <CheckBox x:Name="DashboardResetOnMapChangeCheckBox"
+                    Margin="0,2,12,2"
+                    VerticalAlignment="Center"
+                    Content="{Binding Translations.ResetSessionOnMapChange}"
+                    IsChecked="{Binding ResetOnMapChange}" />
+
+          <Button x:Name="DashboardResetSessionButton"
+                  Height="28"
+                  Margin="0,2,8,2"
+                  Padding="10,0"
+                  Content="{Binding Translations.ResetSession}"
+                  Command="{Binding ResetSessionCommand}" />
+        </WrapPanel>
+
+        <!-- Linux Capture Controls + Extended Dashboard Window Button -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasCaptureControls}">
+            <Button Height="26"
+                    Padding="8,0"
+                    FontSize="11"
+                    Content="{Binding Translations.StartCapture}"
+                    Command="{Binding StartCaptureCommand}" />
+            <Button Height="26"
+                    Padding="8,0"
+                    FontSize="11"
+                    Content="{Binding Translations.StopCapture}"
+                    Command="{Binding StopCaptureCommand}" />
+          </StackPanel>
+          <Button Width="26"
+                  Height="26"
+                  Padding="0"
+                  Content="⛶"
+                  IsVisible="{Binding HasExtendedWindowButton}"
+                  Command="{Binding OpenExtendedWindowCommand}"
+                  AutomationProperties.Name="{Binding Translations.OpenExtendedDashboardWindow}"
+                  ToolTip.Tip="{Binding Translations.OpenExtendedDashboardWindow}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- 5 Inner Tabs matching WPF DashboardControl.xaml -->
+    <TabControl x:Name="DashboardInnerTabs"
+                Grid.Row="1"
+                Classes="DashInnerTabs"
+                SelectedIndex="{Binding SelectedTabIndex}">
+
+      <!-- TAB 1: DASHBOARD OVERVIEW -->
+      <TabItem x:Name="DashboardOverviewTab" Header="{Binding Translations.Dashboard}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,8,4,8">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Foreground="#E67E22"
+                       FontSize="12"
+                       IsVisible="{Binding HasStatusMessage}"
+                       TextWrapping="Wrap" />
+
+            <!-- 6 Summary Metric Cards -->
+            <UniformGrid Columns="3" ColumnSpacing="8" RowSpacing="8">
+              <!-- Fame -->
+              <Border Classes="DashCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding FameCard.Icon}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="DashLabel" Text="{Binding FameCard.Title}" />
+                    <TextBlock x:Name="DashboardFameValueText" Classes="DashKpiValue" Text="{Binding FameCard.FormattedValue}" />
+                    <TextBlock Text="{Binding FameCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding FameCard.DeltaDisplay}" Foreground="{Binding FameCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding FameCard.ComparisonText}" Foreground="#7E8A97" FontSize="11" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- ReSpec -->
+              <Border Classes="DashCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding ReSpecCard.Icon}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="DashLabel" Text="{Binding ReSpecCard.Title}" />
+                    <TextBlock x:Name="DashboardReSpecValueText" Classes="DashKpiValue" Text="{Binding ReSpecCard.FormattedValue}" />
+                    <TextBlock Text="{Binding ReSpecCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding ReSpecCard.DeltaDisplay}" Foreground="{Binding ReSpecCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding ReSpecCard.ComparisonText}" Foreground="#7E8A97" FontSize="11" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Silver -->
+              <Border Classes="DashCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding SilverCard.Icon}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="DashLabel" Text="{Binding SilverCard.Title}" />
+                    <TextBlock x:Name="DashboardSilverValueText" Classes="DashKpiValue" Text="{Binding SilverCard.FormattedValue}" />
+                    <TextBlock Text="{Binding SilverCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding SilverCard.DeltaDisplay}" Foreground="{Binding SilverCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding SilverCard.ComparisonText}" Foreground="#7E8A97" FontSize="11" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Might -->
+              <Border Classes="DashCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding MightCard.Icon}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="DashLabel" Text="{Binding MightCard.Title}" />
+                    <TextBlock x:Name="DashboardMightValueText" Classes="DashKpiValue" Text="{Binding MightCard.FormattedValue}" />
+                    <TextBlock Text="{Binding MightCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding MightCard.DeltaDisplay}" Foreground="{Binding MightCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding MightCard.ComparisonText}" Foreground="#7E8A97" FontSize="11" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Favor -->
+              <Border Classes="DashCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding FavorCard.Icon}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="DashLabel" Text="{Binding FavorCard.Title}" />
+                    <TextBlock x:Name="DashboardFavorValueText" Classes="DashKpiValue" Text="{Binding FavorCard.FormattedValue}" />
+                    <TextBlock Text="{Binding FavorCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding FavorCard.DeltaDisplay}" Foreground="{Binding FavorCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding FavorCard.ComparisonText}" Foreground="#7E8A97" FontSize="11" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Session Time -->
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding SessionTimeCard.Title}" />
+                  <TextBlock x:Name="DashboardSessionTimeText" Classes="DashKpiValue" Text="{Binding SessionTimeCard.FormattedValue}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
+                    <TextBlock Text="{Binding SessionTimeCard.DeltaDisplay}" Foreground="{Binding SessionTimeCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding SessionTimeCard.ComparisonText}" Foreground="#7E8A97" FontSize="11" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <!-- Collapsible Faction Summary Card -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <Button Grid.Column="0" Classes="DashSectionToggle" Command="{Binding ToggleFactionSectionCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding FactionSectionGlyph}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                      <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.Faction}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Image Source="{Binding SelectedFaction.SealIcon}" Width="24" Height="24" />
+                    <ComboBox x:Name="DashboardFactionComboBox"
+                              Width="150"
+                              ItemsSource="{Binding FactionOptions}"
+                              SelectedItem="{Binding SelectedFaction}" />
+                  </StackPanel>
+                </Grid>
+
+                <Grid IsVisible="{Binding IsFactionSectionExpanded}" ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <Border Grid.Column="0" Classes="DashInnerCard">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                      <Image Grid.Column="0" Source="{Binding FactionPointsCard.Icon}" Width="26" Height="26" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Classes="DashLabel" Text="{Binding FactionPointsCard.Title}" />
+                        <TextBlock x:Name="DashboardFactionPointsText" Classes="DashKpiValue" Text="{Binding FactionPointsCard.FormattedValue}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding FactionPointsCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                          <TextBlock Text="{Binding FactionPointsCard.DeltaDisplay}" Foreground="{Binding FactionPointsCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                  <Border Grid.Column="1" Classes="DashInnerCard">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                      <Image Grid.Column="0" Source="{Binding FactionStandingCard.Icon}" Width="26" Height="26" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Classes="DashLabel" Text="{Binding FactionStandingCard.Title}" />
+                        <TextBlock x:Name="DashboardFactionStandingText" Classes="DashKpiValue" Text="{Binding FactionStandingCard.FormattedValue}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding FactionStandingCard.FormattedPerHour}" Foreground="#C8D2DC" FontSize="12" />
+                          <TextBlock Text="{Binding FactionStandingCard.DeltaDisplay}" Foreground="{Binding FactionStandingCard.DeltaColorHex}" FontSize="11" FontWeight="SemiBold" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Collapsible Content Ranking (Top Fame & Top Silver Sources) -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleContentRankingCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding ContentRankingGlyph}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.ContentRanking}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Grid IsVisible="{Binding IsContentRankingExpanded}" ColumnDefinitions="*,*" ColumnSpacing="10">
+                  <!-- Fame Ranking -->
+                  <Border Grid.Column="0" Classes="DashInnerCard">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="{Binding Translations.TopFameSources}" FontWeight="SemiBold" Foreground="#E9EDF1" />
+                        <TextBlock Grid.Column="1" Text="{Binding TotalFameByContentText}" Foreground="#4A90E2" FontWeight="SemiBold" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding FameRankingItems}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid ColumnDefinitions="130,*,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                              <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Foreground="#D8E1E8" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                              <Border Grid.Column="1" Height="8" Background="#2B323B" CornerRadius="4" VerticalAlignment="Center">
+                                <Border HorizontalAlignment="Left" Height="8" Width="{Binding BarWidth}" Background="{Binding BarColorHex}" CornerRadius="4" />
+                              </Border>
+                              <TextBlock Grid.Column="2" Text="{Binding FormattedValue}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Silver Ranking -->
+                  <Border Grid.Column="1" Classes="DashInnerCard">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="{Binding Translations.TopSilverSources}" FontWeight="SemiBold" Foreground="#E9EDF1" />
+                        <TextBlock Grid.Column="1" Text="{Binding TotalSilverByContentText}" Foreground="#F1C40F" FontWeight="SemiBold" />
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding SilverRankingItems}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid ColumnDefinitions="130,*,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                              <TextBlock Grid.Column="0" Text="{Binding DisplayName}" Foreground="#D8E1E8" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                              <Border Grid.Column="1" Height="8" Background="#2B323B" CornerRadius="4" VerticalAlignment="Center">
+                                <Border HorizontalAlignment="Left" Height="8" Width="{Binding BarWidth}" Background="{Binding BarColorHex}" CornerRadius="4" />
+                              </Border>
+                              <TextBlock Grid.Column="2" Text="{Binding FormattedValue}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Collapsible Looted Chests -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleLootedChestsCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding LootedChestsGlyph}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.LootedChests}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <ItemsControl IsVisible="{Binding IsLootedChestsExpanded}" ItemsSource="{Binding LootedChestCards}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Classes="DashInnerCard" Width="210" Margin="0,0,8,8">
+                        <StackPanel Spacing="6">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                            <Image Grid.Column="0" Source="{Binding ContentIcon}" Width="20" Height="20" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Foreground="#E9EDF1" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding TotalText}" Foreground="#F1C40F" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                          </Grid>
+                          <UniformGrid Columns="4" ColumnSpacing="4">
+                            <StackPanel HorizontalAlignment="Center">
+                              <TextBlock Text="C" Foreground="#2ECC71" FontSize="10" HorizontalAlignment="Center" />
+                              <TextBlock Text="{Binding Common}" Foreground="#E9EDF1" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Center">
+                              <TextBlock Text="U" Foreground="#3498DB" FontSize="10" HorizontalAlignment="Center" />
+                              <TextBlock Text="{Binding Uncommon}" Foreground="#E9EDF1" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Center">
+                              <TextBlock Text="R" Foreground="#9B59B6" FontSize="10" HorizontalAlignment="Center" />
+                              <TextBlock Text="{Binding Rare}" Foreground="#E9EDF1" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Center">
+                              <TextBlock Text="L" Foreground="#F1C40F" FontSize="10" HorizontalAlignment="Center" />
+                              <TextBlock Text="{Binding Legendary}" Foreground="#E9EDF1" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            </StackPanel>
+                          </UniformGrid>
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="{Binding DeltaText}" Foreground="{Binding DeltaColorHex}" FontSize="11" />
+                            <TextBlock Grid.Column="1" Text="{Binding AveragePerMapText}" Foreground="#9BA7B4" FontSize="11" />
+                          </Grid>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <!-- Compact Loot Summary Card -->
+            <Border Classes="DashCard">
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.TotalLootedValue}" />
+                  <TextBlock Classes="DashKpiValue" Text="{Binding LootTotalValueText}" />
+                  <TextBlock Text="{Binding LootDeltaText}" Foreground="{Binding LootDeltaColorHex}" FontSize="11" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.AverageLootValue}" />
+                  <TextBlock Classes="DashKpiValue" Text="{Binding LootAverageValueText}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.LootPerHour}" />
+                  <TextBlock Classes="DashKpiValue" Text="{Binding LootPerHourText}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Collapsible Activity / History Chart -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleHistoryChartCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding HistoryChartGlyph}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.ActivityHistoryChart}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <StackPanel IsVisible="{Binding IsHistoryChartExpanded}" Spacing="8">
+                  <ItemsControl ItemsSource="{Binding ChartSeriesFilters}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <CheckBox Margin="0,0,12,4"
+                                  Content="{Binding DisplayName}"
+                                  IsChecked="{Binding IsSelected}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <lvc:CartesianChart x:Name="DashboardHistoryChart"
+                                      Height="220"
+                                      Series="{Binding HistorySeries}"
+                                      XAxes="{Binding HistoryXAxes}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 2: LOOT -->
+      <TabItem x:Name="DashboardLootTab" Header="{Binding Translations.Loot}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,8,4,8">
+          <StackPanel Spacing="10">
+            <UniformGrid Columns="3" ColumnSpacing="8">
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.TotalLootedValue}" />
+                  <TextBlock x:Name="DashboardLootTabTotalText" Classes="DashKpiValue" Text="{Binding LootTotalValueText}" />
+                  <TextBlock Text="{Binding LootDeltaText}" Foreground="{Binding LootDeltaColorHex}" FontSize="11" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.AverageLootValue}" />
+                  <TextBlock Classes="DashKpiValue" Text="{Binding LootAverageValueText}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.LootPerHour}" />
+                  <TextBlock Classes="DashKpiValue" Text="{Binding LootPerHourText}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <!-- Value / Tier / Enchantment Distributions -->
+            <UniformGrid Columns="3" ColumnSpacing="8">
+              <Border Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.ValueDistribution}" />
+                  <ItemsControl ItemsSource="{Binding ValueDistribution}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#D8E1E8" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Text="{Binding CountText}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="2" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" Width="44" TextAlignment="Right" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.TierDistribution}" />
+                  <ItemsControl ItemsSource="{Binding TierDistribution}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#D8E1E8" FontSize="12" FontWeight="SemiBold" />
+                          <Border Grid.Column="1" Height="7" Background="#2B323B" CornerRadius="3" VerticalAlignment="Center">
+                            <Border HorizontalAlignment="Left" Height="7" Width="{Binding BarWidth}" Background="{Binding BarColorHex}" CornerRadius="3" />
+                          </Border>
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Foreground="#F1F5F9" FontSize="12" />
+                          <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" Width="44" TextAlignment="Right" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.EnchantmentDistribution}" />
+                  <ItemsControl ItemsSource="{Binding EnchantmentDistribution}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#D8E1E8" FontSize="12" FontWeight="SemiBold" />
+                          <Border Grid.Column="1" Height="7" Background="#2B323B" CornerRadius="3" VerticalAlignment="Center">
+                            <Border HorizontalAlignment="Left" Height="7" Width="{Binding BarWidth}" Background="{Binding BarColorHex}" CornerRadius="3" />
+                          </Border>
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Foreground="#F1F5F9" FontSize="12" />
+                          <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" Width="44" TextAlignment="Right" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <!-- Top Areas -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.TopAreas}" />
+                <ItemsControl ItemsSource="{Binding TopLootAreas}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*,70,90,90,70,56" ColumnSpacing="8" Margin="0,3">
+                        <Image Grid.Column="0" Source="{Binding Icon}" Width="16" Height="16" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="#E9EDF1" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding ItemCountText}" Foreground="#C8D2DC" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding TotalValueText}" Foreground="#F1C40F" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding LootPerHourText}" Foreground="#9BA7B4" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="5" Text="{Binding LootPerMapText}" Foreground="#9BA7B4" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="6" Text="{Binding ShareText}" Foreground="#3498DB" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <!-- Recent Loot & Most Valuable Items -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+              <Border Grid.Column="0" Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.RecentLoot}" />
+                  <ItemsControl ItemsSource="{Binding RecentLootItems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#E9EDF1" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Text="{Binding TierEnchantText}" Foreground="#9BA7B4" FontSize="11" />
+                          <TextBlock Grid.Column="2" Text="{Binding QuantityText}" Foreground="#C8D2DC" FontSize="11" IsVisible="{Binding ShowQuantity}" />
+                          <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="#F1C40F" FontSize="12" FontWeight="SemiBold" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="1" Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.MostValuableItems}" />
+                  <ItemsControl ItemsSource="{Binding MostValuableLootItems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#E9EDF1" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Text="{Binding TierEnchantText}" Foreground="#9BA7B4" FontSize="11" />
+                          <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="#F1C40F" FontSize="12" FontWeight="SemiBold" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 3: COMBAT -->
+      <TabItem x:Name="DashboardCombatTab" Header="{Binding Translations.Combat}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,8,4,8">
+          <StackPanel Spacing="10">
+            <!-- 6 KPI Strip -->
+            <UniformGrid Columns="6" ColumnSpacing="8">
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.Kills}" />
+                  <TextBlock x:Name="DashboardCombatKillsText" Classes="DashKpiValue" Foreground="#2ECC71" Text="{Binding CombatKillsText}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.Deaths}" />
+                  <TextBlock x:Name="DashboardCombatDeathsText" Classes="DashKpiValue" Foreground="#E74C3C" Text="{Binding CombatDeathsText}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.Knockouts}" />
+                  <TextBlock Classes="DashKpiValue" Foreground="#3498DB" Text="{Binding CombatKnockoutsText}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.KnockedOut}" />
+                  <TextBlock Classes="DashKpiValue" Foreground="#E67E22" Text="{Binding CombatKnockedOutText}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.KillDeathRatio}" />
+                  <TextBlock x:Name="DashboardCombatKdRatioText" Classes="DashKpiValue" Text="{Binding CombatKillDeathRatioText}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="DashCard">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="DashLabel" Text="{Binding Translations.PlayerCorpseLoot}" />
+                  <TextBlock Classes="DashKpiValue" FontSize="15" Foreground="#F1C40F" Text="{Binding CombatPlayerCorpseLootText}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <!-- Top Kill & Death Locations -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+              <Border Grid.Column="0" Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <Button Classes="DashSectionToggle" Command="{Binding ToggleKillLocationsCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding KillLocationsGlyph}" Foreground="#E9EDF1" />
+                      <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.TopKillLocations}" />
+                    </StackPanel>
+                  </Button>
+                  <ItemsControl IsVisible="{Binding IsKillLocationsExpanded}" ItemsSource="{Binding TopKillLocations}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <Image Grid.Column="0" Source="{Binding Icon}" Width="16" Height="16" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="#E9EDF1" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Foreground="#2ECC71" FontWeight="SemiBold" FontSize="12" />
+                          <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" />
+                          <TextBlock Grid.Column="4" Text="{Binding EstimatedLootText}" Foreground="#F1C40F" FontSize="12" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="1" Classes="DashCard">
+                <StackPanel Spacing="6">
+                  <Button Classes="DashSectionToggle" Command="{Binding ToggleDeathLocationsCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding DeathLocationsGlyph}" Foreground="#E9EDF1" />
+                      <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.TopDeathLocations}" />
+                    </StackPanel>
+                  </Button>
+                  <ItemsControl IsVisible="{Binding IsDeathLocationsExpanded}" ItemsSource="{Binding TopDeathLocations}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,3">
+                          <Image Grid.Column="0" Source="{Binding Icon}" Width="16" Height="16" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="#E9EDF1" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Foreground="#E74C3C" FontWeight="SemiBold" FontSize="12" />
+                          <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" />
+                          <TextBlock Grid.Column="4" Text="{Binding EstimatedLootText}" Foreground="#F1C40F" FontSize="12" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <!-- Recent Kills & Deaths -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="6">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleRecentCombatCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding RecentCombatGlyph}" Foreground="#E9EDF1" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.RecentKillsAndDeaths}" />
+                  </StackPanel>
+                </Button>
+                <ItemsControl IsVisible="{Binding IsRecentCombatExpanded}" ItemsSource="{Binding RecentCombatEvents}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="90,90,*,160,90" ColumnSpacing="8" Margin="0,3">
+                        <TextBlock Grid.Column="0" Text="{Binding RelativeTime}" Foreground="#9BA7B4" FontSize="12" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Background="{Binding ResultBadgeBackground}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                          <TextBlock Text="{Binding Result}" Foreground="{Binding ResultBadgeForeground}" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock Grid.Column="2" Text="{Binding MapName}" Foreground="#E9EDF1" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding OpponentName}" Foreground="#D8E1E8" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding EstimatedValueText}" Foreground="#F1C40F" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 4: ECONOMY -->
+      <TabItem x:Name="DashboardEconomyTab" Header="{Binding Translations.Economy}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,8,4,8">
+          <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10">
+            <!-- ReSpec -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleEconomyReSpecCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding EconomyReSpecGlyph}" Foreground="#E9EDF1" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.ReSpec}" />
+                  </StackPanel>
+                </Button>
+                <StackPanel IsVisible="{Binding IsEconomyReSpecExpanded}" Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.ReSpec}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomyReSpecPointsText}" Foreground="#9B59B6" FontWeight="SemiBold" FontSize="14" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.PaidSilverForReSpecThisSession}" />
+                    <TextBlock x:Name="DashboardEconomyReSpecSilverText" Grid.Column="1" Text="{Binding EconomyReSpecSilverCostText}" Foreground="#E74C3C" FontWeight="SemiBold" FontSize="14" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.AverageReSpecCostPerSession}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomyReSpecAvgPerSessionText}" Foreground="#E9EDF1" FontSize="13" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding EconomyShowSpentReSpec}">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.SpentReSpec}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomySpentReSpecText}" Foreground="#C8D2DC" FontSize="13" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Repair Costs -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleEconomyRepairCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding EconomyRepairGlyph}" Foreground="#E9EDF1" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.RepairCosts}" />
+                  </StackPanel>
+                </Button>
+                <StackPanel IsVisible="{Binding IsEconomyRepairExpanded}" Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.RepairCosts}" />
+                    <TextBlock x:Name="DashboardEconomyRepairTotalText" Grid.Column="1" Text="{Binding EconomyRepairTotalText}" Foreground="#E74C3C" FontWeight="SemiBold" FontSize="14" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.AverageRepairCostPerSession}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomyRepairAvgPerSessionText}" Foreground="#E9EDF1" FontSize="13" />
+                  </Grid>
+                  <Border Height="1" Background="#343D48" Margin="0,2" />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.RepairCostsToday}" />
+                    <TextBlock x:Name="DashboardEconomyRepairTodayText" Grid.Column="1" Text="{Binding EconomyRepairTodayText}" Foreground="#E74C3C" FontSize="13" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.RepairCostsLast7Days}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomyRepair7DaysText}" Foreground="#E74C3C" FontSize="13" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.RepairCostsLast30Days}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomyRepair30DaysText}" Foreground="#E74C3C" FontSize="13" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Refine Item Quality -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleEconomyRefineCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding EconomyRefineGlyph}" Foreground="#E9EDF1" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.RefineItemQuality}" />
+                  </StackPanel>
+                </Button>
+                <StackPanel IsVisible="{Binding IsEconomyRefineExpanded}" Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.SilverSpentOnRefiningItemQuality}" />
+                    <TextBlock x:Name="DashboardEconomyQualityCostText" Grid.Column="1" Text="{Binding EconomyQualityRerollCostsText}" Foreground="#E74C3C" FontWeight="SemiBold" FontSize="14" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.TotalRerolls}" />
+                    <TextBlock Grid.Column="1" Text="{Binding EconomyTotalRerollCountText}" Foreground="#E9EDF1" FontSize="13" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding QualityRerollRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,60,70,60" ColumnSpacing="6" Margin="0,2">
+                          <TextBlock Grid.Column="0" Text="{Binding QualityName}" Foreground="{Binding ColorHex}" FontSize="12" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="1" Text="{Binding CountText}" Foreground="#E9EDF1" FontSize="12" TextAlignment="Right" />
+                          <TextBlock Grid.Column="2" Text="{Binding SuccessText}" Foreground="#9BA7B4" FontSize="11" TextAlignment="Right" />
+                          <TextBlock Grid.Column="3" Text="{Binding PercentageText}" Foreground="#2ECC71" FontSize="12" TextAlignment="Right" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Awaken Weapon -->
+            <Border Classes="DashCard">
+              <StackPanel Spacing="8">
+                <Button Classes="DashSectionToggle" Command="{Binding ToggleEconomyAwakenCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding EconomyAwakenGlyph}" Foreground="#E9EDF1" />
+                    <TextBlock Classes="DashSectionTitle" Text="{Binding Translations.AwakenWeapon}" />
+                  </StackPanel>
+                </Button>
+                <StackPanel IsVisible="{Binding IsEconomyAwakenExpanded}" Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Classes="DashLabel" Text="{Binding Translations.SilverSpentOnAwakenedWeapons}" />
+                    <TextBlock x:Name="DashboardEconomyAwakenCostText" Grid.Column="1" Text="{Binding EconomyAwakenWeaponCostsText}" Foreground="#E74C3C" FontWeight="SemiBold" FontSize="16" />
+                  </Grid>
+                  <TextBlock Text="{Binding EconomyAwakenWeaponDeltaText}" Foreground="#9BA7B4" FontSize="11" HorizontalAlignment="Right" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 5: MOBS -->
+      <TabItem x:Name="DashboardMobsTab" Header="{Binding Translations.Mobs}">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8" Margin="0,8,0,0">
+          <!-- 3 Summary Cards -->
+          <UniformGrid Grid.Row="0" Columns="3" ColumnSpacing="8">
+            <Border Classes="DashCard">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="DashLabel" Text="{Binding Translations.MostKilledMob}" />
+                <TextBlock x:Name="DashboardMostKilledMobText" Classes="DashKpiValue" FontSize="16" Text="{Binding MostKilledMobName}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding MostKilledMobCountText}" Foreground="#3498DB" FontSize="12" />
+              </StackPanel>
+            </Border>
+            <Border Classes="DashCard">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="DashLabel" Text="{Binding Translations.LastKilledMob}" />
+                <TextBlock x:Name="DashboardLastKilledMobText" Classes="DashKpiValue" FontSize="16" Text="{Binding LastKilledMobName}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding LastKilledMobTimeText}" Foreground="#9BA7B4" FontSize="11" />
+              </StackPanel>
+            </Border>
+            <Border Classes="DashCard">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="DashLabel" Text="{Binding Translations.KilledMobs}" />
+                <TextBlock x:Name="DashboardTotalMobsKilledText" Classes="DashKpiValue" Text="{Binding TotalMobsKilledText}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding TotalMobsKilledPerHourText}" Foreground="#C8D2DC" FontSize="12" />
+                  <TextBlock Text="{Binding TotalMobsKilledDeltaText}" Foreground="#9BA7B4" FontSize="11" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+
+          <!-- Filter Bar -->
+          <Border Grid.Row="1" Classes="DashCard" Padding="10,8">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+              <TextBox x:Name="DashboardMobSearchTextBox"
+                       Grid.Column="0"
+                       PlaceholderText="{Binding Translations.SearchMobs}"
+                       Text="{Binding MobSearchText}" />
+              <ComboBox x:Name="DashboardMobTypeComboBox"
+                        Grid.Column="1"
+                        Width="170"
+                        ItemsSource="{Binding MobTypeCategoryFilters}"
+                        SelectedItem="{Binding SelectedMobTypeCategory}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <ComboBox x:Name="DashboardMobFactionComboBox"
+                        Grid.Column="2"
+                        Width="160"
+                        ItemsSource="{Binding MobFactionFilters}"
+                        SelectedItem="{Binding SelectedMobFaction}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock x:Name="DashboardMobCountText"
+                         Grid.Column="3"
+                         Text="{Binding MobCountText}"
+                         Foreground="#9BA7B4"
+                         FontSize="12"
+                         VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <!-- Mob List -->
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding VisibleMobs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="DashCard" Margin="0,0,0,6" Padding="10,8">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                        <Button Grid.Column="0"
+                                Width="22"
+                                Height="22"
+                                Padding="0"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Content="{Binding ExpandGlyph}"
+                                Command="{Binding ToggleExpandCommand}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding MobName}" Foreground="#F1F5F9" FontSize="13" FontWeight="SemiBold" />
+                          <Border Background="#2E3A48" CornerRadius="3" Padding="5,1" IsVisible="{Binding HasTier}">
+                            <TextBlock Text="{Binding TierDisplay}" Foreground="#64B5F6" FontSize="11" />
+                          </Border>
+                          <Border Background="#2D333C" CornerRadius="3" Padding="5,1" IsVisible="{Binding HasMobTypeCategory}">
+                            <TextBlock Text="{Binding MobTypeCategoryDisplay}" Foreground="#B388FF" FontSize="11" />
+                          </Border>
+                          <Border Background="#2D333C" CornerRadius="3" Padding="5,1" IsVisible="{Binding HasFaction}">
+                            <TextBlock Text="{Binding FactionDisplay}" Foreground="#FFB74D" FontSize="11" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding KillsText}" Foreground="#2ECC71" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding KillsPerHourText}" Foreground="#9BA7B4" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding LastKilledDisplay}" Foreground="#7E8A97" FontSize="11" VerticalAlignment="Center" />
+                      </Grid>
+
+                      <UniformGrid Columns="4" ColumnSpacing="8" IsVisible="{Binding IsExpanded}">
+                        <Border Classes="DashInnerCard">
+                          <ItemsControl ItemsSource="{Binding OverviewStats}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                  <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#9BA7B4" FontSize="11" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="#E9EDF1" FontSize="11" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Border>
+                        <Border Classes="DashInnerCard">
+                          <ItemsControl ItemsSource="{Binding CombatStats}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                  <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#9BA7B4" FontSize="11" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="#E9EDF1" FontSize="11" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Border>
+                        <Border Classes="DashInnerCard">
+                          <ItemsControl ItemsSource="{Binding AggroStats}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                  <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#9BA7B4" FontSize="11" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="#E9EDF1" FontSize="11" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Border>
+                        <Border Classes="DashInnerCard">
+                          <ItemsControl ItemsSource="{Binding SpawnStats}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                  <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#9BA7B4" FontSize="11" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="#E9EDF1" FontSize="11" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Border>
+                      </UniformGrid>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>
