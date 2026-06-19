@@ -1,0 +1,71 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.LootComparatorSaveNameWindow"
+        Title="{Binding Title}"
+        Width="520" Height="220"
+        MinWidth="520" MaxWidth="520"
+        MinHeight="220" MaxHeight="220"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="#1E2126"
+        FontSize="14">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Background" Value="#185D8B" />
+      <Setter Property="BorderBrush" Value="#63B0E3" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Border BorderBrush="#63B0E3" BorderThickness="1,0,1,1" />
+    <Border Height="33" VerticalAlignment="Top"
+            Background="#16191C" BorderBrush="#63B0E3"
+            BorderThickness="1,1,1,0"
+            PointerPressed="Header_PointerPressed">
+      <Grid ColumnDefinitions="*,36">
+        <TextBlock Margin="10,0,0,0"
+                   Text="{Binding Title}"
+                   Foreground="#E9EDF1"
+                   FontSize="16" FontWeight="Bold"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" Width="28" Height="28"
+                Margin="0,2,2,0" Padding="0"
+                Background="Transparent" BorderThickness="0"
+                Content="×" FontSize="18"
+                Click="Cancel_Click" />
+      </Grid>
+    </Border>
+
+    <StackPanel Margin="20,52,20,62">
+      <TextBlock Text="{Binding Prompt}"
+                 Foreground="#E9EDF1" FontSize="16"
+                 TextWrapping="Wrap" Margin="0,0,0,10" />
+      <TextBox x:Name="SaveNameTextBox"
+               Height="30" MinHeight="30" MaxHeight="30" MaxLength="100"
+               VerticalContentAlignment="Center"
+               Text="{Binding Name, Mode=TwoWay}" />
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,12">
+      <Button x:Name="SaveButton"
+              MinWidth="180" Height="34" Margin="0,0,8,0"
+              IsDefault="True" IsEnabled="{Binding CanSave}"
+              Content="{Binding Save}" Click="Save_Click" />
+      <Button MinWidth="180" Height="34" Margin="8,0,0,0"
+              IsCancel="True" Content="{Binding Cancel}"
+              Click="Cancel_Click" />
+    </StackPanel>
+  </Grid>
+</Window>
