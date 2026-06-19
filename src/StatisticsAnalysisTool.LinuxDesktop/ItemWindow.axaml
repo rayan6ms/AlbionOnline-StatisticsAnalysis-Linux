@@ -1,0 +1,401 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+        xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.ItemWindow"
+        Title="ItemWindow"
+        Width="1210"
+        Height="420"
+        MinWidth="900"
+        MinHeight="350"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        CanResize="True"
+        Background="#1E2126"
+        AutomationProperties.Name="{Binding ItemWindowText}">
+  <Window.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.WindowButton">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.WindowButton:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+    </Style>
+    <Style Selector="TabControl.ItemTabs">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TabControl.ItemTabs TabItem">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="Background" Value="#1A1D21" />
+      <Setter Property="Padding" Value="12,6" />
+    </Style>
+    <Style Selector="TabControl.ItemTabs TabItem:selected">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#293139" />
+    </Style>
+    <Style Selector="TextBlock.TableHeader">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Margin" Value="5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.TableCell">
+      <Setter Property="Margin" Value="5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="ListBox.MarketRows">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.MarketRows ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ComboBox.WindowFilter">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="MaxHeight" Value="26" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+  </Window.Styles>
+
+  <Border BorderBrush="#677683"
+          BorderThickness="1"
+          Background="#1E2126">
+    <Grid RowDefinitions="80,*">
+      <Grid x:Name="ItemWindowHeader"
+            Grid.Row="0"
+            ZIndex="2"
+            Background="#1A1D21"
+            PointerPressed="TitleBar_PointerPressed">
+        <Border Height="2"
+                VerticalAlignment="Top"
+                Margin="1,1,0,0">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+              <GradientStop Color="#2280BF" Offset="0" />
+              <GradientStop Color="#1A1D21" Offset="1" />
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+        <Border Height="1"
+                Background="#323B43"
+                VerticalAlignment="Bottom" />
+        <Image Source="{Binding ItemImage}"
+               Width="75"
+               Height="75"
+               AutomationProperties.Name="{Binding TitleName}"
+               Margin="10,5,0,0"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top"
+               Stretch="Fill" />
+        <StackPanel Margin="90,5,200,0"
+                    Height="28"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top">
+          <TextBlock Text="{Binding TitleName}"
+                     FontSize="14"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ItemTierLevel}"
+                     Margin="4,0,0,0"
+                     FontSize="14"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top">
+          <Button x:Name="MinimizeButton"
+                  Classes="WindowButton"
+                  Content="—"
+                  TabIndex="0"
+                  AutomationProperties.Name="Minimize"
+                  Click="MinimizeButton_Click" />
+          <Button x:Name="MaximizeButton"
+                  Classes="WindowButton"
+                  Content="□"
+                  TabIndex="1"
+                  AutomationProperties.Name="Maximize or restore"
+                  Click="MaximizeButton_Click" />
+          <Button x:Name="CloseButton"
+                  Classes="WindowButton"
+                  Content="×"
+                  TabIndex="2"
+                  AutomationProperties.Name="Close"
+                  Click="CloseButton_Click" />
+        </StackPanel>
+        <Button x:Name="RefreshButton"
+                Width="24"
+                Height="24"
+                Padding="0"
+                Margin="0,0,5,5"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Background="Transparent"
+                BorderThickness="0"
+                Foreground="#E9EDF1"
+                Content="↻"
+                TabIndex="3"
+                AutomationProperties.Name="{Binding RefreshTooltip}"
+                ToolTip.Tip="{Binding RefreshTooltip}"
+                Click="RefreshButton_Click"
+                DoubleTapped="RefreshButton_DoubleTapped" />
+        <ProgressBar Height="1"
+                     Margin="0,1,0,0"
+                     VerticalAlignment="Top"
+                     IsIndeterminate="{Binding IsRefreshing}" />
+      </Grid>
+
+      <TabControl x:Name="ItemWindowTabs"
+                  Grid.Row="1"
+                  ZIndex="1"
+                  ClipToBounds="True"
+                  Classes="ItemTabs"
+                  Margin="1,-3,1,0"
+                  TabIndex="4"
+                  AutomationProperties.Name="{Binding ItemWindowText}"
+                  SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+        <TabItem Header="{Binding MainTabTitle}">
+          <Grid RowDefinitions="30,*">
+            <StackPanel Grid.Row="0" Orientation="Horizontal">
+              <ComboBox Classes="WindowFilter"
+                        Width="150"
+                        Margin="2,0,0,0"
+                        PlaceholderText="{Binding LocationFilterSummary}"
+                        AutomationProperties.Name="{Binding LocationFilterSummary}"
+                        ItemsSource="{Binding LocationFilters}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                      <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                AutomationProperties.Name="{Binding Name}"
+                                Width="20" />
+                      <TextBlock Text="{Binding Name}"
+                                 Width="100"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <ComboBox Classes="WindowFilter"
+                        Width="200"
+                        Margin="5,0,5,5"
+                        AutomationProperties.Name="{Binding QualityTabTitle}"
+                        ItemsSource="{Binding QualityOptions}"
+                        SelectedItem="{Binding SelectedMainQuality, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <Grid Grid.Row="1" RowDefinitions="28,*">
+              <Border Background="#1A1D21" BorderBrush="#323B43" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="120,105,135,105,135,105,135,105,135">
+                  <TextBlock Grid.Column="0" Classes="TableHeader" Text="{Binding LocationText}" />
+                  <TextBlock Grid.Column="1" Classes="TableHeader" Text="{Binding SellPriceMinText}" />
+                  <TextBlock Grid.Column="2" Classes="TableHeader" Text="{Binding SellPriceMinDateText}" />
+                  <TextBlock Grid.Column="3" Classes="TableHeader" Text="{Binding SellPriceMaxText}" />
+                  <TextBlock Grid.Column="4" Classes="TableHeader" Text="{Binding SellPriceMaxDateText}" />
+                  <TextBlock Grid.Column="5" Classes="TableHeader" Text="{Binding BuyPriceMinText}" />
+                  <TextBlock Grid.Column="6" Classes="TableHeader" Text="{Binding BuyPriceMinDateText}" />
+                  <TextBlock Grid.Column="7" Classes="TableHeader" Text="{Binding BuyPriceMaxText}" />
+                  <TextBlock Grid.Column="8" Classes="TableHeader" Text="{Binding BuyPriceMaxDateText}" />
+                </Grid>
+              </Border>
+              <ListBox Grid.Row="1" Classes="MarketRows" ItemsSource="{Binding MainPrices}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Height="28" ColumnDefinitions="120,105,135,105,135,105,135,105,135">
+                        <local:AccessibleCopyTextBlock Grid.Column="0" Classes="TableCell" Text="{Binding Location}" AutomationProperties.Name="{Binding Location}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="1" Classes="TableCell" Text="{Binding SellMin}" AutomationProperties.Name="{Binding SellMin}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="2" Classes="TableCell" Text="{Binding SellMinDate}" AutomationProperties.Name="{Binding SellMinDate}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="3" Classes="TableCell" Text="{Binding SellMax}" AutomationProperties.Name="{Binding SellMax}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="4" Classes="TableCell" Text="{Binding SellMaxDate}" AutomationProperties.Name="{Binding SellMaxDate}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="5" Classes="TableCell" Text="{Binding BuyMin}" AutomationProperties.Name="{Binding BuyMin}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="6" Classes="TableCell" Text="{Binding BuyMinDate}" AutomationProperties.Name="{Binding BuyMinDate}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="7" Classes="TableCell" Text="{Binding BuyMax}" AutomationProperties.Name="{Binding BuyMax}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <local:AccessibleCopyTextBlock Grid.Column="8" Classes="TableCell" Text="{Binding BuyMaxDate}" AutomationProperties.Name="{Binding BuyMaxDate}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                        <Border Grid.ColumnSpan="9" BorderBrush="#293139" BorderThickness="0,0,0,1" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+        </TabItem>
+
+        <TabItem Header="{Binding QualityTabTitle}"
+                 ToolTip.Tip="{Binding QualityTooltipText}">
+          <Grid RowDefinitions="30,*">
+            <ComboBox Grid.Row="0"
+                      Classes="WindowFilter"
+                      Width="150"
+                      Margin="2,0,5,0"
+                      PlaceholderText="{Binding LocationFilterSummary}"
+                      AutomationProperties.Name="{Binding LocationFilterSummary}"
+                      HorizontalAlignment="Left"
+                      ItemsSource="{Binding LocationFilters}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Orientation="Horizontal">
+                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" Width="20" />
+                    <TextBlock Text="{Binding Name}" Width="100" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Grid Grid.Row="1" RowDefinitions="28,*">
+              <Border Background="#1A1D21"><Grid ColumnDefinitions="180,170,170,170,170,170">
+                <TextBlock Grid.Column="0" Classes="TableHeader" Text="{Binding LocationText}" />
+                <TextBlock Grid.Column="1" Classes="TableHeader" Text="{Binding NormalText}" />
+                <TextBlock Grid.Column="2" Classes="TableHeader" Text="{Binding GoodText}" />
+                <TextBlock Grid.Column="3" Classes="TableHeader" Text="{Binding OutstandingText}" />
+                <TextBlock Grid.Column="4" Classes="TableHeader" Text="{Binding ExcellentText}" />
+                <TextBlock Grid.Column="5" Classes="TableHeader" Text="{Binding MasterpieceText}" />
+              </Grid></Border>
+              <ListBox Grid.Row="1" Classes="MarketRows" ItemsSource="{Binding QualityPrices}">
+                <ListBox.ItemTemplate><DataTemplate><Grid Height="28" ColumnDefinitions="180,170,170,170,170,170">
+                  <local:AccessibleCopyTextBlock Grid.Column="0" Classes="TableCell" Text="{Binding Location}" AutomationProperties.Name="{Binding Location}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="1" Classes="TableCell" Text="{Binding Normal}" AutomationProperties.Name="{Binding Normal}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="2" Classes="TableCell" Text="{Binding Good}" AutomationProperties.Name="{Binding Good}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="3" Classes="TableCell" Text="{Binding Outstanding}" AutomationProperties.Name="{Binding Outstanding}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="4" Classes="TableCell" Text="{Binding Excellent}" AutomationProperties.Name="{Binding Excellent}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="5" Classes="TableCell" Text="{Binding Masterpiece}" AutomationProperties.Name="{Binding Masterpiece}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <Border Grid.ColumnSpan="6" BorderBrush="#293139" BorderThickness="0,0,0,1" />
+                </Grid></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+        </TabItem>
+
+        <TabItem Header="{Binding HistoryTabTitle}">
+          <Grid RowDefinitions="30,*">
+            <StackPanel Orientation="Horizontal">
+              <ComboBox Classes="WindowFilter" Width="150" Margin="2,0,0,0" PlaceholderText="{Binding LocationFilterSummary}" AutomationProperties.Name="{Binding LocationFilterSummary}" ItemsSource="{Binding LocationFilters}">
+                <ComboBox.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal">
+                  <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" Width="20" />
+                  <TextBlock Text="{Binding Name}" Width="100" TextWrapping="Wrap" />
+                </StackPanel></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <ComboBox Classes="WindowFilter"
+                        Width="200"
+                        Margin="5,0,5,5"
+                        AutomationProperties.Name="{Binding QualityTabTitle}"
+                        ItemsSource="{Binding QualityOptions}"
+                        SelectedItem="{Binding SelectedHistoryQuality, Mode=TwoWay}">
+                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <lvc:CartesianChart Grid.Row="1"
+                                Series="{Binding HistorySeries}"
+                                XAxes="{Binding HistoryXAxes}"
+                                TooltipPosition="Center"
+                                FindingStrategy="ExactMatchTakeClosest"
+                                Background="Transparent" />
+          </Grid>
+        </TabItem>
+
+        <TabItem Header="{Binding RealMoneyTabTitle}">
+          <Grid RowDefinitions="30,*">
+            <ComboBox Grid.Row="0" Classes="WindowFilter" Width="150" Margin="2,0,5,0" HorizontalAlignment="Left" PlaceholderText="{Binding LocationFilterSummary}" AutomationProperties.Name="{Binding LocationFilterSummary}" ItemsSource="{Binding LocationFilters}">
+              <ComboBox.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal">
+                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" Width="20" />
+                <TextBlock Text="{Binding Name}" Width="100" TextWrapping="Wrap" />
+              </StackPanel></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <Grid Grid.Row="1" RowDefinitions="28,*">
+              <Border Background="#1A1D21"><Grid ColumnDefinitions="180,170,170,170,170,170">
+                <TextBlock Grid.Column="0" Classes="TableHeader" Text="{Binding CityText}" />
+                <TextBlock Grid.Column="1" Classes="TableHeader" Text="{Binding NormalText}" />
+                <TextBlock Grid.Column="2" Classes="TableHeader" Text="{Binding GoodText}" />
+                <TextBlock Grid.Column="3" Classes="TableHeader" Text="{Binding OutstandingText}" />
+                <TextBlock Grid.Column="4" Classes="TableHeader" Text="{Binding ExcellentText}" />
+                <TextBlock Grid.Column="5" Classes="TableHeader" Text="{Binding MasterpieceText}" />
+              </Grid></Border>
+              <ListBox Grid.Row="1" Classes="MarketRows" ItemsSource="{Binding RealMoneyPrices}">
+                <ListBox.ItemTemplate><DataTemplate><Grid Height="28" ColumnDefinitions="180,170,170,170,170,170">
+                  <local:AccessibleCopyTextBlock Grid.Column="0" Classes="TableCell" Text="{Binding Location}" AutomationProperties.Name="{Binding Location}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="1" Classes="TableCell" Text="{Binding Normal}" AutomationProperties.Name="{Binding Normal}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="2" Classes="TableCell" Text="{Binding Good}" AutomationProperties.Name="{Binding Good}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="3" Classes="TableCell" Text="{Binding Outstanding}" AutomationProperties.Name="{Binding Outstanding}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="4" Classes="TableCell" Text="{Binding Excellent}" AutomationProperties.Name="{Binding Excellent}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <local:AccessibleCopyTextBlock Grid.Column="5" Classes="TableCell" Text="{Binding Masterpiece}" AutomationProperties.Name="{Binding Masterpiece}" DoubleTapped="CopyCell_DoubleTapped" AutomationInvoked="CopyCell_AutomationInvoked" />
+                  <Border Grid.ColumnSpan="6" BorderBrush="#293139" BorderThickness="0,0,0,1" />
+                </Grid></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+        </TabItem>
+
+        <TabItem Header="{Binding InformationTabTitle}">
+          <ScrollViewer HorizontalScrollBarVisibility="Hidden">
+            <Grid>
+              <StackPanel Margin="10,10,0,10" Width="250" HorizontalAlignment="Left" Spacing="10">
+                <TextBlock Text="{Binding ShopCategoryText}" />
+                <TextBlock Text="{Binding ShopSubCategoryText}" />
+                <TextBlock Text="{Binding DurabilityText}" />
+                <TextBlock Text="{Binding CanBeOverchargedText}" />
+                <TextBlock Text="{Binding ShowInMarketplaceText}" />
+                <TextBlock Text="{Binding WeightText}" />
+              </StackPanel>
+              <StackPanel Margin="265,10,0,10" Spacing="10">
+                <TextBlock Text="{Binding Information.ShopCategory, FallbackValue=-}" />
+                <TextBlock Text="{Binding Information.ShopSubCategory1, FallbackValue=-}" />
+                <TextBlock Text="{Binding Information.Durability}" />
+                <TextBlock Text="{Binding Information.CanBeOvercharged, FallbackValue=-}" />
+                <TextBlock Text="{Binding Information.ShowInMarketplace, FallbackValue=-}" />
+                <TextBlock Text="{Binding Information.Weight, FallbackValue=-}" />
+              </StackPanel>
+            </Grid>
+          </ScrollViewer>
+        </TabItem>
+      </TabControl>
+
+      <Border Grid.RowSpan="2"
+              Height="28"
+              VerticalAlignment="Bottom"
+              Background="#B51A1D21"
+              BorderBrush="#FC6163"
+              BorderThickness="1,1,1,0"
+              IsVisible="{Binding HasError}">
+        <TextBlock Text="{Binding ErrorText}"
+                   Margin="8,0"
+                   Foreground="#FC6163"
+                   VerticalAlignment="Center" />
+      </Border>
+
+      <Border Grid.RowSpan="2"
+              Width="16"
+              Height="16"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Bottom"
+              Background="Transparent"
+              PointerPressed="ResizeGrip_PointerPressed">
+        <TextBlock Text="◢"
+                   Foreground="#677683"
+                   FontSize="12"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+      </Border>
+    </Grid>
+  </Border>
+</Window>

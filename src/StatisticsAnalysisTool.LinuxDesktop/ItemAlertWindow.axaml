@@ -1,0 +1,158 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.ItemAlertWindow"
+        Title="{Binding Title}"
+        Width="400"
+        Height="250"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Focusable="False"
+        AutomationProperties.Name="{Binding Title}"
+        AutomationProperties.AutomationId="ItemAlertWindow"
+        Background="#1E2126"
+        FontSize="14">
+  <Window.Styles>
+    <Style Selector="Button.WindowButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+    <Style Selector="Button.WindowButton:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Image Name="AlertBackground"
+           AutomationProperties.IsControlElementOverride="False"
+           Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/alert_window_background.jpg"
+           Stretch="None"
+           HorizontalAlignment="Center"
+           VerticalAlignment="Center"
+           Opacity="0.1" />
+    <Border BorderBrush="#444F5A" BorderThickness="1" />
+
+    <Grid Name="AlertHeader"
+          Height="33"
+          VerticalAlignment="Top"
+          Background="#16191C"
+          PointerPressed="Header_PointerPressed">
+      <TextBlock Name="AlertFlag"
+                 AutomationProperties.IsControlElementOverride="False"
+                 Text="&#xF024;"
+                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                 Foreground="#3498DB"
+                 FontSize="20"
+                 Width="26"
+                 Height="26"
+                 Margin="10,3,0,0"
+                 HorizontalAlignment="Left"
+                 VerticalAlignment="Top"
+                 TextAlignment="Center" />
+      <TextBlock Name="AlertTitle"
+                 Text="{Binding Title}"
+                 Margin="41,0,61,0"
+                 Height="33"
+                 VerticalAlignment="Center"
+                 Foreground="#E9EDF1"
+                 FontSize="16"
+                 FontWeight="Bold"
+                 TextTrimming="CharacterEllipsis" />
+      <Border Margin="10,30,10,0"
+              Height="1"
+              VerticalAlignment="Top"
+              Background="#444F5A" />
+      <Button Name="CloseButton"
+              AutomationProperties.Name="Close"
+              AutomationProperties.AutomationId="ItemAlertCloseButton"
+              Classes="WindowButton"
+              Width="28"
+              Height="28"
+              Margin="-2,0,0,0"
+              Padding="0"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Top"
+              Click="CloseButton_Click">
+        <TextBlock Text="&#xF00D;"
+                   FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                   FontSize="16" />
+      </Button>
+      <Button Name="MinimizeButton"
+              AutomationProperties.Name="Minimize"
+              AutomationProperties.AutomationId="ItemAlertMinimizeButton"
+              Classes="WindowButton"
+              Width="28"
+              Height="28"
+              Margin="0,0,28,0"
+              Padding="0"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Top"
+              Click="MinimizeButton_Click">
+        <TextBlock Text="&#xF2D1;"
+                   FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free"
+                   FontSize="15" />
+      </Button>
+    </Grid>
+
+    <Grid Margin="0,33,0,0">
+      <TextBlock Name="ThePriceOfText"
+                 Text="{Binding ThePriceOf}"
+                 Margin="10,10,10,0"
+                 Height="25"
+                 VerticalAlignment="Top"
+                 Foreground="#E9EDF1"
+                 FontSize="15"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+      <TextBlock Name="AlertItemName"
+                 Text="{Binding ItemName}"
+                 Margin="10,35,10,0"
+                 Height="25"
+                 VerticalAlignment="Top"
+                 Foreground="#F2C94C"
+                 FontSize="15"
+                 FontWeight="Bold"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+      <Image Name="AlertItemImage"
+             AutomationProperties.Name="{Binding ItemName}"
+             AutomationProperties.AutomationId="ItemAlertImage"
+             Source="{Binding ItemImage}"
+             Width="50"
+             Height="50"
+             Margin="174,65,174,0"
+             VerticalAlignment="Top" />
+      <TextBlock Name="InText"
+                 Text="{Binding In}"
+                 Margin="10,115,10,0"
+                 Height="25"
+                 VerticalAlignment="Top"
+                 Foreground="#E9EDF1"
+                 FontSize="15"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+      <TextBlock Name="AlertCityName"
+                 Text="{Binding CityName}"
+                 Background="{Binding CityBackground}"
+                 Margin="10,140,10,0"
+                 Height="30"
+                 VerticalAlignment="Top"
+                 Foreground="#E9EDF1"
+                 FontSize="20"
+                 FontWeight="Bold"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+      <TextBlock Name="HasBeenUndercutText"
+                 Text="{Binding HasBeenUndercut}"
+                 Margin="10,170,10,0"
+                 Height="25"
+                 VerticalAlignment="Top"
+                 Foreground="#E9EDF1"
+                 FontSize="15"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap" />
+    </Grid>
+  </Grid>
+</Window>

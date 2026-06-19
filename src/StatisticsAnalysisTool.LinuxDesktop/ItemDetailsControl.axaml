@@ -1,0 +1,568 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:vm="using:StatisticsAnalysisTool.LinuxDesktop.ViewModels"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.ItemDetailsControl"
+             x:DataType="vm:ItemDetailsPanelViewModel"
+             x:CompileBindings="False"
+             Background="#1A1D21">
+  <UserControl.Styles>
+    <Style Selector="Border.detailsSection">
+      <Setter Property="Background" Value="#21262D" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.detailsFilterBar">
+      <Setter Property="Background" Value="#1E2329" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="TextBlock.detailsHeader">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.sortHeader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border BorderBrush="{Binding EnchantmentBorderBrush}" BorderThickness="1">
+    <Grid RowDefinitions="105,*">
+      <!-- Header -->
+      <Grid x:Name="ItemDetailsHeader" Grid.Row="0" Background="#1E2126">
+        <ProgressBar x:Name="ItemDetailsProgressBar"
+                     Height="2"
+                     VerticalAlignment="Top"
+                     IsIndeterminate="True"
+                     IsVisible="{Binding IsBusy}" />
+        <Image Source="{Binding Icon}"
+               Width="88" Height="88"
+               Margin="10,8,0,0"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top"
+               Stretch="Uniform" />
+        <StackPanel Margin="108,6,10,4" Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock x:Name="ItemDetailsTitle"
+                       Text="{Binding TitleName}"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="#E9EDF1"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ItemTierLevel}"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="#E9EDF1"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Border Background="#1A1D21" BorderBrush="#4B5662" BorderThickness="1" CornerRadius="3" Padding="5,1">
+              <TextBlock Text="{Binding ItemTier}" Foreground="#E9EDF1" FontSize="11" />
+            </Border>
+            <Border Background="#1A1D21" BorderBrush="#4B5662" BorderThickness="1" CornerRadius="3" Padding="5,1">
+              <TextBlock Text="{Binding ItemCategoryName}" Foreground="#E9EDF1" FontSize="11" />
+            </Border>
+            <Border Background="#1A1D21" BorderBrush="#4B5662" BorderThickness="1" CornerRadius="3" Padding="5,1">
+              <TextBlock Text="{Binding ItemTypeName}" Foreground="#E9EDF1" FontSize="11" />
+            </Border>
+          </StackPanel>
+          <TextBlock x:Name="ItemDetailsUniqueName"
+                     Text="{Binding ItemUniqueName}"
+                     Foreground="#9AA5B1"
+                     FontSize="11" />
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock x:Name="ItemDetailsLastUpdated"
+                       Text="{Binding LastUpdatedText}"
+                       Foreground="#9AA5B1"
+                       FontSize="11"
+                       VerticalAlignment="Center" />
+            <Button x:Name="ItemDetailsRefreshButton"
+                    Width="22" Height="20"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    IsEnabled="{Binding CanRefreshNow}"
+                    Command="{Binding RefreshCommand}">
+              <TextBlock FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                         Text="&#xF2F1;"
+                         FontSize="12"
+                         Foreground="#E9EDF1"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+
+      <!-- 5 WPF v10.0.6 Tabs -->
+      <TabControl x:Name="ItemDetailsTabs"
+                  Grid.Row="1"
+                  Background="Transparent"
+                  BorderThickness="0">
+        <!-- Tab 1: Main (Prices + History Chart with 7D..ALL) -->
+        <TabItem x:Name="ItemDetailsMainTab" Header="{Binding Translations.MainLabel}">
+          <Grid Margin="4" RowDefinitions="Auto,2*,6,3*">
+            <Border Grid.Row="0" Classes="detailsFilterBar">
+              <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Translations.Location}"
+                           Foreground="#9AA5B1"
+                           VerticalAlignment="Center"
+                           Margin="0,0,6,0" />
+                <ToggleButton x:Name="ItemDetailsLocationsToggle"
+                              Height="26"
+                              Padding="8,0"
+                              Margin="0,0,10,0"
+                              Content="{Binding Translations.Location}" />
+                <Popup PlacementTarget="{Binding #ItemDetailsLocationsToggle}"
+                       IsOpen="{Binding #ItemDetailsLocationsToggle.IsChecked}"
+                       IsLightDismissEnabled="True">
+                  <Border Background="#1A1D21" BorderBrush="#2280BF" BorderThickness="1" Padding="8" MaxHeight="260">
+                    <ScrollViewer>
+                      <ItemsControl ItemsSource="{Binding LocationFilters}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:ItemDetailsLocationFilterViewModel">
+                            <CheckBox Content="{Binding DisplayName}"
+                                      IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+                  </Border>
+                </Popup>
+
+                <TextBlock Text="{Binding Translations.Quality}"
+                           Foreground="#9AA5B1"
+                           VerticalAlignment="Center"
+                           Margin="0,0,6,0" />
+                <ListBox x:Name="ItemDetailsQualitySelector"
+                         ItemsSource="{Binding Qualities}"
+                         SelectedItem="{Binding SelectedQuality, Mode=TwoWay}"
+                         Background="Transparent"
+                         BorderThickness="0">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="4" />
+                    </ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="vm:ItemDetailsQualityOption">
+                      <TextBlock Text="{Binding Name}" FontSize="12" Padding="4,2" />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </WrapPanel>
+            </Border>
+
+            <!-- Prices Table -->
+            <Border Grid.Row="1" Classes="detailsSection" MinHeight="140">
+              <Grid RowDefinitions="28,*">
+                <Border Grid.Row="0" Background="#1A1D21" BorderBrush="#323B43" BorderThickness="0,0,0,1" Padding="6,0">
+                  <Grid ColumnDefinitions="1.3*,*,*,*,*">
+                    <Button Grid.Column="0" Classes="sortHeader" Content="{Binding Translations.Location}" Tag="LocationName" Click="SortHeader_Click" />
+                    <Button Grid.Column="1" Classes="sortHeader" Content="{Binding Translations.SellPriceMin}" Tag="SellPriceMin" Click="SortHeader_Click" />
+                    <Button Grid.Column="2" Classes="sortHeader" Content="{Binding Translations.SellPriceMax}" Tag="SellPriceMax" Click="SortHeader_Click" />
+                    <Button Grid.Column="3" Classes="sortHeader" Content="{Binding Translations.BuyPriceMin}" Tag="BuyPriceMin" Click="SortHeader_Click" />
+                    <Button Grid.Column="4" Classes="sortHeader" Content="{Binding Translations.BuyPriceMax}" Tag="BuyPriceMax" Click="SortHeader_Click" />
+                  </Grid>
+                </Border>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl x:Name="ItemDetailsMainPricesList" ItemsSource="{Binding MainPrices}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:ItemDetailsMainPriceRowViewModel">
+                        <Border BorderBrush="#2A3139" BorderThickness="0,0,0,1" Padding="6,4">
+                          <Grid ColumnDefinitions="1.3*,*,*,*,*">
+                            <TextBlock Grid.Column="0" Text="{Binding LocationName}" Foreground="{Binding LocationBrush}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Grid.Column="1">
+                              <TextBlock Text="{Binding SellPriceMinText}" Foreground="#E9EDF1" FontSize="12" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding SellPriceMinDateText}" Foreground="#8F99A3" FontSize="10" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                              <TextBlock Text="{Binding SellPriceMaxText}" Foreground="#CBD4DC" FontSize="12" />
+                              <TextBlock Text="{Binding SellPriceMaxDateText}" Foreground="#8F99A3" FontSize="10" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3">
+                              <TextBlock Text="{Binding BuyPriceMinText}" Foreground="#CBD4DC" FontSize="12" />
+                              <TextBlock Text="{Binding BuyPriceMinDateText}" Foreground="#8F99A3" FontSize="10" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                              <TextBlock Text="{Binding BuyPriceMaxText}" Foreground="#3EB35D" FontSize="12" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding BuyPriceMaxDateText}" Foreground="#8F99A3" FontSize="10" />
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+
+            <GridSplitter Grid.Row="2" Height="6" Background="Transparent" ResizeDirection="Rows" />
+
+            <!-- History Chart Section -->
+            <Border Grid.Row="3" Classes="detailsSection" MinHeight="160">
+              <Grid RowDefinitions="34,*">
+                <DockPanel Grid.Row="0" Margin="10,4,8,0">
+                  <ListBox x:Name="ItemDetailsHistoryRangeSelector"
+                           DockPanel.Dock="Right"
+                           ItemsSource="{Binding HistoryTimeRanges}"
+                           SelectedItem="{Binding SelectedHistoryTimeRange, Mode=TwoWay}"
+                           Background="Transparent"
+                           BorderThickness="0">
+                    <ListBox.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                      </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Name}" FontSize="11" Padding="5,2" />
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <TextBlock Text="{Binding Translations.HistoryLabel}"
+                             Foreground="#E9EDF1"
+                             FontWeight="Bold"
+                             FontSize="13"
+                             VerticalAlignment="Center" />
+                </DockPanel>
+                <lvc:CartesianChart x:Name="ItemDetailsHistoryChart"
+                                    Grid.Row="1"
+                                    Series="{Binding HistorySeries}"
+                                    XAxes="{Binding HistoryXAxes}"
+                                    LegendPosition="Top"
+                                    LegendTextPaint="{Binding HistoryLegendTextPaint}"
+                                    LegendTextSize="12"
+                                    Background="Transparent"
+                                    Margin="6,0,6,4" />
+              </Grid>
+            </Border>
+          </Grid>
+        </TabItem>
+
+        <!-- Tab 2: Quality -->
+        <TabItem x:Name="ItemDetailsQualityTab" Header="{Binding Translations.Quality}">
+          <Border Margin="4" Classes="detailsSection">
+            <Grid RowDefinitions="28,*">
+              <Border Grid.Row="0" Background="#1A1D21" BorderBrush="#323B43" BorderThickness="0,0,0,1" Padding="6,0">
+                <Grid ColumnDefinitions="1.3*,*,*,*,*,*">
+                  <TextBlock Grid.Column="0" Classes="detailsHeader" Text="{Binding Translations.Location}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="detailsHeader" Text="{Binding Translations.Normal}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="detailsHeader" Text="{Binding Translations.Good}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Classes="detailsHeader" Text="{Binding Translations.Outstanding}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Classes="detailsHeader" Text="{Binding Translations.Excellent}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="5" Classes="detailsHeader" Text="{Binding Translations.Masterpiece}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <ScrollViewer Grid.Row="1">
+                <ItemsControl ItemsSource="{Binding QualityPrices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ItemDetailsQualityPriceRowViewModel">
+                      <Border BorderBrush="#2A3139" BorderThickness="0,0,0,1" Padding="6,5">
+                        <Grid ColumnDefinitions="1.3*,*,*,*,*,*">
+                          <TextBlock Grid.Column="0" Text="{Binding LocationName}" Foreground="{Binding LocationBrush}" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="1" Text="{Binding NormalText}" Foreground="#E9EDF1" />
+                          <TextBlock Grid.Column="2" Text="{Binding GoodText}" Foreground="#4B9CE2" />
+                          <TextBlock Grid.Column="3" Text="{Binding OutstandingText}" Foreground="#65C466" />
+                          <TextBlock Grid.Column="4" Text="{Binding ExcellentText}" Foreground="#D98C3F" />
+                          <TextBlock Grid.Column="5" Text="{Binding MasterpieceText}" Foreground="#E7C85B" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </TabItem>
+
+        <!-- Tab 3: Real Money Price -->
+        <TabItem x:Name="ItemDetailsRealMoneyTab" Header="{Binding Translations.RealMoneyPrice}">
+          <Border Margin="4" Classes="detailsSection">
+            <Grid RowDefinitions="28,*">
+              <Border Grid.Row="0" Background="#1A1D21" BorderBrush="#323B43" BorderThickness="0,0,0,1" Padding="6,0">
+                <Grid ColumnDefinitions="1.3*,*,*,*,*,*">
+                  <TextBlock Grid.Column="0" Classes="detailsHeader" Text="{Binding Translations.CityLabel}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="detailsHeader" Text="{Binding Translations.Normal}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="detailsHeader" Text="{Binding Translations.Good}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Classes="detailsHeader" Text="{Binding Translations.Outstanding}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Classes="detailsHeader" Text="{Binding Translations.Excellent}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="5" Classes="detailsHeader" Text="{Binding Translations.Masterpiece}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <ScrollViewer Grid.Row="1">
+                <ItemsControl ItemsSource="{Binding QualityPrices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ItemDetailsQualityPriceRowViewModel">
+                      <Border BorderBrush="#2A3139" BorderThickness="0,0,0,1" Padding="6,5">
+                        <Grid ColumnDefinitions="1.3*,*,*,*,*,*">
+                          <TextBlock Grid.Column="0" Text="{Binding LocationName}" Foreground="{Binding LocationBrush}" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="1" Text="{Binding NormalRealMoneyText}" Foreground="#E9EDF1" />
+                          <TextBlock Grid.Column="2" Text="{Binding GoodRealMoneyText}" Foreground="#4B9CE2" />
+                          <TextBlock Grid.Column="3" Text="{Binding OutstandingRealMoneyText}" Foreground="#65C466" />
+                          <TextBlock Grid.Column="4" Text="{Binding ExcellentRealMoneyText}" Foreground="#D98C3F" />
+                          <TextBlock Grid.Column="5" Text="{Binding MasterpieceRealMoneyText}" Foreground="#E7C85B" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </TabItem>
+
+        <!-- Tab 4: Monitoring (v10.0.6 PriceThreshold / MarketAvailability / BlackMarketBuyOrder) -->
+        <TabItem x:Name="ItemDetailsMonitoringTab" Header="{Binding Translations.Monitoring}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="12" Spacing="10">
+              <DockPanel>
+                <TextBlock x:Name="ItemDetailsActiveAlertsCount"
+                           DockPanel.Dock="Right"
+                           Text="{Binding ActiveAlertsCountText}"
+                           Foreground="#63B0E3"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Translations.ItemMonitoringDescription}"
+                           Foreground="#9AA5B1"
+                           TextWrapping="Wrap" />
+              </DockPanel>
+
+              <!-- Price Monitoring -->
+              <Border Classes="detailsSection" Padding="14">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Translations.PriceMonitoring}" Foreground="#EBA50F" FontWeight="Bold" FontSize="14" />
+                  <TextBlock Text="{Binding Translations.PriceMonitoringDescription}" Foreground="#9AA5B1" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Translations.PriceLimit}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBox x:Name="PriceAlertThresholdBox"
+                             Width="150" Height="26"
+                             Text="{Binding PriceAlertThresholdText, Mode=TwoWay}"
+                             IsEnabled="{Binding IsPriceAlertInactive}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Translations.MaximumPriceAge}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBox x:Name="PriceAlertMaxAgeBox"
+                             Width="100" Height="26"
+                             Text="{Binding PriceAlertMaximumPriceAgeMinutesText, Mode=TwoWay}"
+                             IsEnabled="{Binding IsPriceAlertInactive}" />
+                    <TextBlock Text="{Binding Translations.MinutesLabel}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <CheckBox x:Name="PriceAlertToggle"
+                            Content="{Binding Translations.IsAlertActiveLabel}"
+                            IsChecked="{Binding IsPriceAlertActive, Mode=OneWay}"
+                            Click="PriceAlert_Click" />
+                </StackPanel>
+              </Border>
+
+              <!-- Market Availability -->
+              <Border Classes="detailsSection" Padding="14">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Translations.MarketAvailability}" Foreground="#63B0E3" FontWeight="Bold" FontSize="14" />
+                  <TextBlock Text="{Binding Translations.MarketAvailabilityDescription}" Foreground="#9AA5B1" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Translations.MaximumPriceAge}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBox x:Name="AvailabilityAlertMaxAgeBox"
+                             Width="100" Height="26"
+                             Text="{Binding AvailabilityAlertMaximumPriceAgeMinutesText, Mode=TwoWay}"
+                             IsEnabled="{Binding IsAvailabilityAlertInactive}" />
+                    <TextBlock Text="{Binding Translations.MinutesLabel}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <CheckBox x:Name="AvailabilityAlertToggle"
+                            Content="{Binding Translations.IsAlertActiveLabel}"
+                            IsChecked="{Binding IsAvailabilityAlertActive, Mode=OneWay}"
+                            Click="AvailabilityAlert_Click" />
+                </StackPanel>
+              </Border>
+
+              <!-- Black Market Buy Order Monitoring -->
+              <Border x:Name="BlackMarketMonitoringCard"
+                      Classes="detailsSection"
+                      Padding="14"
+                      IsVisible="{Binding IsBlackMarketEligible}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Translations.BlackMarketBuyOrderMonitoring}" Foreground="#C084FC" FontWeight="Bold" FontSize="14" />
+                  <TextBlock Text="{Binding Translations.BlackMarketBuyOrderMonitoringDescription}" Foreground="#9AA5B1" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Translations.MinimumBuyOrderPrice}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBox x:Name="BlackMarketThresholdBox"
+                             Width="150" Height="26"
+                             Text="{Binding BlackMarketBuyOrderAlertThresholdText, Mode=TwoWay}"
+                             IsEnabled="{Binding IsBlackMarketBuyOrderAlertInactive}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Translations.MaximumPriceAge}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBox x:Name="BlackMarketMaxAgeBox"
+                             Width="100" Height="26"
+                             Text="{Binding BlackMarketAlertMaximumPriceAgeMinutesText, Mode=TwoWay}"
+                             IsEnabled="{Binding IsBlackMarketBuyOrderAlertInactive}" />
+                    <TextBlock Text="{Binding Translations.MinutesLabel}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <CheckBox x:Name="BlackMarketAlertToggle"
+                            Content="{Binding Translations.IsAlertActiveLabel}"
+                            IsChecked="{Binding IsBlackMarketBuyOrderAlertActive, Mode=OneWay}"
+                            Click="BlackMarketAlert_Click" />
+                </StackPanel>
+              </Border>
+
+              <CheckBox x:Name="PlayAlertSoundToggle"
+                        Content="{Binding Translations.PlayAlertSound}"
+                        IsChecked="{Binding IsAlertSoundEnabled, Mode=TwoWay}" />
+
+              <Border x:Name="MonitoringErrorBanner"
+                      Background="#2B1C1E"
+                      BorderBrush="#E25B5B"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="10"
+                      IsVisible="{Binding HasMonitoringError}">
+                <TextBlock Text="{Binding MonitoringErrorText}" Foreground="#FC6163" TextWrapping="Wrap" />
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- Tab 5: Information (Metadata + Stats + Active/Passive Spells) -->
+        <TabItem x:Name="ItemDetailsInformationTab" Header="{Binding Translations.InformationLabel}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="10" Spacing="10">
+              <Border Classes="detailsSection" Padding="12">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Translations.InformationLabel}" Foreground="#63B0E3" FontWeight="Bold" FontSize="14" />
+                  <Grid ColumnDefinitions="2*,3*" RowDefinitions="26,26,26,26,26,26">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Translations.ShopCategory}" Foreground="#9AA5B1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ShopCategoryText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding Translations.ShopSubCategory1}" Foreground="#9AA5B1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShopSubCategory1Text}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Translations.Durability}" Foreground="#9AA5B1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DurabilityText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding Translations.CanBeOvercharged}" Foreground="#9AA5B1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CanBeOverchargedText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{Binding Translations.ShowInMarketplace}" Foreground="#9AA5B1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ShowInMarketplaceText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="{Binding Translations.Weight}" Foreground="#9AA5B1" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding WeightText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- Stats Card -->
+              <Border x:Name="ItemDetailsStatsCard"
+                      Classes="detailsSection"
+                      Padding="12"
+                      IsVisible="{Binding HasItemStats}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Translations.StatsLabel}" Foreground="#63B0E3" FontWeight="Bold" FontSize="14" />
+                  <ItemsControl x:Name="ItemDetailsStatsList" ItemsSource="{Binding ItemStats}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:ItemDetailsStatRowViewModel">
+                        <StackPanel Margin="0,0,0,6" Spacing="2">
+                          <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" Foreground="#E9EDF1" FontWeight="SemiBold" FontSize="12" />
+                            <TextBlock Text="{Binding Label}" Foreground="#CBD4DC" FontSize="12" />
+                          </DockPanel>
+                          <ProgressBar Minimum="0" Maximum="100" Value="{Binding BarPercent}" Height="5" Foreground="#2280BF" Background="#14181D" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <!-- Spells Card -->
+              <Border x:Name="ItemDetailsSpellsCard"
+                      Classes="detailsSection"
+                      Padding="12"
+                      IsVisible="{Binding HasAnySpells}">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="{Binding Translations.Spells}" Foreground="#63B0E3" FontWeight="Bold" FontSize="14" />
+
+                  <StackPanel Spacing="6" IsVisible="{Binding HasActiveSpells}">
+                    <TextBlock Text="{Binding Translations.ActiveSpells}" Foreground="#9AA5B1" FontWeight="SemiBold" FontSize="12" />
+                    <ItemsControl x:Name="ItemDetailsActiveSpellsList" ItemsSource="{Binding ActiveSpells}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:ItemDetailsSpellCardViewModel">
+                          <Border Background="#181C21" BorderBrush="#323B43" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,8,8" Width="260">
+                            <StackPanel Spacing="4">
+                              <TextBlock Text="{Binding Name}" Foreground="#E9EDF1" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                              <ItemsControl ItemsSource="{Binding TypeBadges}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate DataType="vm:ItemDetailsSpellBadgeViewModel">
+                                    <Border Background="#14181D" BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="0,0,4,2">
+                                      <TextBlock Text="{Binding Label}" Foreground="{Binding ForegroundBrush}" FontSize="10" FontWeight="SemiBold" />
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <TextBlock Text="{Binding PlainDescription}" Foreground="#B8C2CC" FontSize="11" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+
+                  <StackPanel Spacing="6" IsVisible="{Binding HasPassiveSpells}">
+                    <TextBlock Text="{Binding Translations.PassiveSpells}" Foreground="#9AA5B1" FontWeight="SemiBold" FontSize="12" />
+                    <ItemsControl x:Name="ItemDetailsPassiveSpellsList" ItemsSource="{Binding PassiveSpells}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:ItemDetailsSpellCardViewModel">
+                          <Border Background="#181C21" BorderBrush="#323B43" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,8,8" Width="260">
+                            <StackPanel Spacing="4">
+                              <TextBlock Text="{Binding Name}" Foreground="#E9EDF1" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                              <ItemsControl ItemsSource="{Binding TypeBadges}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate DataType="vm:ItemDetailsSpellBadgeViewModel">
+                                    <Border Background="#14181D" BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="0,0,4,2">
+                                      <TextBlock Text="{Binding Label}" Foreground="{Binding ForegroundBrush}" FontSize="10" FontWeight="SemiBold" />
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <TextBlock Text="{Binding PlainDescription}" Foreground="#B8C2CC" FontSize="11" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+      </TabControl>
+    </Grid>
+  </Border>
+</UserControl>
