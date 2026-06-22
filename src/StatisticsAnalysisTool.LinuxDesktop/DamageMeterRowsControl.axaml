@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.DamageMeterRowsControl"
+             x:Name="RowsRoot">
+  <UserControl.Resources>
+    <DataTemplate x:Key="DamageMeterPlayerTemplate">
+      <StackPanel>
+        <Button Classes="DamageRow"
+                Command="{Binding ToggleSpellsCommand}">
+          <Grid MinHeight="42">
+            <ProgressBar Classes="DamageBar"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding BarPercentage}"
+                         Foreground="{Binding BarBrush}" />
+            <ProgressBar Height="2"
+                         Margin="3,0,2,2"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding HealBarPercentage}"
+                         Foreground="#099937"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         VerticalAlignment="Bottom"
+                         IsVisible="{Binding IsDamage}" />
+            <Grid ColumnDefinitions="50,75,125,100,125,26,100">
+              <Grid Grid.Column="0"
+                    Width="40"
+                    Height="40"
+                    Margin="10,0,0,0">
+                <Border Background="#16000000" />
+                <Image Source="{Binding ItemImage}"
+                       Width="40"
+                       Height="40"
+                       Stretch="Uniform" />
+              </Grid>
+              <StackPanel Grid.Column="1"
+                          Height="40"
+                          Margin="10,0,0,0"
+                          VerticalAlignment="Top">
+                <TextBlock Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}"
+                           Foreground="#FAFAFA"
+                           Margin="0,6,0,0"
+                           HorizontalAlignment="Right" />
+                <TextBlock Text="{Binding OverhealPercentage, StringFormat={}{0:N2}%}"
+                           Foreground="#80FAFAFA"
+                           Margin="0,-3,0,0"
+                           HorizontalAlignment="Right"
+                           IsVisible="{Binding IsHeal}" />
+              </StackPanel>
+              <TextBlock Grid.Column="2"
+                         Text="{Binding Name}"
+                         Foreground="#E9EDF1"
+                         Margin="10,9,0,0"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="3"
+                         Classes="DamageValue"
+                         Text="{Binding ValueText}" />
+              <TextBlock Grid.Column="4"
+                         Classes="DamageValue"
+                         Text="{Binding RateText}" />
+              <TextBlock Grid.Column="5"
+                         Text="&#xF017;"
+                         Foreground="#E9EDF1"
+                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free"
+                         FontSize="16"
+                         Margin="0,10,0,0"
+                         ToolTip.Tip="{Binding $parent[ItemsControl].Tag.CombatTime}" />
+              <TextBlock Grid.Column="6"
+                         Classes="DamageValue"
+                         Text="{Binding CombatTimeText}"
+                         Margin="10,10,0,0" />
+            </Grid>
+          </Grid>
+        </Button>
+        <StackPanel Margin="10,0,0,3"
+                    IsVisible="{Binding IsSpellsVisible}">
+          <Grid Height="24"
+                Margin="2,0"
+                Background="#33185D8B"
+                ColumnDefinitions="96,244,64,84,70">
+            <TextBlock Grid.Column="1"
+                       Text="{Binding $parent[ItemsControl].Tag.Name}"
+                       Foreground="#63B0E3"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2"
+                       Text="{Binding $parent[ItemsControl].Tag.DmgPercent}"
+                       Foreground="#63B0E3"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Column="3"
+                       Text="{Binding $parent[ItemsControl].Tag.DamageHeal}"
+                       Foreground="#63B0E3"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Column="4"
+                       Text="{Binding $parent[ItemsControl].Tag.Ticks}"
+                       Foreground="#63B0E3"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Spells}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid MinHeight="40"
+                      ColumnDefinitions="96,244,64,84,70">
+                  <ProgressBar Grid.ColumnSpan="5"
+                               Minimum="0"
+                               Maximum="100"
+                               Value="{Binding BarPercentage}"
+                               Foreground="#4D3498DB"
+                               Background="Transparent"
+                               BorderThickness="0" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding Name}"
+                             Margin="10,8,0,0"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}"
+                             Margin="0,8,0,0" />
+                  <TextBlock Grid.Column="3"
+                             Text="{Binding ValueText}"
+                             Margin="0,8,0,0"
+                             FontWeight="Bold" />
+                  <TextBlock Grid.Column="4"
+                             Text="{Binding Ticks}"
+                             Margin="0,8,0,0"
+                             FontWeight="Bold" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Button.DamageRow">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="MinHeight" Value="42" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ProgressBar.DamageBar">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Margin" Value="3,0,2,1" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.DamageValue">
+      <Setter Property="Foreground" Value="#FAFAFA" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="10,9,5,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+  </UserControl.Styles>
+
+  <ScrollViewer Margin="-3,0,0,0">
+    <ItemsControl ItemsSource="{Binding ItemsSource, ElementName=RowsRoot}"
+                  Tag="{Binding Translations, ElementName=RowsRoot}"
+                  ItemTemplate="{StaticResource DamageMeterPlayerTemplate}" />
+  </ScrollViewer>
+</UserControl>
