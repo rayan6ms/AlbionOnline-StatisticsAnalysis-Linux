@@ -1,0 +1,293 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
+
+namespace StatisticsAnalysisTool.LinuxDesktop;
+
+internal sealed class TradeTimeOfDayHeatmapControl : Control
+{
+    internal const double LeftPadding = 72;
+    internal const double TopPadding = 24;
+    internal const double RightPadding = 14;
+    internal const double BottomPadding = 38;
+    internal const double CellGap = 4;
+    internal const double LabelTextSize = 12;
+    internal const double CellCornerRadius = 4;
+    internal const int Hours = 24;
+    internal const int Days = 7;
+
+    public static readonly StyledProperty<
+        IReadOnlyList<TradeTimeOfDayPointViewModel>?> PointsProperty =
+        AvaloniaProperty.Register<TradeTimeOfDayHeatmapControl,
+            IReadOnlyList<TradeTimeOfDayPointViewModel>?>(nameof(Points));
+
+    public static readonly StyledProperty<TradeTimeOfDayMetric> MetricProperty =
+        AvaloniaProperty.Register<TradeTimeOfDayHeatmapControl,
+            TradeTimeOfDayMetric>(
+            nameof(Metric),
+            TradeTimeOfDayMetric.NetProfit);
+
+    static TradeTimeOfDayHeatmapControl()
+    {
+        AffectsRender<TradeTimeOfDayHeatmapControl>(
+            PointsProperty,
+            MetricProperty);
+    }
+
+    public IReadOnlyList<TradeTimeOfDayPointViewModel>? Points
+    {
+        get => GetValue(PointsProperty);
+        set => SetValue(PointsProperty, value);
+    }
+
+    public TradeTimeOfDayMetric Metric
+    {
+        get => GetValue(MetricProperty);
+        set => SetValue(MetricProperty, value);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+        var points = Points;
+        var layout = CreateLayout(Bounds.Size);
+        if (points is null || points.Count == 0 || !layout.IsValid)
+        {
+            return;
+        }
+
+        var lookup = points.ToDictionary(
+            point => (point.DayOfWeek ?? DayOfWeek.Monday, point.Hour));
+        var values = points.Select(GetMetricValue).ToArray();
+        var maxPositive = values.Where(value => value > 0d)
+            .DefaultIfEmpty(0d)
+            .Max();
+        var maxNegative = values.Where(value => value < 0d)
+            .Select(Math.Abs)
+            .DefaultIfEmpty(0d)
+            .Max();
+        var neutral = Color.Parse("#101215");
+        var positive = Color.Parse("#35DB6C");
+        var negative = Color.Parse("#FA494C");
+        var stroke = new Pen(new SolidColorBrush(Color.Parse("#1A1D21")), 1);
+
+        for (var dayIndex = 0; dayIndex < Days; dayIndex++)
+        {
+            var day = GetOrderedDay(dayIndex);
+            for (var hour = 0; hour < Hours; hour++)
+            {
+                if (!lookup.TryGetValue((day, hour), out var point))
+                {
+                    continue;
+                }
+
+                var color = ResolveCellColor(
+                    GetMetricValue(point),
+                    maxPositive,
+                    maxNegative,
+                    neutral,
+                    positive,
+                    negative);
+                context.DrawRectangle(
+                    new SolidColorBrush(color),
+                    stroke,
+                    layout.GetCellBounds(dayIndex, hour),
+                    CellCornerRadius,
+                    CellCornerRadius);
+            }
+        }
+
+        DrawLabels(context, layout);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var point = FindPoint(e.GetPosition(this));
+        ToolTip.SetTip(this, point?.Tooltip);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        ToolTip.SetTip(this, null);
+    }
+
+    internal TradeTimeOfDayPointViewModel? FindPoint(Point position)
+    {
+        var points = Points;
+        var layout = CreateLayout(Bounds.Size);
+        if (points is null || !layout.IsValid)
+        {
+            return null;
+        }
+
+        for (var dayIndex = 0; dayIndex < Days; dayIndex++)
+        {
+            for (var hour = 0; hour < Hours; hour++)
+            {
+                if (!layout.GetCellBounds(dayIndex, hour).Contains(position))
+                {
+                    continue;
+                }
+
+                var day = GetOrderedDay(dayIndex);
+                return points.FirstOrDefault(point =>
+                    point.DayOfWeek == day && point.Hour == hour);
+            }
+        }
+
+        return null;
+    }
+
+    internal static HeatmapLayout CreateLayout(Size size)
+    {
+        var plotWidth = size.Width - LeftPadding - RightPadding;
+        var plotHeight = size.Height - TopPadding - BottomPadding;
+        if (plotWidth <= 0 || plotHeight <= 0)
+        {
+            return HeatmapLayout.Invalid;
+        }
+
+        var cellWidth = (plotWidth - (Hours - 1) * CellGap) / Hours;
+        var cellHeight = (plotHeight - (Days - 1) * CellGap) / Days;
+        return cellWidth <= 0 || cellHeight <= 0
+            ? HeatmapLayout.Invalid
+            : new HeatmapLayout(
+                LeftPadding,
+                TopPadding,
+                cellWidth,
+                cellHeight,
+                CellGap);
+    }
+
+    internal static DayOfWeek GetOrderedDay(int dayIndex) => dayIndex switch
+    {
+        0 => DayOfWeek.Monday,
+        1 => DayOfWeek.Tuesday,
+        2 => DayOfWeek.Wednesday,
+        3 => DayOfWeek.Thursday,
+        4 => DayOfWeek.Friday,
+        5 => DayOfWeek.Saturday,
+        _ => DayOfWeek.Sunday
+    };
+
+    internal static Color ResolveCellColor(
+        double value,
+        double maxPositive,
+        double maxNegative,
+        Color neutral,
+        Color positive,
+        Color negative)
+    {
+        if (Math.Abs(value) <= double.Epsilon)
+        {
+            return neutral;
+        }
+
+        if (value > 0d && maxPositive > 0d)
+        {
+            return Blend(neutral, positive, value / maxPositive);
+        }
+
+        if (value < 0d && maxNegative > 0d)
+        {
+            return Blend(neutral, negative, Math.Abs(value) / maxNegative);
+        }
+
+        return neutral;
+    }
+
+    private double GetMetricValue(TradeTimeOfDayPointViewModel point) =>
+        Metric switch
+        {
+            TradeTimeOfDayMetric.AverageProfitPerTrade =>
+                point.AverageProfitPerTrade,
+            TradeTimeOfDayMetric.TradeCount => point.TradeCount,
+            _ => point.NetProfit
+        };
+
+    private static Color Blend(Color from, Color to, double intensity)
+    {
+        var effective = 0.18 + 0.82 * Math.Clamp(intensity, 0d, 1d);
+        return Color.FromArgb(
+            255,
+            (byte)(from.R + (to.R - from.R) * effective),
+            (byte)(from.G + (to.G - from.G) * effective),
+            (byte)(from.B + (to.B - from.B) * effective));
+    }
+
+    private static void DrawLabels(
+        DrawingContext context,
+        HeatmapLayout layout)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var brush = new SolidColorBrush(Color.Parse("#E9EDF1"));
+        var typeface = new Typeface(FontFamily.Default);
+        var hourY = layout.Top + layout.TotalHeight + LabelTextSize + 8;
+        for (var hour = 0; hour < Hours; hour++)
+        {
+            var cell = layout.GetCellBounds(0, hour);
+            var label = CreateLabel(hour.ToString("00", culture));
+            context.DrawText(
+                label,
+                new Point(
+                    cell.Center.X - label.Width / 2,
+                    hourY - label.Baseline));
+        }
+
+        for (var dayIndex = 0; dayIndex < Days; dayIndex++)
+        {
+            var cell = layout.GetCellBounds(dayIndex, 0);
+            var label = new FormattedText(
+                culture.DateTimeFormat.GetAbbreviatedDayName(
+                    GetOrderedDay(dayIndex)),
+                culture,
+                FlowDirection.LeftToRight,
+                typeface,
+                LabelTextSize,
+                brush);
+            context.DrawText(
+                label,
+                new Point(
+                    layout.Left - 8 - label.Width,
+                    cell.Center.Y - label.Height / 2));
+        }
+
+        return;
+
+        FormattedText CreateLabel(string text) => new(
+            text,
+            culture,
+            FlowDirection.LeftToRight,
+            typeface,
+            LabelTextSize,
+            brush);
+    }
+
+    internal readonly record struct HeatmapLayout(
+        double Left,
+        double Top,
+        double CellWidth,
+        double CellHeight,
+        double Gap)
+    {
+        internal static HeatmapLayout Invalid { get; } =
+            new(double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
+
+        internal bool IsValid => !double.IsNaN(CellWidth)
+                                 && CellWidth > 0
+                                 && !double.IsNaN(CellHeight)
+                                 && CellHeight > 0;
+        internal double TotalHeight => Days * CellHeight + (Days - 1) * Gap;
+
+        internal Rect GetCellBounds(int dayIndex, int hour) => new(
+            Left + hour * (CellWidth + Gap),
+            Top + dayIndex * (CellHeight + Gap),
+            CellWidth,
+            CellHeight);
+    }
+}
