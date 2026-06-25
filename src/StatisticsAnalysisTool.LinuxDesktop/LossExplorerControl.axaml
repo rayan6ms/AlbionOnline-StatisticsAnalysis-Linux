@@ -1,0 +1,291 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StatisticsAnalysisTool.LinuxDesktop.ViewModels"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.LossExplorerControl"
+             x:DataType="vm:LossExplorerPanelViewModel"
+             x:CompileBindings="False">
+  <UserControl.Styles>
+    <Style Selector="Border.lossFilterCard">
+      <Setter Property="Background" Value="#1B2026" />
+      <Setter Property="BorderBrush" Value="#2E3640" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="TextBlock.lossFilterLabel">
+      <Setter Property="Foreground" Value="#CBD4DC" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Border.lossCard">
+      <Setter Property="Width" Value="205" />
+      <Setter Property="Height" Value="260" />
+      <Setter Property="Margin" Value="0,0,12,12" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="#21262D" />
+      <Setter Property="BorderBrush" Value="#323A45" />
+    </Style>
+    <Style Selector="Border.lossBadge">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="#14181D" />
+    </Style>
+    <Style Selector="TextBlock.lossBadgeText">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="LossExplorerItemCardTemplate" DataType="vm:LossExplorerItemCardViewModel">
+      <Border Classes="lossCard">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <StackPanel Grid.Row="0">
+            <TextBlock Text="{Binding ItemName}"
+                       Foreground="#E9EDF1"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       MaxLines="2"
+                       TextTrimming="CharacterEllipsis"
+                       Height="38" />
+            <TextBlock Text="{Binding ItemUniqueName}"
+                       Foreground="#8F99A3"
+                       FontSize="11"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,2,0,0" />
+            <WrapPanel Margin="0,6,0,0">
+              <Border Classes="lossBadge" BorderBrush="{Binding TierBorderBrush}">
+                <TextBlock Classes="lossBadgeText"
+                           Text="{Binding TierText}"
+                           Foreground="{Binding TierForegroundBrush}" />
+              </Border>
+              <Border Classes="lossBadge" BorderBrush="{Binding EnchantmentBorderBrush}">
+                <TextBlock Classes="lossBadgeText"
+                           Text="{Binding EnchantmentText}"
+                           Foreground="{Binding EnchantmentForegroundBrush}" />
+              </Border>
+              <Border Classes="lossBadge" BorderBrush="{Binding QualityBorderBrush}">
+                <TextBlock Classes="lossBadgeText"
+                           Text="{Binding QualityName}"
+                           Foreground="{Binding QualityForegroundBrush}" />
+              </Border>
+            </WrapPanel>
+          </StackPanel>
+
+          <Image Grid.Row="1"
+                 Source="{Binding Icon}"
+                 Width="96"
+                 Height="96"
+                 Stretch="Uniform"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 Margin="0,4" />
+
+          <StackPanel Grid.Row="2">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
+                     Width="16"
+                     Height="16"
+                     Margin="0,0,6,0" />
+              <TextBlock Text="{Binding TotalValueText}"
+                         Foreground="#EBA50F"
+                         FontSize="16"
+                         FontWeight="Bold"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <TextBlock Text="{Binding UnitValueText}"
+                       Foreground="#9AA5B1"
+                       FontSize="12"
+                       Margin="0,2,0,0"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding QuantityText}"
+                       Foreground="#E9EDF1"
+                       FontSize="12"
+                       Margin="0,4,0,0"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Margin="10" RowDefinitions="Auto,Auto,*">
+    <!-- Top Filter Card (2* Search + Reset, 5* 4-column category/tier/level/quality) -->
+    <Border Grid.Row="0" Classes="lossFilterCard" Margin="0,0,0,10">
+      <Grid ColumnDefinitions="2*,5*">
+        <Grid Grid.Column="0" ColumnDefinitions="*,Auto" Margin="0,0,12,0">
+          <StackPanel Grid.Column="0">
+            <TextBlock Classes="lossFilterLabel" Text="{Binding Translations.Search}" />
+            <TextBox x:Name="LossExplorerSearchBox"
+                     Height="32"
+                     VerticalContentAlignment="Center"
+                     Text="{Binding SearchText, Mode=TwoWay}" />
+          </StackPanel>
+          <Button x:Name="LossExplorerResetButton"
+                  Grid.Column="1"
+                  Width="32"
+                  Height="32"
+                  Margin="6,0,0,0"
+                  Padding="0"
+                  VerticalAlignment="Bottom"
+                  Background="#2A313A"
+                  BorderBrush="#3D4754"
+                  BorderThickness="1"
+                  Command="{Binding ResetFiltersCommand}"
+                  ToolTip.Tip="{Binding Translations.ResetLabel}">
+            <TextBlock FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                       Text="&#xF2EA;"
+                       FontSize="14"
+                       Foreground="#E9EDF1"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Button>
+        </Grid>
+
+        <UniformGrid Grid.Column="1" Columns="4">
+          <StackPanel Margin="0,0,10,0">
+            <TextBlock Classes="lossFilterLabel" Text="{Binding Translations.ShopCategory}" />
+            <ComboBox x:Name="LossExplorerCategoryComboBox"
+                      Height="32"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding ItemShopCategories}"
+                      SelectedItem="{Binding SelectedShopCategory, Mode=TwoWay}"
+                      DisplayMemberBinding="{Binding DisplayName}" />
+          </StackPanel>
+
+          <StackPanel Margin="0,0,10,0">
+            <TextBlock Classes="lossFilterLabel" Text="{Binding Translations.Tier}" />
+            <ComboBox x:Name="LossExplorerTierComboBox"
+                      Height="32"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding ItemTiers}"
+                      SelectedItem="{Binding SelectedTier, Mode=TwoWay}"
+                      DisplayMemberBinding="{Binding DisplayName}" />
+          </StackPanel>
+
+          <StackPanel Margin="0,0,10,0">
+            <TextBlock Classes="lossFilterLabel" Text="{Binding Translations.Level}" />
+            <ComboBox x:Name="LossExplorerLevelComboBox"
+                      Height="32"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding ItemLevels}"
+                      SelectedItem="{Binding SelectedLevel, Mode=TwoWay}"
+                      DisplayMemberBinding="{Binding DisplayName}" />
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Classes="lossFilterLabel" Text="{Binding Translations.Quality}" />
+            <ComboBox x:Name="LossExplorerQualityComboBox"
+                      Height="32"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding ItemQualities}"
+                      SelectedItem="{Binding SelectedQuality, Mode=TwoWay}"
+                      DisplayMemberBinding="{Binding DisplayName}" />
+          </StackPanel>
+        </UniformGrid>
+      </Grid>
+    </Border>
+
+    <!-- Status + Stored Event Count Bar -->
+    <Grid Grid.Row="1" Margin="0,0,0,10" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock x:Name="LossExplorerStatusText"
+                   Text="{Binding StatusText}"
+                   Foreground="#B8C2CC"
+                   VerticalAlignment="Center" />
+        <ProgressBar x:Name="LossExplorerProgressBar"
+                     Width="140"
+                     Height="8"
+                     Margin="12,0,0,0"
+                     IsIndeterminate="True"
+                     IsVisible="{Binding IsBusy}" />
+      </StackPanel>
+      <TextBlock x:Name="LossExplorerStoredEventCountText"
+                 Grid.Column="1"
+                 Text="{Binding StoredEventCountText}"
+                 Foreground="#B8C2CC"
+                 VerticalAlignment="Center" />
+    </Grid>
+
+    <!-- Three Inner Loss Tabs: Equipment / Inventory / Crafting -->
+    <TabControl x:Name="LossExplorerTabs"
+                Grid.Row="2"
+                Background="Transparent"
+                BorderThickness="0">
+      <TabItem x:Name="LossExplorerEquipmentTab" Header="{Binding Translations.Equipment}">
+        <Grid Margin="0,10,0,0">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="LossExplorerEquipmentItems"
+                          ItemsSource="{Binding EquipmentItems}"
+                          ItemTemplate="{StaticResource LossExplorerItemCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="LossExplorerEquipmentEmpty"
+                     Text="{Binding Translations.NoData}"
+                     Foreground="#9AA5B1"
+                     FontSize="16"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     IsVisible="{Binding IsEquipmentEmpty}" />
+        </Grid>
+      </TabItem>
+
+      <TabItem x:Name="LossExplorerInventoryTab" Header="{Binding Translations.Inventory}">
+        <Grid Margin="0,10,0,0">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="LossExplorerInventoryItems"
+                          ItemsSource="{Binding InventoryItems}"
+                          ItemTemplate="{StaticResource LossExplorerItemCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="LossExplorerInventoryEmpty"
+                     Text="{Binding Translations.NoData}"
+                     Foreground="#9AA5B1"
+                     FontSize="16"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     IsVisible="{Binding IsInventoryEmpty}" />
+        </Grid>
+      </TabItem>
+
+      <TabItem x:Name="LossExplorerCraftingTab" Header="{Binding Translations.Crafting}">
+        <Grid Margin="0,10,0,0">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="LossExplorerCraftingItems"
+                          ItemsSource="{Binding CraftingItems}"
+                          ItemTemplate="{StaticResource LossExplorerItemCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="LossExplorerCraftingEmpty"
+                     Text="{Binding Translations.NoData}"
+                     Foreground="#9AA5B1"
+                     FontSize="16"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     IsVisible="{Binding IsCraftingEmpty}" />
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

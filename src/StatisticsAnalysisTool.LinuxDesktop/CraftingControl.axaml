@@ -1,0 +1,1013 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.CraftingControl">
+  <UserControl.Styles>
+    <Style Selector="Border.CraftingTopFilterCard">
+      <Setter Property="Background" Value="#1E2126" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+    <Style Selector="TextBlock.CraftingFilterLabel">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+    <Style Selector="TextBlock.CraftingSectionHeader">
+      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.CraftingEditorLabel">
+      <Setter Property="Foreground" Value="#CBD4DC" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="Width" Value="155" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Border.CraftingResultTile">
+      <Setter Property="Background" Value="#1E2126" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="1" />
+      <Setter Property="Height" Value="55" />
+      <Setter Property="MinWidth" Value="120" />
+      <Setter Property="Padding" Value="6,5" />
+      <Setter Property="Margin" Value="0,0,5,5" />
+    </Style>
+    <Style Selector="TextBlock.CraftingResultLabel">
+      <Setter Property="Foreground" Value="#96A3B0" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.CraftingResultValue">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.CraftingCostValue">
+      <Setter Property="Foreground" Value="#E25B5B" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="TextBlock.CraftingRevenueValue">
+      <Setter Property="Foreground" Value="#3EB35D" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="TextBlock.CraftingInfoValue">
+      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="TextBlock.CraftingBreakEvenValue">
+      <Setter Property="Foreground" Value="#D9B64E" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="TextBlock.CraftingTableHeader">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.CraftingDangerButton">
+      <Setter Property="Background" Value="#7A2828" />
+      <Setter Property="BorderBrush" Value="#A13636" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.CraftingDangerButton:pointerover">
+      <Setter Property="Background" Value="#9E3434" />
+      <Setter Property="BorderBrush" Value="#C94A4A" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+  </UserControl.Styles>
+
+  <TabControl x:Name="CraftingInnerTabControl"
+              SelectedIndex="{Binding SelectedInnerTabIndex, Mode=TwoWay}"
+              Background="Transparent"
+              BorderThickness="0">
+    <!-- TAB 0: ITEM CRAFTING -->
+    <TabItem x:Name="ItemCraftingTab"
+             Header="{Binding Translations.ItemCrafting}">
+      <Grid RowDefinitions="2*,5,*">
+        <ScrollViewer Grid.Row="0"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto">
+          <Grid Margin="10"
+                RowDefinitions="Auto,Auto,Auto"
+                ColumnDefinitions="Auto,*">
+
+            <!-- Top Item Search & Filter Card -->
+            <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,8">
+              <Border Classes="CraftingTopFilterCard">
+                <Grid ColumnDefinitions="2*,5*">
+                  <Grid Grid.Column="0"
+                        ColumnDefinitions="Auto,*,Auto"
+                        Margin="4,0,8,0"
+                        VerticalAlignment="Bottom">
+                    <TextBlock Grid.Column="0"
+                               Text="&#xF002;"
+                               FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                               FontSize="14"
+                               Foreground="#CBD4DC"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBox x:Name="CraftingItemSearchTextBox"
+                             Grid.Column="1"
+                             Text="{Binding ItemSearchText, Mode=TwoWay}"
+                             GotFocus="CraftingItemSearchTextBox_GotFocus"
+                             Height="30"
+                             VerticalContentAlignment="Center" />
+                    <Button x:Name="CraftingItemFilterResetButton"
+                            Grid.Column="2"
+                            Width="30"
+                            Height="30"
+                            Margin="6,0,0,0"
+                            Padding="0"
+                            ToolTip.Tip="{Binding Translations.ResetFilters}"
+                            Command="{Binding ResetItemFiltersCommand}">
+                      <TextBlock Text="&#xF01E;"
+                                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                                 FontSize="13"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Button>
+                  </Grid>
+
+                  <UniformGrid Grid.Column="1" Columns="5">
+                    <StackPanel Margin="4,0">
+                      <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopCategory}" />
+                      <ComboBox ItemsSource="{Binding ItemShopCategories}"
+                                SelectedItem="{Binding SelectedShopCategory, Mode=TwoWay}"
+                                DisplayMemberBinding="{Binding DisplayName}"
+                                HorizontalAlignment="Stretch"
+                                Height="30" />
+                    </StackPanel>
+                    <StackPanel Margin="4,0">
+                      <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopSubCategory1}" />
+                      <ComboBox ItemsSource="{Binding ItemSubCategories1}"
+                                SelectedItem="{Binding SelectedShopSubCategory1, Mode=TwoWay}"
+                                DisplayMemberBinding="{Binding DisplayName}"
+                                HorizontalAlignment="Stretch"
+                                Height="30" />
+                    </StackPanel>
+                    <StackPanel Margin="4,0">
+                      <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopSubCategory2}" />
+                      <ComboBox ItemsSource="{Binding ItemSubCategories2}"
+                                SelectedItem="{Binding SelectedShopSubCategory2, Mode=TwoWay}"
+                                DisplayMemberBinding="{Binding DisplayName}"
+                                HorizontalAlignment="Stretch"
+                                Height="30" />
+                    </StackPanel>
+                    <StackPanel Margin="4,0">
+                      <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.Tier}" />
+                      <ComboBox ItemsSource="{Binding ItemTiers}"
+                                SelectedItem="{Binding SelectedTier, Mode=TwoWay}"
+                                DisplayMemberBinding="{Binding DisplayName}"
+                                HorizontalAlignment="Stretch"
+                                Height="30" />
+                    </StackPanel>
+                    <StackPanel Margin="4,0">
+                      <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.Level}" />
+                      <ComboBox ItemsSource="{Binding ItemLevels}"
+                                SelectedItem="{Binding SelectedLevel, Mode=TwoWay}"
+                                DisplayMemberBinding="{Binding DisplayName}"
+                                HorizontalAlignment="Stretch"
+                                Height="30" />
+                    </StackPanel>
+                  </UniformGrid>
+                </Grid>
+              </Border>
+
+              <!-- Item Search Suggestions Panel -->
+              <Border x:Name="CraftingItemSearchDropdown"
+                      IsVisible="{Binding IsItemSearchPopupOpen}"
+                      Background="#1E2126"
+                      BorderBrush="#2280BF"
+                      BorderThickness="1"
+                      Width="420"
+                      MaxHeight="260"
+                      HorizontalAlignment="Left"
+                      Margin="0,2,0,0">
+                <ListBox x:Name="CraftingItemSearchListBox"
+                         ItemsSource="{Binding ItemSearchResults}"
+                         SelectionMode="Single"
+                         SelectionChanged="CraftingItemSearchListBox_SelectionChanged"
+                         Background="Transparent"
+                         BorderThickness="0">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="{Binding Icon}" Width="24" Height="24" />
+                        <TextBlock Text="{Binding Name}"
+                                   Foreground="#E9EDF1"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Border>
+            </StackPanel>
+
+            <!-- Left Editor Column -->
+            <StackPanel Grid.Row="1" Grid.Column="0" MinWidth="345" Spacing="5">
+              <TextBlock Classes="CraftingSectionHeader"
+                         Text="{Binding Translations.Crafting}"
+                         Margin="0,0,0,4" />
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.NumberOfRuns}" />
+                <TextBox x:Name="CraftingRunsTextBox"
+                         Text="{Binding CraftingRunsText, Mode=TwoWay}"
+                         Width="95"
+                         Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.Focus}" />
+                <CheckBox x:Name="CraftingUsesFocusCheckBox"
+                          IsChecked="{Binding UsesFocus, Mode=TwoWay}"
+                          VerticalAlignment="Center" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.DailyBonusRrr}" />
+                <ComboBox x:Name="CraftingDailyBonusComboBox"
+                          ItemsSource="{Binding DailyBonusOptions}"
+                          SelectedItem="{Binding SelectedDailyBonus, Mode=TwoWay}"
+                          DisplayMemberBinding="{Binding Name}"
+                          Width="95"
+                          Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.HideoutBonus}" />
+                <ComboBox x:Name="CraftingHideoutBonusComboBox"
+                          ItemsSource="{Binding HideoutBonusOptions}"
+                          SelectedItem="{Binding SelectedHideoutBonus, Mode=TwoWay}"
+                          DisplayMemberBinding="{Binding Name}"
+                          Width="180"
+                          Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.CraftingLocation}" />
+                <StackPanel>
+                  <TextBox x:Name="CraftingLocationSearchTextBox"
+                           Text="{Binding CraftingLocationSearchText, Mode=TwoWay}"
+                           GotFocus="CraftingLocationSearchTextBox_GotFocus"
+                           Width="180"
+                           Height="26" />
+                  <Border x:Name="CraftingLocationDropdown"
+                          IsVisible="{Binding IsCraftingLocationPopupOpen}"
+                          Background="#1E2126"
+                          BorderBrush="#2280BF"
+                          BorderThickness="1"
+                          Width="220"
+                          MaxHeight="180"
+                          Margin="0,2,0,0">
+                    <ListBox x:Name="CraftingLocationListBox"
+                             ItemsSource="{Binding CraftingLocationSuggestions}"
+                             SelectionMode="Single"
+                             SelectionChanged="CraftingLocationListBox_SelectionChanged"
+                             Background="Transparent"
+                             BorderThickness="0">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Margin="2">
+                            <TextBlock Text="{Binding DisplayName}" Foreground="#E9EDF1" FontSize="12" />
+                            <TextBlock Text="{Binding BonusSummary}" Foreground="#96A3B0" FontSize="11" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+
+              <TextBlock x:Name="CraftingLocationBonusSummaryText"
+                         Text="{Binding SelectedCraftingLocationBonusSummary}"
+                         Foreground="#63B0E3"
+                         FontSize="12"
+                         MaxWidth="335"
+                         TextWrapping="Wrap"
+                         Margin="0,2,0,2" />
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.ReturnRatePercent}" />
+                <TextBox x:Name="ReturnRatePercentTextBox"
+                         Text="{Binding ReturnRatePercentText, Mode=TwoWay}"
+                         Width="95"
+                         Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.PriceMarket}" />
+                <ComboBox x:Name="PriceMarketComboBox"
+                          ItemsSource="{Binding MarketLocations}"
+                          SelectedItem="{Binding SelectedMarketLocation, Mode=TwoWay}"
+                          DisplayMemberBinding="{Binding DisplayName}"
+                          Width="180"
+                          Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.StationFee}" />
+                <TextBox x:Name="StationFeeTextBox"
+                         Text="{Binding StationFeeText, Mode=TwoWay}"
+                         Width="95"
+                         Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.SalesTaxPercent}" />
+                <TextBox x:Name="SalesTaxPercentTextBox"
+                         Text="{Binding SalesTaxPercentText, Mode=TwoWay}"
+                         Width="95"
+                         Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.SetupFee}" />
+                <TextBox x:Name="SetupFeePercentTextBox"
+                         Text="{Binding SetupFeePercentText, Mode=TwoWay}"
+                         Width="95"
+                         Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.OtherCosts}" />
+                <TextBox x:Name="OtherCostsTextBox"
+                         Text="{Binding OtherCostsText, Mode=TwoWay}"
+                         Width="95"
+                         Height="26" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Classes="CraftingEditorLabel" Text="{Binding Translations.SellPrice}" />
+                <StackPanel>
+                  <TextBox x:Name="OutputUnitPriceTextBox"
+                           Text="{Binding OutputUnitPriceText, Mode=TwoWay}"
+                           Width="95"
+                           Height="26" />
+                  <Border IsVisible="{Binding IsSellPricePopupOpen}"
+                          Background="#1E2126"
+                          BorderBrush="#2280BF"
+                          BorderThickness="1"
+                          Width="220"
+                          MaxHeight="180"
+                          Margin="0,2,0,0">
+                    <ListBox ItemsSource="{Binding SellPriceOptions}"
+                             SelectionMode="Single"
+                             SelectionChanged="SellPriceOptionsListBox_SelectionChanged"
+                             Background="Transparent"
+                             BorderThickness="0">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding DisplayText}"
+                                     Foreground="{Binding ForegroundBrush}"
+                                     ToolTip.Tip="{Binding UpdateDateTimeText}"
+                                     FontSize="12" />
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,6,0,4">
+                <Button x:Name="CraftingNewButton"
+                        Content="{Binding Translations.NewLabel}"
+                        Width="80"
+                        Height="26"
+                        Command="{Binding NewCommand}" />
+                <Button x:Name="CraftingSaveButton"
+                        Content="{Binding Translations.Save}"
+                        Width="80"
+                        Height="26"
+                        Command="{Binding SaveCommand}" />
+                <Button x:Name="CraftingDeleteButton"
+                        Content="{Binding Translations.DeleteLabel}"
+                        Width="80"
+                        Height="26"
+                        Classes="CraftingDangerButton"
+                        Command="{Binding DeleteCommand}" />
+                <Button x:Name="CraftingPricesButton"
+                        Content="{Binding Translations.Prices}"
+                        Width="80"
+                        Height="26"
+                        Command="{Binding LoadPricesCommand}" />
+              </StackPanel>
+
+              <TextBlock x:Name="CraftingStatusTextBlock"
+                         Text="{Binding StatusText}"
+                         Foreground="#A9B5C1"
+                         FontSize="12"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Right Column: Resources, Journals, Notes -->
+            <StackPanel Grid.Row="1" Grid.Column="1" Margin="14,0,0,0" MinWidth="620">
+              <TextBlock Classes="CraftingSectionHeader"
+                         Text="{Binding Translations.Resources}"
+                         Margin="0,0,0,6" />
+
+              <Border Background="#181B20" BorderBrush="#323B43" BorderThickness="1">
+                <StackPanel>
+                  <Grid ColumnDefinitions="42,210,110,75,105,75,95,110"
+                        Background="#22272E"
+                        Height="28"
+                        Margin="4,0">
+                    <TextBlock Grid.Column="0" Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" />
+                    <TextBlock Grid.Column="1" Classes="CraftingTableHeader" Text="{Binding Translations.Resource}" />
+                    <TextBlock Grid.Column="2" Classes="CraftingTableHeader" Text="{Binding Translations.Type}" />
+                    <TextBlock Grid.Column="3" Classes="CraftingTableHeader" Text="{Binding Translations.Gross}" />
+                    <TextBlock Grid.Column="4" Classes="CraftingTableHeader" Text="{Binding Translations.ExpectedReturn}" />
+                    <TextBlock Grid.Column="5" Classes="CraftingTableHeader" Text="{Binding Translations.Net}" />
+                    <TextBlock Grid.Column="6" Classes="CraftingTableHeader" Text="{Binding Translations.Price}" />
+                    <TextBlock Grid.Column="7" Classes="CraftingTableHeader" Text="{Binding Translations.NetCost}" />
+                  </Grid>
+
+                  <ItemsControl x:Name="CraftingResourcesList"
+                                ItemsSource="{Binding Resources}"
+                                MinHeight="120">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="#283038" BorderThickness="0,0,0,1" Padding="4,3">
+                          <Grid ColumnDefinitions="42,210,110,75,105,75,95,110">
+                            <Image Grid.Column="0" Source="{Binding Icon}" Width="28" Height="28" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding DisplayName}"
+                                       Foreground="#E9EDF1"
+                                       Cursor="Hand"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       PointerReleased="CopyTextBlockToClipboard_PointerReleased" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding ResourceKindText}"
+                                       Foreground="#CBD4DC"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding GrossQuantityText}"
+                                       Foreground="#E9EDF1"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="4"
+                                       Text="{Binding ExpectedReturnQuantityText}"
+                                       Foreground="#E9EDF1"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="5"
+                                       Text="{Binding NetQuantityText}"
+                                       Foreground="#F0C652"
+                                       VerticalAlignment="Center" />
+                            <TextBox Grid.Column="6"
+                                     Text="{Binding UnitPriceText, Mode=TwoWay}"
+                                     Width="82"
+                                     Height="24"
+                                     HorizontalAlignment="Left"
+                                     VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5">
+                              <TextBlock Text="{Binding NetCostText}"
+                                         Foreground="#E25B5B"
+                                         VerticalAlignment="Center" />
+                              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
+                                     Width="14"
+                                     Height="14"
+                                     VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <!-- Journals Section -->
+              <StackPanel x:Name="CraftingJournalsSection"
+                          IsVisible="{Binding HasJournal}"
+                          Margin="0,12,0,0"
+                          Spacing="6">
+                <TextBlock Classes="CraftingSectionHeader" Text="{Binding Translations.Journals}" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Image Source="{Binding Journal.Icon}" Width="36" Height="36" />
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Journal.DisplayName}"
+                               Foreground="#E9EDF1"
+                               Cursor="Hand"
+                               PointerReleased="CopyTextBlockToClipboard_PointerReleased" />
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Translations.Empty}" Foreground="#63B0E3" />
+                        <TextBlock Text=": " Foreground="#63B0E3" />
+                        <TextBlock Text="{Binding Journal.RequiredEmptyJournals}" Foreground="#F0C652" FontWeight="Bold" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Translations.Full}" Foreground="#63B0E3" />
+                        <TextBlock Text=": " Foreground="#63B0E3" />
+                        <TextBlock Text="{Binding Journal.ExpectedFullJournals}" Foreground="#E9EDF1" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Translations.Partial}" Foreground="#63B0E3" />
+                        <TextBlock Text=": " Foreground="#63B0E3" />
+                        <TextBlock Text="{Binding Journal.PartialJournalPercentText}" Foreground="#E9EDF1" />
+                      </StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding Translations.EmptyPrice}" Foreground="#E9EDF1" Width="90" VerticalAlignment="Center" />
+                  <TextBox Text="{Binding Journal.EmptyJournalPriceText, Mode=TwoWay}" Width="90" Height="24" />
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Translations.Costs}" Foreground="#E9EDF1" />
+                    <TextBlock Text=": " Foreground="#E9EDF1" />
+                    <TextBlock Text="{Binding Journal.TotalEmptyJournalCostsText}" Foreground="#E25B5B" />
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding Translations.FullPrice}" Foreground="#CBD4DC" Width="90" VerticalAlignment="Center" />
+                  <TextBox Text="{Binding Journal.FullJournalPriceText, Mode=TwoWay}" Width="90" Height="24" />
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Translations.Revenue}" Foreground="#E9EDF1" />
+                    <TextBlock Text=": " Foreground="#E9EDF1" />
+                    <TextBlock Text="{Binding Journal.TotalFullJournalRevenueText}" Foreground="#3EB35D" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Notes -->
+              <TextBlock Classes="CraftingSectionHeader"
+                         Text="{Binding Translations.Notes}"
+                         Margin="0,12,0,4" />
+              <TextBox x:Name="CraftingNotesTextBox"
+                       Text="{Binding Notes, Mode=TwoWay}"
+                       Height="56"
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       VerticalContentAlignment="Top" />
+            </StackPanel>
+
+            <!-- Results 3-Row Tile Strip -->
+            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,14,0,0">
+              <TextBlock Classes="CraftingSectionHeader"
+                         Text="{Binding Translations.Results}"
+                         Margin="0,0,0,8" />
+
+              <!-- Row 1: Primary KPIs -->
+              <WrapPanel>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.Output}" />
+                    <TextBlock x:Name="ResultOutputValue" Classes="CraftingInfoValue" Text="{Binding OutputQuantityText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.TotalCosts}" />
+                    <TextBlock x:Name="ResultTotalCostsValue" Classes="CraftingCostValue" Text="{Binding TotalCostsText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.SalesNet}" />
+                    <TextBlock x:Name="ResultSalesNetValue" Classes="CraftingRevenueValue" Text="{Binding SalesRevenueNetText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.Profit}" />
+                    <TextBlock x:Name="ResultProfitValue"
+                               Classes="CraftingResultValue"
+                               Foreground="{Binding ProfitBrush}"
+                               Text="{Binding ProfitText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.ProfitPerItem}" />
+                    <TextBlock x:Name="ResultProfitPerItemValue"
+                               Classes="CraftingResultValue"
+                               Foreground="{Binding ProfitPerItemBrush}"
+                               Text="{Binding ProfitPerItemText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.Roi}" />
+                    <TextBlock x:Name="ResultRoiValue"
+                               Classes="CraftingResultValue"
+                               Foreground="{Binding RoiBrush}"
+                               Text="{Binding RoiPercentText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.BreakEvenPrice}" />
+                    <TextBlock x:Name="ResultBreakEvenValue" Classes="CraftingBreakEvenValue" Text="{Binding BreakEvenPriceText}" />
+                  </StackPanel>
+                </Border>
+              </WrapPanel>
+
+              <!-- Row 2: Cost & Journal Breakdown -->
+              <WrapPanel>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.GrossMaterials}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding GrossMaterialCostsText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.NetMaterials}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding NetMaterialCostsText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.NonReturnable}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding NonReturnableMaterialCostsText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.Station}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding StationFeeResultText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.OtherCosts}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding OtherCostsResultText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.JournalCosts}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding JournalCostsText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.JournalRevenue}" />
+                    <TextBlock Classes="CraftingRevenueValue" Text="{Binding JournalRevenueText}" />
+                  </StackPanel>
+                </Border>
+              </WrapPanel>
+
+              <!-- Row 3: Sales & Weights -->
+              <WrapPanel>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.SalesGross}" />
+                    <TextBlock Classes="CraftingRevenueValue" Text="{Binding SalesRevenueGrossText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.SalesTax}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding SalesTaxResultText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.SetupFee}" />
+                    <TextBlock Classes="CraftingCostValue" Text="{Binding SetupFeeResultText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.WeightBefore}" />
+                    <TextBlock Classes="CraftingResultValue" Text="{Binding WeightBeforeText}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="CraftingResultTile">
+                  <StackPanel>
+                    <TextBlock Classes="CraftingResultLabel" Text="{Binding Translations.WeightAfter}" />
+                    <TextBlock Classes="CraftingResultValue" Text="{Binding WeightAfterText}" />
+                  </StackPanel>
+                </Border>
+              </WrapPanel>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+
+        <GridSplitter Grid.Row="1"
+                      ResizeDirection="Rows"
+                      Background="#2280BF"
+                      HorizontalAlignment="Stretch" />
+
+        <!-- Bottom: Saved Craftings -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*" Margin="10,6,10,10">
+          <TextBlock Grid.Row="0"
+                     Classes="CraftingSectionHeader"
+                     Text="{Binding Translations.SavedCraftings}"
+                     Margin="0,0,0,6" />
+          <Border Grid.Row="1" Background="#22272E" BorderBrush="#323B43" BorderThickness="1,1,1,0" Padding="6,4">
+            <Grid ColumnDefinitions="50,200,240,56,95,95,105,78,100,130,*">
+              <TextBlock Grid.Column="0" Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" />
+              <TextBlock Grid.Column="1" Classes="CraftingTableHeader" Text="{Binding Translations.Item}" />
+              <TextBlock Grid.Column="2" Classes="CraftingTableHeader" Text="{Binding Translations.Details}" />
+              <TextBlock Grid.Column="3" Classes="CraftingTableHeader" Text="{Binding Translations.Focus}" HorizontalAlignment="Center" />
+              <TextBlock Grid.Column="4" Classes="CraftingTableHeader" Text="{Binding Translations.TotalCosts}" />
+              <TextBlock Grid.Column="5" Classes="CraftingTableHeader" Text="{Binding Translations.Profit}" />
+              <TextBlock Grid.Column="6" Classes="CraftingTableHeader" Text="{Binding Translations.ProfitPerItem}" />
+              <TextBlock Grid.Column="7" Classes="CraftingTableHeader" Text="{Binding Translations.Roi}" />
+              <TextBlock Grid.Column="8" Classes="CraftingTableHeader" Text="{Binding Translations.BreakEvenPrice}" />
+              <TextBlock Grid.Column="9" Classes="CraftingTableHeader" Text="{Binding Translations.Changed}" />
+              <TextBlock Grid.Column="10" Classes="CraftingTableHeader" Text="{Binding Translations.Notes}" />
+            </Grid>
+          </Border>
+          <ListBox x:Name="SavedCraftingsListBox"
+                   Grid.Row="2"
+                   ItemsSource="{Binding SavedCraftings}"
+                   SelectedItem="{Binding SelectedSavedCrafting, Mode=TwoWay}"
+                   SelectionChanged="SavedCraftingsListBox_SelectionChanged"
+                   Background="#181B20"
+                   BorderBrush="#323B43"
+                   BorderThickness="1">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="50,200,240,56,95,95,105,78,100,130,*" MinHeight="40">
+                  <Image Grid.Column="0" Source="{Binding Icon}" Width="36" Height="36" />
+                  <TextBlock Grid.Column="1" Text="{Binding ItemName}" Foreground="#E9EDF1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Text="{Binding Summary}" Foreground="#CBD4DC" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" />
+                  <TextBlock Grid.Column="3"
+                             Text="{Binding FocusGlyph}"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             Foreground="{Binding FocusBrush}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Text="{Binding TotalCostsText}" Foreground="#E25B5B" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="5" Text="{Binding ProfitText}" Foreground="{Binding ProfitBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="6" Text="{Binding ProfitPerItemText}" Foreground="{Binding ProfitPerItemBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="7" Text="{Binding RoiText}" Foreground="{Binding RoiBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="8" Text="{Binding BreakEvenText}" Foreground="#D9B64E" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="9" Text="{Binding LastChangedText}" Foreground="#A9B5C1" VerticalAlignment="Center" FontSize="12" />
+                  <TextBlock Grid.Column="10" Text="{Binding Notes}" Foreground="#E9EDF1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Grid>
+    </TabItem>
+
+    <!-- TAB 1: BLACK MARKET -->
+    <TabItem x:Name="BlackMarketTab"
+             Header="{Binding Translations.BlackMarket}"
+             IsVisible="{Binding IsBlackMarketTabVisible}">
+      <Grid DataContext="{Binding BlackMarket}"
+            RowDefinitions="2*,5,*"
+            Margin="10">
+        <Grid Grid.Row="0" RowDefinitions="Auto,Auto,*">
+          <!-- Top 7-Column Black Market Filter Card -->
+          <Border Grid.Row="0" Classes="CraftingTopFilterCard" Margin="0,0,0,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="&#xF002;"
+                           FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                           FontSize="14"
+                           Foreground="#CBD4DC"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0" />
+                <TextBox x:Name="BlackMarketSearchTextBox"
+                         Grid.Column="1"
+                         Text="{Binding SearchText, Mode=TwoWay}"
+                         Height="30"
+                         VerticalContentAlignment="Center" />
+                <Button x:Name="BlackMarketFilterResetButton"
+                        Grid.Column="2"
+                        Width="30"
+                        Height="30"
+                        Margin="6,0,0,0"
+                        Padding="0"
+                        ToolTip.Tip="{Binding Translations.ResetFilters}"
+                        Command="{Binding ResetFiltersCommand}">
+                  <TextBlock Text="&#xF01E;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="13"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                </Button>
+              </Grid>
+
+              <UniformGrid Columns="7">
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopCategory}" />
+                  <ComboBox ItemsSource="{Binding ItemShopCategories}"
+                            SelectedItem="{Binding SelectedShopCategory, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopSubCategory1}" />
+                  <ComboBox ItemsSource="{Binding ItemSubCategories1}"
+                            SelectedItem="{Binding SelectedShopSubCategory1, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopSubCategory2}" />
+                  <ComboBox ItemsSource="{Binding ItemSubCategories2}"
+                            SelectedItem="{Binding SelectedShopSubCategory2, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.ShopSubCategory3}" />
+                  <ComboBox ItemsSource="{Binding ItemSubCategories3}"
+                            SelectedItem="{Binding SelectedShopSubCategory3, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.Tier}" />
+                  <ComboBox ItemsSource="{Binding ItemTiers}"
+                            SelectedItem="{Binding SelectedTier, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.Level}" />
+                  <ComboBox ItemsSource="{Binding ItemLevels}"
+                            SelectedItem="{Binding SelectedLevel, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Margin="3,0">
+                  <TextBlock Classes="CraftingFilterLabel" Text="{Binding Translations.Quality}" />
+                  <ComboBox ItemsSource="{Binding ItemQualities}"
+                            SelectedItem="{Binding SelectedQuality, Mode=TwoWay}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+              </UniformGrid>
+
+              <Border BorderBrush="#323B43" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                <DockPanel>
+                  <TextBlock Text="{Binding MarketStatusText}" Foreground="#A9B5C1" FontSize="12" />
+                  <TextBlock x:Name="BlackMarketItemCounterText"
+                             Text="{Binding ItemCounterText}"
+                             Foreground="#A9B5C1"
+                             FontSize="12"
+                             HorizontalAlignment="Right"
+                             DockPanel.Dock="Right" />
+                </DockPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!-- Black Market Table Header -->
+          <Border Grid.Row="1" Background="#22272E" BorderBrush="#323B43" BorderThickness="1,1,1,0" Padding="6,4">
+            <Grid ColumnDefinitions="50,260,65,110,120,140,130,140,*">
+              <TextBlock Grid.Column="0" Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" />
+              <TextBlock Grid.Column="1" Classes="CraftingTableHeader" Text="{Binding Translations.Item}" />
+              <TextBlock Grid.Column="2" Classes="CraftingTableHeader" Text="{Binding Translations.Tier}" />
+              <TextBlock Grid.Column="3" Classes="CraftingTableHeader" Text="{Binding Translations.Quality}" />
+              <TextBlock Grid.Column="4" Classes="CraftingTableHeader" Text="{Binding Translations.BlackMarketCurrentBuyPrice}" />
+              <TextBlock Grid.Column="5" Classes="CraftingTableHeader" Text="{Binding Translations.BlackMarketAverageBoughtPrice}" />
+              <TextBlock Grid.Column="6" Classes="CraftingTableHeader" Text="{Binding Translations.BlackMarketBoughtLast30Days}" />
+              <TextBlock Grid.Column="7" Classes="CraftingTableHeader" Text="{Binding Translations.BlackMarketBoughtLast365Days}" />
+              <TextBlock Grid.Column="8" Classes="CraftingTableHeader" Text="{Binding Translations.Changed}" />
+            </Grid>
+          </Border>
+
+          <!-- Black Market Items List -->
+          <ListBox x:Name="BlackMarketItemsListBox"
+                   Grid.Row="2"
+                   ItemsSource="{Binding FilteredItems}"
+                   SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                   SelectionMode="Single"
+                   Background="#181B20"
+                   BorderBrush="#323B43"
+                   BorderThickness="1">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="50,260,65,110,120,140,130,140,*" MinHeight="40">
+                  <Image Grid.Column="0" Source="{Binding Icon}" Width="36" Height="36" />
+                  <TextBlock Grid.Column="1" Text="{Binding ItemName}" Foreground="#E9EDF1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TierText}" Foreground="{Binding TierBrush}" FontWeight="Bold" />
+                    <TextBlock Text="." Foreground="#E9EDF1" FontWeight="Bold" />
+                    <TextBlock Text="{Binding EnchantmentLevelText}" Foreground="{Binding EnchantmentBrush}" FontWeight="Bold" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="3" Text="{Binding QualityName}" Foreground="#CBD4DC" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Text="{Binding CurrentBuyPriceText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="5" Text="{Binding LatestAveragePriceText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="6" Text="{Binding SoldLast30DaysText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="7" Text="{Binding SoldLast365DaysText}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="8" Text="{Binding LastUpdatedText}" Foreground="#A9B5C1" VerticalAlignment="Center" FontSize="12" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+
+        <GridSplitter Grid.Row="1"
+                      ResizeDirection="Rows"
+                      Background="#2280BF"
+                      HorizontalAlignment="Stretch" />
+
+        <!-- Bottom: Selected Black Market Item Details & LiveCharts Chart -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" Margin="0,10,0,0">
+          <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Top"
+                        Spacing="6"
+                        Margin="12,0,0,0">
+              <TextBlock Text="{Binding Translations.BlackMarketChartRange}"
+                         Foreground="#CBD4DC"
+                         VerticalAlignment="Center" />
+              <ComboBox x:Name="BlackMarketChartRangeComboBox"
+                        ItemsSource="{Binding ChartDayFilters}"
+                        SelectedItem="{Binding SelectedChartDays, Mode=TwoWay}"
+                        DisplayMemberBinding="{Binding DisplayName}"
+                        MinWidth="96"
+                        Height="26" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="BlackMarketSelectedTitle"
+                         Text="{Binding SelectedItemTitle}"
+                         Classes="CraftingSectionHeader" />
+              <WrapPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                  <TextBlock Text="{Binding Translations.BlackMarketCurrentBuyPrice}" Foreground="#CBD4DC" />
+                  <TextBlock Text=": " Foreground="#CBD4DC" />
+                  <TextBlock Text="{Binding SelectedItemCurrentBuyPriceText}" Foreground="#3EB35D" FontWeight="SemiBold" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                  <TextBlock Text="{Binding Translations.BlackMarketAverageBoughtPrice}" Foreground="#CBD4DC" />
+                  <TextBlock Text=": " Foreground="#CBD4DC" />
+                  <TextBlock Text="{Binding SelectedItemLatestAveragePriceText}" Foreground="#E9EDF1" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                  <TextBlock Text="{Binding Translations.BlackMarketAverageItemsPerDay}" Foreground="#CBD4DC" />
+                  <TextBlock Text=": " Foreground="#CBD4DC" />
+                  <TextBlock Text="{Binding SelectedItemAverageItemsPerDayText}" Foreground="#E9EDF1" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                  <TextBlock Text="{Binding Translations.BlackMarketBoughtLast30Days}" Foreground="#CBD4DC" />
+                  <TextBlock Text=": " Foreground="#CBD4DC" />
+                  <TextBlock Text="{Binding SelectedItemSoldLast30DaysText}" Foreground="#E9EDF1" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Translations.BlackMarketBoughtLast365Days}" Foreground="#CBD4DC" />
+                  <TextBlock Text=": " Foreground="#CBD4DC" />
+                  <TextBlock Text="{Binding SelectedItemSoldLast365DaysText}" Foreground="#E9EDF1" />
+                </StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </DockPanel>
+
+          <lvc:CartesianChart x:Name="BlackMarketHistoryChart"
+                              Grid.Row="1"
+                              Series="{Binding ChartSeries}"
+                              XAxes="{Binding ChartXAxes}"
+                              YAxes="{Binding ChartYAxes}"
+                              LegendPosition="Top"
+                              LegendTextPaint="{Binding ChartLegendTextPaint}"
+                              LegendTextSize="13"
+                              Background="Transparent" />
+        </Grid>
+      </Grid>
+    </TabItem>
+
+    <TabItem x:Name="CraftingLossExplorerTab"
+             Header="{Binding Translations.LossExplorer}"
+             IsVisible="{Binding IsLossExplorerTabVisible}">
+      <local:LossExplorerControl x:Name="CraftingLossExplorerControl"
+                                 DataContext="{Binding LossExplorer}" />
+    </TabItem>
+  </TabControl>
+</UserControl>
