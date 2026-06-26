@@ -1,0 +1,652 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Windows.Input;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Threading;
+using StatisticsAnalysisTool.ApplicationCore.GameData;
+using StatisticsAnalysisTool.ApplicationCore.LossExplorer;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
+using StatisticsAnalysisTool.Network.Tracking;
+
+namespace StatisticsAnalysisTool.LinuxDesktop.ViewModels;
+
+internal sealed class LossExplorerItemCardViewModel : ViewModelBase
+{
+    private static readonly IBrush DefaultBadgeBorder = new ImmutableSolidColorBrush(Color.Parse("#3A434D"));
+    private static readonly IBrush DefaultBadgeText = new ImmutableSolidColorBrush(Color.Parse("#E9EDF1"));
+
+    private static readonly IBrush Tier1Brush = new ImmutableSolidColorBrush(Color.Parse("#A4A4A4"));
+    private static readonly IBrush Tier2Brush = new ImmutableSolidColorBrush(Color.Parse("#C2B59B"));
+    private static readonly IBrush Tier3Brush = new ImmutableSolidColorBrush(Color.Parse("#67A76B"));
+    private static readonly IBrush Tier4Brush = new ImmutableSolidColorBrush(Color.Parse("#569CD6"));
+    private static readonly IBrush Tier5Brush = new ImmutableSolidColorBrush(Color.Parse("#C95B5B"));
+    private static readonly IBrush Tier6Brush = new ImmutableSolidColorBrush(Color.Parse("#E08B3E"));
+    private static readonly IBrush Tier7Brush = new ImmutableSolidColorBrush(Color.Parse("#E3C558"));
+    private static readonly IBrush Tier8Brush = new ImmutableSolidColorBrush(Color.Parse("#ECECEC"));
+
+    private static readonly IBrush Enchant0Border = new ImmutableSolidColorBrush(Color.Parse("#4B5662"));
+    private static readonly IBrush Enchant0Text = new ImmutableSolidColorBrush(Color.Parse("#CBD4DC"));
+    private static readonly IBrush Enchant1Brush = new ImmutableSolidColorBrush(Color.Parse("#3EB35D"));
+    private static readonly IBrush Enchant2Brush = new ImmutableSolidColorBrush(Color.Parse("#499AE8"));
+    private static readonly IBrush Enchant3Brush = new ImmutableSolidColorBrush(Color.Parse("#A968F2"));
+    private static readonly IBrush Enchant4Brush = new ImmutableSolidColorBrush(Color.Parse("#E3C558"));
+
+    private static readonly IBrush Quality1Border = new ImmutableSolidColorBrush(Color.Parse("#8F99A3"));
+    private static readonly IBrush Quality1Text = new ImmutableSolidColorBrush(Color.Parse("#CBD4DC"));
+    private static readonly IBrush Quality2Brush = new ImmutableSolidColorBrush(Color.Parse("#4B9CE2"));
+    private static readonly IBrush Quality3Brush = new ImmutableSolidColorBrush(Color.Parse("#65C466"));
+    private static readonly IBrush Quality4Brush = new ImmutableSolidColorBrush(Color.Parse("#D98C3F"));
+    private static readonly IBrush Quality5Brush = new ImmutableSolidColorBrush(Color.Parse("#E7C85B"));
+
+    private IImage? _icon;
+
+    public LossExplorerItemCardViewModel(
+        CurrentLossExplorerItemRow row,
+        DashboardTranslations translations,
+        ItemCatalogEntry? catalogEntry,
+        IImage? fallbackIcon,
+        Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? itemImageResolver,
+        CancellationToken cancellationToken)
+    {
+        ItemUniqueName = row.ItemUniqueName;
+        ItemName = row.ItemName;
+        ShopCategory = row.ShopCategory;
+        ShopSubCategory1 = row.ShopSubCategory1;
+        Tier = row.Tier;
+        EnchantmentLevel = row.EnchantmentLevel;
+        QualityLevel = row.QualityLevel;
+        Quantity = row.Quantity;
+        UnitValue = row.UnitValue;
+        TotalValue = row.TotalValue;
+        TierText = Tier is >= 1 and <= 8 ? $"T{Tier}" : "T?";
+        EnchantmentText = $".{Math.Max(0, EnchantmentLevel)}";
+        QualityName = QualityLevel switch
+        {
+            1 => translations.Normal,
+            2 => translations.Good,
+            3 => translations.Outstanding,
+            4 => translations.Excellent,
+            5 => translations.Masterpiece,
+            _ => translations.Translate("UNKNOWN")
+        };
+        TotalValueText = translations.FormatLossExplorerValuePerDay(TotalValue);
+        UnitValueText = translations.FormatLossExplorerUnitValue(UnitValue);
+        QuantityText = translations.FormatLossExplorerAmountPerDay(
+            decimal.Round(Quantity, 0, MidpointRounding.AwayFromZero));
+
+        (TierBorderBrush, TierForegroundBrush) = Tier switch
+        {
+            1 => (Tier1Brush, Tier1Brush),
+            2 => (Tier2Brush, Tier2Brush),
+            3 => (Tier3Brush, Tier3Brush),
+            4 => (Tier4Brush, Tier4Brush),
+            5 => (Tier5Brush, Tier5Brush),
+            6 => (Tier6Brush, Tier6Brush),
+            7 => (Tier7Brush, Tier7Brush),
+            8 => (Tier8Brush, Tier8Brush),
+            _ => (DefaultBadgeBorder, DefaultBadgeText)
+        };
+
+        (EnchantmentBorderBrush, EnchantmentForegroundBrush) = EnchantmentLevel switch
+        {
+            0 => (Enchant0Border, Enchant0Text),
+            1 => (Enchant1Brush, Enchant1Brush),
+            2 => (Enchant2Brush, Enchant2Brush),
+            3 => (Enchant3Brush, Enchant3Brush),
+            4 => (Enchant4Brush, Enchant4Brush),
+            _ => (DefaultBadgeBorder, DefaultBadgeText)
+        };
+
+        (QualityBorderBrush, QualityForegroundBrush) = QualityLevel switch
+        {
+            1 => (Quality1Border, Quality1Text),
+            2 => (Quality2Brush, Quality2Brush),
+            3 => (Quality3Brush, Quality3Brush),
+            4 => (Quality4Brush, Quality4Brush),
+            5 => (Quality5Brush, Quality5Brush),
+            _ => (DefaultBadgeBorder, DefaultBadgeText)
+        };
+
+        _icon = fallbackIcon;
+        if (catalogEntry is not null && itemImageResolver is not null)
+        {
+            _ = LoadIconAsync(catalogEntry, itemImageResolver, cancellationToken);
+        }
+    }
+
+    public string ItemUniqueName { get; }
+    public string ItemName { get; }
+    public string ShopCategory { get; }
+    public string ShopSubCategory1 { get; }
+    public int Tier { get; }
+    public int EnchantmentLevel { get; }
+    public int QualityLevel { get; }
+    public decimal Quantity { get; }
+    public ulong UnitValue { get; }
+    public decimal TotalValue { get; }
+
+    public string TierText { get; }
+    public string EnchantmentText { get; }
+    public string QualityName { get; }
+    public string TotalValueText { get; }
+    public string UnitValueText { get; }
+    public string QuantityText { get; }
+
+    public IBrush TierBorderBrush { get; }
+    public IBrush TierForegroundBrush { get; }
+    public IBrush EnchantmentBorderBrush { get; }
+    public IBrush EnchantmentForegroundBrush { get; }
+    public IBrush QualityBorderBrush { get; }
+    public IBrush QualityForegroundBrush { get; }
+
+    public IImage? Icon
+    {
+        get => _icon;
+        private set => SetField(ref _icon, value);
+    }
+
+    private async Task LoadIconAsync(
+        ItemCatalogEntry entry,
+        Func<ItemCatalogEntry, CancellationToken, Task<IImage?>> resolver,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var image = await resolver(entry, cancellationToken).ConfigureAwait(false);
+            if (image is not null && !cancellationToken.IsCancellationRequested)
+            {
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    Icon = image;
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => Icon = image);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+}
+
+internal sealed class LossExplorerPanelViewModel : ViewModelBase
+{
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(10);
+
+    private readonly DashboardTranslations _translations;
+    private readonly ICurrentLossExplorerDataSource? _dataSource;
+    private readonly IImage? _fallbackIcon;
+    private readonly Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? _itemImageResolver;
+    private readonly Func<DateTime> _utcNowProvider;
+    private readonly CancellationToken _cancellationToken;
+    private readonly SemaphoreSlim _loadSemaphore = new(1, 1);
+
+    private ItemCatalog _itemCatalog = ItemCatalog.Empty;
+    private AlbionServerLocation _activeServer;
+    private string? _cacheFilePath;
+    private CurrentLossExplorerCache _cache = new();
+
+    private string _searchText = string.Empty;
+    private CraftingCategoryOption? _selectedShopCategory;
+    private CraftingIntOption _selectedTier;
+    private CraftingIntOption _selectedLevel;
+    private CraftingIntOption _selectedQuality;
+    private bool _isBusy;
+    private string _statusText;
+    private long _storedEventCount;
+
+    public LossExplorerPanelViewModel(
+        DashboardTranslations translations,
+        AlbionServerLocation activeServer = AlbionServerLocation.Unknown,
+        string? cacheFilePath = null,
+        ICurrentLossExplorerDataSource? dataSource = null,
+        IImage? fallbackIcon = null,
+        Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? itemImageResolver = null,
+        Func<DateTime>? utcNowProvider = null,
+        CancellationToken cancellationToken = default)
+    {
+        _translations = translations ?? throw new ArgumentNullException(nameof(translations));
+        _activeServer = activeServer;
+        _cacheFilePath = cacheFilePath;
+        _dataSource = dataSource;
+        _fallbackIcon = fallbackIcon;
+        _itemImageResolver = itemImageResolver;
+        _utcNowProvider = utcNowProvider ?? (() => DateTime.UtcNow);
+        _cancellationToken = cancellationToken;
+
+        ItemTiers = BlackMarketPanelViewModel.CreateTierOptions(translations);
+        ItemLevels =
+        [
+            new(-1, string.Empty),
+            new(0, ".0"),
+            new(1, ".1"),
+            new(2, ".2"),
+            new(3, ".3"),
+            new(4, ".4")
+        ];
+        ItemQualities =
+        [
+            new(0, string.Empty),
+            new(1, translations.Normal),
+            new(2, translations.Good),
+            new(3, translations.Outstanding),
+            new(4, translations.Excellent),
+            new(5, translations.Masterpiece)
+        ];
+
+        _selectedTier = ItemTiers[0];
+        _selectedLevel = ItemLevels[0];
+        _selectedQuality = ItemQualities[0];
+        _statusText = translations.LossExplorerLoadHint;
+
+        RebuildCategories();
+
+        ResetFiltersCommand = new DelegateCommand(ResetFilters);
+        RefreshCommand = new DelegateCommand(() => _ = RefreshAsync(force: true, cancellationToken: _cancellationToken));
+    }
+
+    public DashboardTranslations Translations => _translations;
+
+    public ObservableCollection<LossExplorerItemCardViewModel> EquipmentItems { get; } = [];
+    public ObservableCollection<LossExplorerItemCardViewModel> InventoryItems { get; } = [];
+    public ObservableCollection<LossExplorerItemCardViewModel> CraftingItems { get; } = [];
+    public ObservableCollection<CraftingCategoryOption> ItemShopCategories { get; } = [];
+    public IReadOnlyList<CraftingIntOption> ItemTiers { get; }
+    public IReadOnlyList<CraftingIntOption> ItemLevels { get; }
+    public IReadOnlyList<CraftingIntOption> ItemQualities { get; }
+
+    public ICommand ResetFiltersCommand { get; }
+    public ICommand RefreshCommand { get; }
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (SetField(ref _searchText, value ?? string.Empty))
+            {
+                RefreshProjection();
+            }
+        }
+    }
+
+    public CraftingCategoryOption? SelectedShopCategory
+    {
+        get => _selectedShopCategory;
+        set
+        {
+            if (SetField(ref _selectedShopCategory, value))
+            {
+                RefreshProjection();
+            }
+        }
+    }
+
+    public CraftingIntOption SelectedTier
+    {
+        get => _selectedTier;
+        set
+        {
+            if (SetField(ref _selectedTier, value ?? ItemTiers[0]))
+            {
+                RefreshProjection();
+            }
+        }
+    }
+
+    public CraftingIntOption SelectedLevel
+    {
+        get => _selectedLevel;
+        set
+        {
+            if (SetField(ref _selectedLevel, value ?? ItemLevels[0]))
+            {
+                RefreshProjection();
+            }
+        }
+    }
+
+    public CraftingIntOption SelectedQuality
+    {
+        get => _selectedQuality;
+        set
+        {
+            if (SetField(ref _selectedQuality, value ?? ItemQualities[0]))
+            {
+                RefreshProjection();
+            }
+        }
+    }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set => SetField(ref _isBusy, value);
+    }
+
+    public string StatusText
+    {
+        get => _statusText;
+        private set => SetField(ref _statusText, value);
+    }
+
+    public long StoredEventCount
+    {
+        get => _storedEventCount;
+        private set
+        {
+            if (SetField(ref _storedEventCount, value))
+            {
+                OnPropertyChanged(nameof(StoredEventCountText));
+            }
+        }
+    }
+
+    public string StoredEventCountText => _translations.FormatLossExplorerStoredEvents(StoredEventCount);
+
+    public bool HasEquipmentItems => EquipmentItems.Count > 0;
+    public bool HasInventoryItems => InventoryItems.Count > 0;
+    public bool HasCraftingItems => CraftingItems.Count > 0;
+    public bool IsEquipmentEmpty => EquipmentItems.Count == 0;
+    public bool IsInventoryEmpty => InventoryItems.Count == 0;
+    public bool IsCraftingEmpty => CraftingItems.Count == 0;
+
+    public void SetItemCatalog(ItemCatalog itemCatalog)
+    {
+        _itemCatalog = itemCatalog ?? ItemCatalog.Empty;
+        RebuildCategories();
+        RefreshProjection();
+    }
+
+    public void SwitchServer(AlbionServerLocation server, string? cacheFilePath)
+    {
+        _activeServer = server;
+        _cacheFilePath = cacheFilePath;
+        _cache = new CurrentLossExplorerCache();
+        PostToUi(() =>
+        {
+            RefreshProjection();
+            StatusText = server == AlbionServerLocation.Unknown
+                ? _translations.LossExplorerServerUnavailable
+                : _translations.LossExplorerLoadHint;
+        });
+    }
+
+    public void ApplyCache(CurrentLossExplorerCache? cache)
+    {
+        _cache = cache ?? new CurrentLossExplorerCache();
+        PostToUi(() =>
+        {
+            RefreshProjection();
+            StatusText = _cache.Items.Count > 0
+                ? CreateReadyStatusText(_cache)
+                : _translations.LossExplorerLoadHint;
+        });
+    }
+
+    public async Task LoadFromStoreAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_cacheFilePath))
+        {
+            return;
+        }
+
+        await _loadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var service = new CurrentLossExplorerService(
+                _dataSource ?? new NullLossExplorerDataSource(),
+                _utcNowProvider);
+            var loaded = await service.LoadCacheAsync(_cacheFilePath, cancellationToken).ConfigureAwait(false);
+            await RunOnUiAsync(() =>
+            {
+                _cache = loaded ?? new CurrentLossExplorerCache();
+                RefreshProjection();
+                StatusText = _cache.Items.Count > 0
+                    ? CreateReadyStatusText(_cache)
+                    : _translations.LossExplorerLoadHint;
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            _loadSemaphore.Release();
+        }
+    }
+
+    public async Task RefreshAsync(bool force = false, CancellationToken cancellationToken = default)
+    {
+        if (_dataSource is null)
+        {
+            return;
+        }
+
+        await _loadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_activeServer == AlbionServerLocation.Unknown || string.IsNullOrWhiteSpace(_cacheFilePath))
+            {
+                await RunOnUiAsync(() => StatusText = _translations.LossExplorerServerUnavailable).ConfigureAwait(false);
+                return;
+            }
+
+            if (!force
+                && _cache.LastSuccessfulSyncUtc >= _utcNowProvider().Subtract(RefreshInterval)
+                && _cache.Items.Count > 0
+                && _cache.Items.All(x => x.HasPrice))
+            {
+                await RunOnUiAsync(() => StatusText = CreateReadyStatusText(_cache)).ConfigureAwait(false);
+                return;
+            }
+
+            await RunOnUiAsync(() =>
+            {
+                IsBusy = true;
+                StatusText = _translations.FormatLossExplorerLoadingEvents(0);
+            }).ConfigureAwait(false);
+
+            var service = new CurrentLossExplorerService(_dataSource, _utcNowProvider);
+            var updated = await service.UpdateAsync(
+                    _cache,
+                    _cacheFilePath,
+                    eventPageLoaded: page => PostToUi(() =>
+                        StatusText = _translations.FormatLossExplorerLoadingEvents(page)),
+                    priceBatchLoaded: (batch, total) => PostToUi(() =>
+                        StatusText = _translations.FormatLossExplorerLoadingPrices(batch, total)),
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+
+            _cache = updated;
+            await RunOnUiAsync(() =>
+            {
+                RefreshProjection();
+                StatusText = CreateReadyStatusText(updated);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch
+        {
+            await RunOnUiAsync(() => StatusText = _translations.LossExplorerLoadError).ConfigureAwait(false);
+        }
+        finally
+        {
+            await RunOnUiAsync(() => IsBusy = false).ConfigureAwait(false);
+            _loadSemaphore.Release();
+        }
+    }
+
+    public void ResetFilters()
+    {
+        _searchText = string.Empty;
+        _selectedShopCategory = ItemShopCategories.FirstOrDefault();
+        _selectedTier = ItemTiers[0];
+        _selectedLevel = ItemLevels[0];
+        _selectedQuality = ItemQualities[0];
+
+        OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(SelectedShopCategory));
+        OnPropertyChanged(nameof(SelectedTier));
+        OnPropertyChanged(nameof(SelectedLevel));
+        OnPropertyChanged(nameof(SelectedQuality));
+        RefreshProjection();
+    }
+
+    private void RebuildCategories()
+    {
+        var previousId = _selectedShopCategory?.Id;
+        ItemShopCategories.Clear();
+        ItemShopCategories.Add(new CraftingCategoryOption(string.Empty, string.Empty));
+
+        var categories = _itemCatalog.Entries
+            .Select(x => x.ShopCategory)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        foreach (var category in categories)
+        {
+            var translated = TranslateShopCategory(category);
+            ItemShopCategories.Add(new CraftingCategoryOption(category, translated));
+        }
+
+        _selectedShopCategory = ItemShopCategories.FirstOrDefault(x =>
+                                    string.Equals(x.Id, previousId, StringComparison.OrdinalIgnoreCase))
+                                ?? ItemShopCategories[0];
+        OnPropertyChanged(nameof(SelectedShopCategory));
+    }
+
+    private string TranslateShopCategory(string categoryId)
+    {
+        var key = "@MARKETPLACEGUI_ROLLOUT_SHOPCATEGORY_" + categoryId.ToUpperInvariant();
+        var translated = _translations.Translate(key);
+        return string.Equals(translated, key, StringComparison.Ordinal)
+            ? CultureInfo.CurrentCulture.TextInfo.ToTitleCase(categoryId.Replace('_', ' '))
+            : translated;
+    }
+
+    private void RefreshProjection()
+    {
+        var filter = new CurrentLossExplorerQueryFilter(
+            SearchText: _searchText,
+            ShopCategory: _selectedShopCategory?.Id,
+            Tier: _selectedTier.Key > 0 ? _selectedTier.Key : null,
+            EnchantmentLevel: _selectedLevel.Key >= 0 ? _selectedLevel.Key : null,
+            QualityLevel: _selectedQuality.Key > 0 ? _selectedQuality.Key : null);
+
+        var projection = CurrentLossExplorerQueryService.Project(
+            _cache,
+            ResolveItemMetadata,
+            filter);
+
+        StoredEventCount = projection.StoredEventCount;
+        ReplaceCards(EquipmentItems, projection.EquipmentItems);
+        ReplaceCards(InventoryItems, projection.InventoryItems);
+        ReplaceCards(CraftingItems, projection.CraftingItems);
+
+        OnPropertyChanged(nameof(HasEquipmentItems));
+        OnPropertyChanged(nameof(HasInventoryItems));
+        OnPropertyChanged(nameof(HasCraftingItems));
+        OnPropertyChanged(nameof(IsEquipmentEmpty));
+        OnPropertyChanged(nameof(IsInventoryEmpty));
+        OnPropertyChanged(nameof(IsCraftingEmpty));
+    }
+
+    private void ReplaceCards(
+        ObservableCollection<LossExplorerItemCardViewModel> target,
+        IReadOnlyList<CurrentLossExplorerItemRow> rows)
+    {
+        target.Clear();
+        foreach (var row in rows)
+        {
+            var entry = ResolveCatalogEntry(row.ItemUniqueName);
+            target.Add(new LossExplorerItemCardViewModel(
+                row,
+                _translations,
+                entry,
+                _fallbackIcon,
+                _itemImageResolver,
+                _cancellationToken));
+        }
+    }
+
+    private CurrentLossExplorerItemMetadata? ResolveItemMetadata(string uniqueName)
+    {
+        var entry = ResolveCatalogEntry(uniqueName);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        return new CurrentLossExplorerItemMetadata(
+            entry.GetLocalizedName(_translations.CultureName),
+            entry.ShopCategory ?? string.Empty,
+            entry.ShopSubCategory1 ?? string.Empty,
+            entry.Tier,
+            entry.EnchantmentLevel);
+    }
+
+    private ItemCatalogEntry? ResolveCatalogEntry(string uniqueName)
+    {
+        if (_itemCatalog.TryGet(uniqueName, out var exact))
+        {
+            return exact;
+        }
+
+        var atIndex = uniqueName.IndexOf('@', StringComparison.Ordinal);
+        if (atIndex > 0 && _itemCatalog.TryGet(uniqueName[..atIndex], out var baseEntry))
+        {
+            return baseEntry;
+        }
+
+        return null;
+    }
+
+    private string CreateReadyStatusText(CurrentLossExplorerCache cache)
+    {
+        var timestamp = cache.LastSuccessfulSyncUtc > DateTime.MinValue
+            ? cache.LastSuccessfulSyncUtc
+            : cache.CreatedUtc;
+        return _translations.FormatLossExplorerReady(
+            cache.ObservedDays.Count,
+            timestamp.ToLocalTime());
+    }
+
+    private static void PostToUi(Action action)
+    {
+        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(action);
+        }
+    }
+
+    private static async Task RunOnUiAsync(Action action)
+    {
+        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(action);
+    }
+
+    private sealed class NullLossExplorerDataSource : ICurrentLossExplorerDataSource
+    {
+        public Task<IReadOnlyList<CurrentLossExplorerEvent>?> GetEventsPageAsync(
+            int limit, int offset, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<CurrentLossExplorerEvent>?>([]);
+
+        public Task<IReadOnlyList<CurrentLossExplorerMarketPrice>?> GetPricesAsync(
+            IReadOnlyCollection<string> itemUniqueNames, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<CurrentLossExplorerMarketPrice>?>([]);
+    }
+}
