@@ -1,0 +1,155 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.GameDataPreparationWindow"
+        Title="{Binding Title}"
+        Width="950"
+        Height="500"
+        MinWidth="950"
+        MaxWidth="950"
+        MinHeight="500"
+        MaxHeight="500"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="#1E2126"
+        FontSize="14">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+      <Setter Property="BorderBrush" Value="#3498DB" />
+    </Style>
+  </Window.Styles>
+  <Grid>
+    <Border BorderBrush="#2280BF" BorderThickness="1" />
+    <Grid RowDefinitions="33,*">
+      <Border Grid.Row="0"
+              Background="#292D33"
+              BorderBrush="#2280BF"
+              BorderThickness="1,1,1,0"
+              PointerPressed="Header_PointerPressed">
+        <Grid ColumnDefinitions="41,*,36">
+          <TextBlock Grid.Column="0"
+                     Text="⚠"
+                     Foreground="#63B0E3"
+                     FontSize="20"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding Title}"
+                     Foreground="#E9EDF1"
+                     FontSize="16"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="2"
+                  Width="28"
+                  Height="28"
+                  Padding="0"
+                  Margin="0,2,2,0"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Content="×"
+                  FontSize="18"
+                  Click="CloseButton_Click"
+                  AutomationProperties.Name="Cancel game data preparation" />
+        </Grid>
+      </Border>
+
+      <StackPanel Grid.Row="1"
+                  HorizontalAlignment="Center">
+        <TextBlock Text="{Binding Message}"
+                   Width="900"
+                   Height="60"
+                   Foreground="#E9EDF1"
+                   FontSize="20"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+
+        <Grid ColumnDefinitions="*,22,2,22,*"
+              HorizontalAlignment="Center">
+          <StackPanel Grid.Column="0"
+                      Width="381"
+                      Margin="10">
+            <TextBlock Text="{Binding Translations.StandaloneLauncher}"
+                       Height="24"
+                       Foreground="#3498DB"
+                       FontSize="18"
+                       FontWeight="SemiBold" />
+            <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder.png"
+                   Width="331"
+                   Height="140"
+                   Stretch="Uniform"
+                   HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding Translations.StandaloneLauncherMessage}"
+                       Width="325"
+                       Height="60"
+                       Foreground="#E9EDF1"
+                       FontSize="12"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+
+          <Border Grid.Column="2"
+                  Width="2"
+                  Margin="0,10"
+                  Background="#63B0E3" />
+
+          <StackPanel Grid.Column="4"
+                      Width="381"
+                      Margin="10">
+            <TextBlock Text="{Binding Translations.SteamLauncher}"
+                       Height="24"
+                       Foreground="#3498DB"
+                       FontSize="18"
+                       FontWeight="SemiBold" />
+            <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder_steam.png"
+                   Width="381"
+                   Height="140"
+                   Stretch="Uniform"
+                   HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding Translations.SteamLauncherMessage}"
+                       Width="325"
+                       Height="60"
+                       Foreground="#E9EDF1"
+                       FontSize="12"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+
+        <TextBlock Text="{Binding ErrorMessage}"
+                   Width="900"
+                   Height="60"
+                   Foreground="#E95B5B"
+                   FontSize="20"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
+
+        <Button Content="{Binding Translations.SelectMainGameFolder}"
+                Height="34"
+                Margin="0,5,10,10"
+                Padding="12,0"
+                FontSize="18"
+                FontWeight="Bold"
+                HorizontalAlignment="Center"
+                Click="SelectFolderButton_Click" />
+        <Button Content="{Binding Translations.Confirm}"
+                IsEnabled="{Binding CanConfirm}"
+                Width="200"
+                Height="34"
+                Margin="0,0,10,10"
+                FontSize="18"
+                FontWeight="Bold"
+                HorizontalAlignment="Center"
+                Click="ConfirmButton_Click" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

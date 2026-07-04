@@ -1,0 +1,487 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.FirstStartGuideWindow"
+        Title="{Binding WindowTitle}"
+        Width="820"
+        Height="560"
+        MinWidth="820"
+        MaxWidth="820"
+        MinHeight="560"
+        MaxHeight="560"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="#1E2126"
+        FontSize="14">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#185D8B" />
+      <Setter Property="BorderBrush" Value="#63B0E3" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#1E2126" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Foreground" Value="#DDE3E9" />
+      <Setter Property="Background" Value="#16191C" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="CheckBox, RadioButton">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Border BorderBrush="#63B0E3" BorderThickness="1" />
+    <Grid RowDefinitions="33,*">
+      <Border Grid.Row="0"
+              Background="#16191C"
+              BorderBrush="#63B0E3"
+              BorderThickness="1,1,1,0"
+              PointerPressed="Header_PointerPressed">
+        <Grid ColumnDefinitions="41,*,36">
+          <TextBlock Grid.Column="0"
+                     Text="☷"
+                     Foreground="#3498DB"
+                     FontSize="20"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding WindowTitle}"
+                     Foreground="#E9EDF1"
+                     FontSize="16"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="2"
+                  Width="28"
+                  Height="28"
+                  Padding="0"
+                  Margin="0,2,2,0"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Content="×"
+                  FontSize="18"
+                  Click="CloseButton_Click"
+                  AutomationProperties.Name="Cancel first-start guide" />
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1">
+        <Grid Margin="30,22,30,96"
+              RowDefinitions="Auto,*">
+          <StackPanel Grid.Row="0">
+            <DockPanel LastChildFill="True">
+              <TextBlock DockPanel.Dock="Right"
+                         Text="{Binding StepCounterText}"
+                         Foreground="#A9B5C1"
+                         FontSize="14"
+                         VerticalAlignment="Center"
+                         Margin="15,0,0,0" />
+              <TextBlock Text="{Binding CurrentStepTitle}"
+                         Foreground="#63B0E3"
+                         FontSize="24"
+                         FontWeight="Bold"
+                         TextWrapping="Wrap" />
+            </DockPanel>
+            <TextBlock Text="{Binding CurrentStepDescription}"
+                       Foreground="#CBD4DC"
+                       FontSize="14"
+                       TextWrapping="Wrap"
+                       Margin="0,7,0,14" />
+            <TextBlock Text="{Binding ErrorMessage}"
+                       IsVisible="{Binding !!ErrorMessage}"
+                       Foreground="#EE5D62"
+                       FontSize="14"
+                       FontWeight="Bold"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,10" />
+          </StackPanel>
+
+          <Grid Grid.Row="1">
+            <Grid IsVisible="{Binding IsLanguageStep}">
+              <StackPanel Width="690"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <TextBlock Text="{Binding Translations.FirstStartLanguageDescription}"
+                           Foreground="#E9EDF1"
+                           FontSize="16"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,18" />
+                <ItemsControl ItemsSource="{Binding LanguageOptions}"
+                              Margin="0,0,0,18">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel HorizontalAlignment="Center" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Padding="6,2" Margin="5">
+                        <TextBlock Text="{Binding BannerText}"
+                                   Foreground="{Binding Color}"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   TextAlignment="Center" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ComboBox ItemsSource="{Binding LanguageOptions}"
+                          SelectedItem="{Binding SelectedLanguage}"
+                          DisplayMemberBinding="{Binding DisplayText}"
+                          Width="360"
+                          Height="34"
+                          FontSize="18"
+                          FontWeight="Bold" />
+              </StackPanel>
+            </Grid>
+
+            <ScrollViewer IsVisible="{Binding IsGameFolderStep}"
+                          VerticalScrollBarVisibility="Auto">
+              <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="{Binding Translations.SelectCorrectAlbionMainGameFolder}"
+                           Foreground="#E9EDF1"
+                           FontSize="15"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Width="690"
+                           Margin="0,0,0,12" />
+                <Grid Width="720"
+                      Margin="0,0,0,12"
+                      ColumnDefinitions="*,14,*">
+                  <StackPanel Grid.Column="0"
+                              HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding StandaloneLauncherTitle}"
+                               Foreground="#63B0E3"
+                               FontSize="16"
+                               TextAlignment="Center"
+                               Margin="0,0,0,4" />
+                    <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder.png"
+                           Height="118"
+                           Width="280"
+                           Stretch="Uniform" />
+                    <TextBlock Text="{Binding StandaloneLauncherMessage}"
+                               Foreground="#DDE3E9"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Width="300" />
+                  </StackPanel>
+                  <Border Grid.Column="1"
+                          Width="2"
+                          Margin="6,0"
+                          Background="#3498DB" />
+                  <StackPanel Grid.Column="2"
+                              HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding SteamLauncherTitle}"
+                               Foreground="#63B0E3"
+                               FontSize="16"
+                               TextAlignment="Center"
+                               Margin="0,0,0,4" />
+                    <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder_steam.png"
+                           Height="118"
+                           Width="300"
+                           Stretch="Uniform" />
+                    <TextBlock Text="{Binding SteamLauncherMessage}"
+                               Foreground="#DDE3E9"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Width="300" />
+                  </StackPanel>
+                </Grid>
+                <DockPanel Width="650"
+                           LastChildFill="True"
+                           Margin="0,2,0,0">
+                  <Button DockPanel.Dock="Right"
+                          Content="{Binding SelectFolderButtonText}"
+                          Width="210"
+                          Height="32"
+                          Margin="10,0,0,0"
+                          FontSize="14"
+                          FontWeight="Bold"
+                          Click="SelectFolderButton_Click" />
+                  <TextBox Text="{Binding MainGameFolderPath}"
+                           IsReadOnly="True"
+                           Height="32"
+                           FontSize="13"
+                           VerticalContentAlignment="Center" />
+                </DockPanel>
+              </StackPanel>
+            </ScrollViewer>
+
+            <Grid IsVisible="{Binding IsServerStep}">
+              <StackPanel Width="650"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <ComboBox ItemsSource="{Binding ServerOptions}"
+                          SelectedItem="{Binding SelectedServer}"
+                          DisplayMemberBinding="{Binding Name}"
+                          Width="320"
+                          Height="34"
+                          Margin="0,0,0,18"
+                          FontSize="18"
+                          FontWeight="Bold" />
+                <ItemsControl ItemsSource="{Binding ServerOptions}"
+                              Width="520">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal"
+                                  HorizontalAlignment="Center" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Width="160"
+                              Margin="5"
+                              Padding="10"
+                              BorderBrush="#101215"
+                              BorderThickness="1"
+                              Background="#16191C">
+                        <TextBlock Text="{Binding Name}"
+                                   Foreground="#E9EDF1"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Grid>
+
+            <Grid IsVisible="{Binding IsCaptureSetupStep}">
+              <StackPanel Width="650"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <TextBlock Text="The managed service is the normal installed workflow. Manual mode is intended for development and diagnostics."
+                           Foreground="#DDE3E9"
+                           FontSize="15"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,18" />
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,14">
+                  <RadioButton Content="Managed capture service"
+                               GroupName="CaptureSetup"
+                               IsChecked="{Binding IsManagedServiceSelected}"
+                               FontSize="16"
+                               Margin="0,0,28,0" />
+                  <RadioButton Content="Manual capture helper"
+                               GroupName="CaptureSetup"
+                               IsChecked="{Binding IsManualHelperSelected}"
+                               FontSize="16" />
+                </StackPanel>
+                <TextBlock Text="{Binding CaptureSetupInstruction}"
+                           Foreground="#CBD4DC"
+                           FontSize="14"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,12" />
+                <Border BorderBrush="#B26A22"
+                        BorderThickness="1"
+                        Background="#16191C"
+                        Padding="12"
+                        Width="620">
+                  <TextBlock Text="{Binding CaptureServiceDisplayText}"
+                             Foreground="#F0A04B"
+                             FontSize="13"
+                             TextWrapping="Wrap"
+                             TextAlignment="Center" />
+                </Border>
+              </StackPanel>
+            </Grid>
+
+            <ScrollViewer IsVisible="{Binding IsNavigationStep}"
+                          VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding NavigationOptions}"
+                            Width="520"
+                            HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Width="250"
+                            Margin="5"
+                            Padding="10"
+                            BorderBrush="#101215"
+                            BorderThickness="1"
+                            Background="#16191C">
+                      <CheckBox IsChecked="{Binding IsSelected}"
+                                Content="{Binding Name}"
+                                Foreground="#E9EDF1"
+                                FontSize="14"
+                                VerticalContentAlignment="Center" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <Grid IsVisible="{Binding IsDonationStep}">
+              <StackPanel>
+                <TextBlock Text="{Binding DonationDescription}"
+                           Foreground="#DDE3E9"
+                           FontSize="15"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Margin="0,10,0,24" />
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center">
+                  <Button Width="115"
+                          Height="82"
+                          Tag="{Binding PayPalUrl}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Click="DonationButton_Click">
+                    <StackPanel Width="100">
+                      <TextBlock Text="&#xF1ED;"
+                                 Foreground="#E9EDF1"
+                                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                                 FontSize="32"
+                                 TextAlignment="Center" />
+                      <TextBlock Text="PayPal"
+                                 Foreground="#E9EDF1"
+                                 FontSize="14"
+                                 TextAlignment="Center"
+                                 Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Button>
+                  <Button Width="115"
+                          Height="82"
+                          Tag="{Binding KofiUrl}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Click="DonationButton_Click">
+                    <StackPanel Width="100">
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/ko-fi-icon.png"
+                             Width="32"
+                             Height="32"
+                             Stretch="Uniform" />
+                      <TextBlock Text="Ko-fi"
+                                 Foreground="#E9EDF1"
+                                 FontSize="14"
+                                 TextAlignment="Center"
+                                 Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Button>
+                  <Button Width="115"
+                          Height="82"
+                          Tag="{Binding PatreonUrl}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Click="DonationButton_Click">
+                    <StackPanel Width="100">
+                      <TextBlock Text="&#xF3D9;"
+                                 Foreground="#E9EDF1"
+                                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                                 FontSize="32"
+                                 TextAlignment="Center" />
+                      <TextBlock Text="Patreon"
+                                 Foreground="#E9EDF1"
+                                 FontSize="14"
+                                 TextAlignment="Center"
+                                 Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Button>
+                  <Button Width="115"
+                          Height="82"
+                          Tag="{Binding GitHubSponsorsUrl}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Click="DonationButton_Click">
+                    <StackPanel Width="100">
+                      <TextBlock Text="&#xF004;"
+                                 Foreground="#E9EDF1"
+                                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free"
+                                 FontSize="32"
+                                 TextAlignment="Center" />
+                      <TextBlock Text="GitHub Sponsors"
+                                 Foreground="#E9EDF1"
+                                 FontSize="14"
+                                 TextAlignment="Center"
+                                 TextWrapping="Wrap"
+                                 Margin="0,8,0,0" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </Grid>
+
+        <Grid Height="82"
+              VerticalAlignment="Bottom"
+              Margin="30,0,30,12">
+          <ItemsControl ItemsSource="{Binding StepIndicators}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Margin="0,8,0,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Ellipse Width="10"
+                         Height="10"
+                         Margin="5"
+                         Fill="{Binding Fill}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Bottom">
+            <Button Content="{Binding BackButtonText}"
+                    IsEnabled="{Binding IsBackEnabled}"
+                    Width="110"
+                    Height="34"
+                    Margin="0,0,10,0"
+                    FontSize="15"
+                    FontWeight="Bold"
+                    Click="BackButton_Click" />
+            <Button Content="{Binding NextButtonText}"
+                    IsEnabled="{Binding IsNextEnabled}"
+                    IsVisible="{Binding IsNextVisible}"
+                    Width="110"
+                    Height="34"
+                    FontSize="15"
+                    FontWeight="Bold"
+                    Click="NextButton_Click" />
+            <Button Content="{Binding FinishButtonText}"
+                    IsVisible="{Binding IsFinishVisible}"
+                    Width="110"
+                    Height="34"
+                    FontSize="15"
+                    FontWeight="Bold"
+                    Click="FinishButton_Click" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

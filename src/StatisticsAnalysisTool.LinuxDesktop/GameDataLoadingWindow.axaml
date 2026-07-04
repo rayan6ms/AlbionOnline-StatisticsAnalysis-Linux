@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.GameDataLoadingWindow"
+        Width="600"
+        Height="36"
+        MinWidth="600"
+        MaxWidth="600"
+        MinHeight="36"
+        MaxHeight="36"
+        CanResize="False"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="#1E2126"
+        Focusable="False">
+  <Grid PointerPressed="Window_PointerPressed">
+    <ProgressBar Minimum="0"
+                 Maximum="100"
+                 Value="{Binding Progress}"
+                 Foreground="#2280BF"
+                 Background="#1E2126" />
+    <StackPanel Orientation="Horizontal"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+      <TextBlock Text="◉"
+                 Foreground="#63B0E3"
+                 FontSize="16"
+                 Margin="0,0,6,0" />
+      <TextBlock Text="{Binding Loading}"
+                 Foreground="#E9EDF1"
+                 FontSize="14"
+                 FontWeight="SemiBold"
+                 VerticalAlignment="Center" />
+    </StackPanel>
+  </Grid>
+</Window>

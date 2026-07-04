@@ -1,0 +1,125 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.ConfirmationDialogWindow"
+        Title="{Binding Title}"
+        Width="500"
+        Height="200"
+        MinWidth="500"
+        MaxWidth="500"
+        MinHeight="200"
+        MaxHeight="200"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="#1E2126"
+        FontSize="14">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#185D8B" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#3498DB" />
+    </Style>
+    <Style Selector="Button:pressed">
+      <Setter Property="Background" Value="#63B0E3" />
+    </Style>
+    <Style Selector="Button.Attention">
+      <Setter Property="Background" Value="#B00E29" />
+    </Style>
+    <Style Selector="Button.Attention:pointerover">
+      <Setter Property="Background" Value="#C93C54" />
+    </Style>
+    <Style Selector="Button.Attention:pressed">
+      <Setter Property="Background" Value="#E0586E" />
+    </Style>
+    <Style Selector="Button.WindowButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.WindowButton:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.WindowButton:pressed">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Border BorderBrush="#63B0E3"
+            BorderThickness="1,0,1,1" />
+    <Border Name="ConfirmationHeader" Height="33"
+            VerticalAlignment="Top"
+            Background="#16191C"
+            BorderBrush="#63B0E3"
+            BorderThickness="1,1,1,0"
+            PointerPressed="Header_PointerPressed">
+      <Grid>
+        <Grid Name="ConfirmationWarningIcon"
+              Width="26" Height="26" Margin="10,3,0,0"
+              HorizontalAlignment="Left" VerticalAlignment="Top">
+          <TextBlock Text="&#xF071;"
+                     FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                     Foreground="#3498DB" FontSize="20"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock Name="ConfirmationTitle"
+                   Margin="41,0,61,0" Height="33"
+                   Text="{Binding Title}"
+                   Foreground="#E9EDF1"
+                   FontSize="16"
+                   FontWeight="Bold"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" />
+        <Button Name="ConfirmationCloseButton" Classes="WindowButton"
+                Width="28"
+                Height="28"
+                Padding="0"
+                Margin="-2,0,0,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Click="No_Click">
+          <TextBlock Text="&#xF00D;"
+                     FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                     FontSize="16" Foreground="#E9EDF1"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+        </Button>
+      </Grid>
+    </Border>
+
+    <TextBlock Name="ConfirmationMessage" Margin="10,38,10,54"
+               Text="{Binding Message}"
+               Foreground="#E9EDF1"
+               FontSize="20"
+               TextAlignment="Center"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"
+               TextWrapping="Wrap" />
+
+    <Button Name="ConfirmationYesButton" Classes="Attention"
+            Width="200"
+            Height="34"
+            Margin="10,0,0,10"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Content="{Binding Yes}"
+            FontSize="18"
+            FontWeight="Bold"
+            Click="Yes_Click" />
+    <Button Name="ConfirmationNoButton" Width="200"
+            Height="34"
+            Margin="0,0,10,10"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Content="{Binding No}"
+            FontSize="18"
+            FontWeight="Bold"
+            Click="No_Click" />
+  </Grid>
+</Window>

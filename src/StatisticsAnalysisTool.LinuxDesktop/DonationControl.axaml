@@ -1,0 +1,463 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.DonationControl">
+  <UserControl.Resources>
+    <DataTemplate x:Key="DonationEntryTemplate">
+      <Grid Width="390"
+            MinHeight="56"
+            Margin="0,0,10,4"
+            HorizontalAlignment="Left"
+            ColumnDefinitions="32,112,50,*">
+        <TextBlock Grid.Column="0"
+                   Text="{Binding PlacementText}"
+                   FontSize="18"
+                   FontWeight="{Binding PlacementFontWeight}"
+                   Foreground="{Binding PlacementForeground}"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Center" />
+
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    IsVisible="{Binding IsSilverDonation}"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
+                 Width="24"
+                 Height="24"
+                 HorizontalAlignment="Left"
+                 ToolTip.Tip="{Binding SilverToolTip}" />
+          <StackPanel Orientation="Vertical">
+            <TextBlock Text="{Binding AmountText}"
+                       Foreground="{Binding AmountForeground}"
+                       FontSize="15"
+                       FontWeight="Light"
+                       MinWidth="90"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="{Binding DonationServer}"
+                       Foreground="{Binding ServerForeground}"
+                       FontSize="12"
+                       FontWeight="Light"
+                       MinWidth="90"
+                       Margin="5,0,0,0"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    IsVisible="{Binding IsDonationRealMoney}"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center">
+          <TextBlock Text="&#xF153;"
+                     FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                     Foreground="#FFF3F6F8"
+                     FontSize="18"
+                     Width="18"
+                     Height="18"
+                     TextAlignment="Center"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="{Binding RealMoneyAmountText}"
+                     Foreground="{Binding AmountForeground}"
+                     FontSize="15"
+                     FontWeight="Light"
+                     MinWidth="90"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Image Grid.Column="2"
+               Source="{Binding Icon}"
+               Width="72"
+               Height="72"
+               Margin="0,-15,-10,-15"
+               HorizontalAlignment="Left" />
+
+        <TextBlock Grid.Column="3"
+                   Text="{Binding Contributor}"
+                   Margin="10,0"
+                   ToolTip.Tip="{Binding Contributor}"
+                   FontSize="18"
+                   FontWeight="{Binding ContributorFontWeight}"
+                   Foreground="{Binding ContributorForeground}"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Center"
+                   TextWrapping="Wrap" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Button.DonationLinkButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.DonationLinkButton:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ProgressBar.DonationGoal">
+      <Setter Property="Width" Value="640" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="Background" Value="#FF06090C" />
+      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <Style Selector="ItemsControl.DonationTwoColumns">
+      <Setter Property="Width" Value="800" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="ItemsPanel">
+        <Setter.Value>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2" />
+          </ItemsPanelTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <StackPanel Orientation="Vertical">
+        <TextBlock Text="{Binding WhyDonate}"
+                   FontSize="20"
+                   FontWeight="Light"
+                   Foreground="#FFF2B83B"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="{Binding WhyDonateDescription}"
+                   Foreground="#FFF3F6F8"
+                   VerticalAlignment="Center"
+                   HorizontalAlignment="Left"
+                   TextWrapping="Wrap"
+                   MaxWidth="700"
+                   FontSize="12" />
+
+        <TextBlock Text="{Binding HowCanIDonate}"
+                   FontSize="20"
+                   FontWeight="Light"
+                   Margin="0,20,0,0"
+                   Foreground="#FFF2B83B"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="{Binding DonationDescription}"
+                   Foreground="#FFF3F6F8"
+                   VerticalAlignment="Center"
+                   HorizontalAlignment="Left"
+                   TextWrapping="Wrap"
+                   MaxWidth="700"
+                   FontSize="12" />
+
+        <!-- Donation links -->
+        <StackPanel Orientation="Horizontal"
+                    Height="30"
+                    VerticalAlignment="Top"
+                    Margin="0,20,0,0">
+          <TextBlock Text="Patreon"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Width="185"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="PayPal"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Width="200"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="Ko-Fi"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Width="205"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="GitHub Sponsors"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Width="185"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal">
+          <Grid HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Width="185"
+                Height="72">
+            <Button x:Name="PatreonLinkButton"
+                    Classes="DonationLinkButton"
+                    Tag="{Binding PatreonUrl}"
+                    ToolTip.Tip="Patreon"
+                    AutomationProperties.Name="Donate via Patreon"
+                    Click="DonationLink_Click">
+              <TextBlock Text="&#xF3D9;"
+                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                         FontSize="54"
+                         Foreground="#FFFF424D"
+                         VerticalAlignment="Center" />
+            </Button>
+          </Grid>
+
+          <Grid HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Width="200"
+                Height="72">
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center">
+              <Button x:Name="PayPalLinkButton"
+                      Classes="DonationLinkButton"
+                      Tag="{Binding DonateUrl}"
+                      ToolTip.Tip="PayPal"
+                      AutomationProperties.Name="Donate via PayPal"
+                      Click="DonationLink_Click">
+                <TextBlock Text="&#xF1ED;"
+                           FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
+                           FontSize="54"
+                           Foreground="#FFF3F6F8"
+                           VerticalAlignment="Center" />
+              </Button>
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/paypal-QR-Code.png"
+                     Height="72"
+                     Width="72"
+                     Margin="12,0,0,0" />
+            </StackPanel>
+          </Grid>
+
+          <Grid HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Width="205"
+                Height="72">
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center">
+              <Button x:Name="KofiLinkButton"
+                      Classes="DonationLinkButton"
+                      Tag="{Binding KofiDonationUrl}"
+                      ToolTip.Tip="Ko-Fi"
+                      AutomationProperties.Name="Donate via Ko-Fi"
+                      Click="DonationLink_Click">
+                <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/ko-fi-icon.png"
+                       Width="72"
+                       Height="72"
+                       Stretch="Uniform" />
+              </Button>
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/ko-fi-qrcode.png"
+                     Height="72"
+                     Width="72"
+                     Margin="12,0,0,0" />
+            </StackPanel>
+          </Grid>
+
+          <Grid HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Width="185"
+                Height="72">
+            <Button x:Name="GitHubSponsorsLinkButton"
+                    Classes="DonationLinkButton"
+                    Tag="{Binding GitHubSponsorsUrl}"
+                    ToolTip.Tip="GitHub Sponsors"
+                    AutomationProperties.Name="Donate via GitHub Sponsors"
+                    Click="DonationLink_Click">
+              <TextBlock Text="&#xF004;"
+                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free"
+                         FontSize="54"
+                         Foreground="#FFCC6CA0"
+                         VerticalAlignment="Center" />
+            </Button>
+          </Grid>
+        </StackPanel>
+
+        <!-- Monthly goals -->
+        <StackPanel Width="640"
+                    HorizontalAlignment="Left"
+                    Margin="0,22,0,0">
+          <Grid Margin="0,0,0,4">
+            <TextBlock Text="Monthly real money goal"
+                       FontSize="14"
+                       FontWeight="Light"
+                       Foreground="#FF35DB6C"
+                       HorizontalAlignment="Left" />
+            <TextBlock x:Name="MonthlyRealMoneyProgressText"
+                       Text="{Binding MonthlyRealMoneyDonationProgressText}"
+                       FontSize="14"
+                       FontWeight="Light"
+                       Foreground="#FFF3F6F8"
+                       HorizontalAlignment="Right" />
+          </Grid>
+
+          <Grid Width="640"
+                Height="18"
+                ColumnDefinitions="10*,15*,25*,50*">
+            <TextBlock Grid.Column="0"
+                       Text="10&#x20AC;"
+                       FontSize="11"
+                       Foreground="#FF71808D"
+                       HorizontalAlignment="Right"
+                       Margin="0,0,-12,0"
+                       VerticalAlignment="Top" />
+            <TextBlock Grid.Column="1"
+                       Text="25&#x20AC;"
+                       FontSize="11"
+                       Foreground="#FF71808D"
+                       HorizontalAlignment="Right"
+                       Margin="0,0,-12,0"
+                       VerticalAlignment="Top" />
+            <TextBlock Grid.Column="2"
+                       Text="50&#x20AC;"
+                       FontSize="11"
+                       Foreground="#FF71808D"
+                       HorizontalAlignment="Right"
+                       Margin="0,0,-12,0"
+                       VerticalAlignment="Top" />
+          </Grid>
+
+          <Grid Width="640"
+                Height="18">
+            <ProgressBar x:Name="RealMoneyGoalProgressBar"
+                         Classes="DonationGoal"
+                         Foreground="#FF35DB6C"
+                         Minimum="0"
+                         Maximum="{Binding MonthlyRealMoneyDonationGoal}"
+                         Value="{Binding MonthlyRealMoneyDonationAmount}" />
+            <Grid IsHitTestVisible="False"
+                  Margin="1"
+                  ColumnDefinitions="10*,15*,25*,50*">
+              <Border Grid.Column="1"
+                      Width="1"
+                      Background="#FFF3F6F8"
+                      Opacity="0.6"
+                      HorizontalAlignment="Left" />
+              <Border Grid.Column="2"
+                      Width="1"
+                      Background="#FFF3F6F8"
+                      Opacity="0.6"
+                      HorizontalAlignment="Left" />
+              <Border Grid.Column="3"
+                      Width="1"
+                      Background="#FFF3F6F8"
+                      Opacity="0.6"
+                      HorizontalAlignment="Left" />
+            </Grid>
+          </Grid>
+
+          <Grid Margin="0,16,0,4">
+            <TextBlock Text="Monthly silver goal"
+                       FontSize="14"
+                       FontWeight="Light"
+                       Foreground="#FFF2B83B"
+                       HorizontalAlignment="Left" />
+            <TextBlock x:Name="MonthlySilverProgressText"
+                       Text="{Binding MonthlySilverDonationProgressText}"
+                       FontSize="14"
+                       FontWeight="Light"
+                       Foreground="#FFF3F6F8"
+                       HorizontalAlignment="Right" />
+          </Grid>
+
+          <Grid Width="640"
+                Height="18">
+            <TextBlock Text="27M"
+                       FontSize="11"
+                       Foreground="#FF71808D"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Top" />
+          </Grid>
+
+          <Grid Width="640"
+                Height="18">
+            <ProgressBar x:Name="SilverGoalProgressBar"
+                         Classes="DonationGoal"
+                         Foreground="#FFF2B83B"
+                         Minimum="0"
+                         Maximum="{Binding MonthlySilverDonationGoal}"
+                         Value="{Binding MonthlySilverDonationAmount}" />
+            <Border Width="1"
+                    Background="#FFF3F6F8"
+                    Opacity="0.6"
+                    HorizontalAlignment="Right"
+                    Margin="0,1,1,1"
+                    IsHitTestVisible="False" />
+          </Grid>
+        </StackPanel>
+
+        <!-- Silver month donation -->
+        <StackPanel Orientation="Horizontal"
+                    Height="30"
+                    VerticalAlignment="Top"
+                    Margin="0,20,0,0">
+          <TextBlock Text="{Binding TopDonationsThisMonthTitle}"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+        <ItemsControl x:Name="TopDonationsThisMonthItemsControl"
+                      ItemsSource="{Binding TopDonationsThisMonth}"
+                      ItemTemplate="{StaticResource DonationEntryTemplate}"
+                      Classes="DonationTwoColumns" />
+        <TextBlock x:Name="NoDonationsThisMonthText"
+                   IsVisible="{Binding ShowNoDonationsThisMonth}"
+                   Text="{Binding NoDonationsYet}"
+                   FontSize="12"
+                   Foreground="#FFF3F6F8"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="{Binding ItemsAreConvertedToSilver}"
+                   FontSize="12"
+                   Foreground="#FF4B5660"
+                   VerticalAlignment="Center" />
+
+        <!-- Real money donation -->
+        <StackPanel Orientation="Horizontal"
+                    Height="30"
+                    VerticalAlignment="Top"
+                    Margin="0,20,0,0">
+          <TextBlock Text="{Binding TopRealMoneyDonationsTitle}"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+        <Grid IsVisible="{Binding HasTopRealMoneyDonations}">
+          <ItemsControl x:Name="TopRealMoneyDonationsItemsControl"
+                        ItemsSource="{Binding TopRealMoneyDonations}"
+                        ItemTemplate="{StaticResource DonationEntryTemplate}"
+                        Classes="DonationTwoColumns" />
+        </Grid>
+        <TextBlock x:Name="NoTopRealMoneyDonationsText"
+                   IsVisible="{Binding ShowNoTopRealMoneyDonations}"
+                   Text="{Binding NoDonationsYet}"
+                   FontSize="12"
+                   Foreground="#FFF3F6F8"
+                   VerticalAlignment="Center" />
+
+        <!-- Silver total donation -->
+        <StackPanel Orientation="Horizontal"
+                    Height="30"
+                    VerticalAlignment="Top"
+                    Margin="0,20,0,0">
+          <TextBlock Text="{Binding TopDonationsAllTimeTitle}"
+                     FontSize="16"
+                     FontWeight="Light"
+                     Foreground="#FFF2B83B"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+        <ItemsControl x:Name="TopDonationsAllTimeItemsControl"
+                      ItemsSource="{Binding TopDonationsAllTime}"
+                      ItemTemplate="{StaticResource DonationEntryTemplate}"
+                      Classes="DonationTwoColumns" />
+        <TextBlock x:Name="NoTopDonationsAllTimeText"
+                   IsVisible="{Binding ShowNoDonationsAllTime}"
+                   Text="{Binding NoDonationsYet}"
+                   FontSize="12"
+                   Foreground="#FFF3F6F8"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="{Binding ItemsAreConvertedToSilver}"
+                   FontSize="12"
+                   Foreground="#FF4B5660"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
