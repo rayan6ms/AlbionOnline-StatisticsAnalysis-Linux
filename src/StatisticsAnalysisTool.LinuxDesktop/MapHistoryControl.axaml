@@ -1,0 +1,169 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.MapHistoryControl">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ClusterInfoTemplate">
+      <Border Margin="0,0,0,1"
+              BorderBrush="#FF3AA6E8"
+              BorderThickness="{Binding SelectionBorderThickness}">
+        <Grid Background="{Binding RowBackground}">
+          <StackPanel Orientation="Vertical">
+            <StackPanel Orientation="Horizontal">
+              <StackPanel Orientation="Horizontal"
+                          Background="Transparent"
+                          PointerPressed="RowSelectionArea_PointerPressed">
+                <Grid Width="24"
+                      VerticalAlignment="Center">
+                  <Image Source="{Binding ClusterModeIcon}"
+                         Width="20"
+                         Height="20"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+                </Grid>
+
+                <TextBlock Text="{Binding EnteredText}"
+                           Width="140"
+                           Margin="5,0,0,0"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="#FFF3F6F8" />
+
+                <TextBlock Text="{Binding TierRomanString}"
+                           Width="35"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="#FFF3F6F8" />
+
+                <StackPanel Orientation="Horizontal"
+                            Width="149"
+                            VerticalAlignment="Center">
+                  <TextBlock Text="{Binding ClusterHistoryString1}"
+                             VerticalAlignment="Center"
+                             FontSize="12"
+                             Foreground="#FFF3F6F8" />
+                  <Image Source="{Binding RandomDungeonLevelIcon}"
+                         IsVisible="{Binding HasRandomDungeonLevelIcon}"
+                         Height="18"
+                         Width="16"
+                         Margin="4,0,0,0"
+                         VerticalAlignment="Center"
+                         ToolTip.Tip="{Binding RandomDungeonTierLevelToolTip}" />
+                </StackPanel>
+
+                <TextBlock Text="{Binding ClusterHistoryString2}"
+                           Width="149"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="#FFF3F6F8" />
+
+                <TextBlock Text="{Binding ClusterHistoryString3}"
+                           Width="149"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="#FFF3F6F8" />
+              </StackPanel>
+
+              <TextBox Text="{Binding MapHistoryNote, Mode=TwoWay}"
+                       Width="149"
+                       Background="#33787878"
+                       Foreground="#FFF3F6F8"
+                       BorderThickness="0"
+                       MinHeight="24"
+                       Padding="4,2"
+                       FontSize="12"
+                       VerticalContentAlignment="Center"
+                       AutomationProperties.Name="{Binding NoteLabel}" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Button.MapHistoryDangerButton">
+      <Setter Property="Background" Value="#FFA92E3E" />
+      <Setter Property="BorderBrush" Value="#FFD04A5A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#FFF4F7F9" />
+    </Style>
+    <Style Selector="Button.MapHistoryDangerButton:pointerover">
+      <Setter Property="Background" Value="#FFC23A4B" />
+      <Setter Property="BorderBrush" Value="#FFE05A69" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="40,0,30,1,*">
+    <StackPanel Grid.Row="0"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Height="40">
+      <Button x:Name="BtnCopySelectedMapHistoryToClipboard"
+              Content="{Binding Translations.CopyToClipboard}"
+              Padding="12,6"
+              Margin="5,0"
+              VerticalAlignment="Center"
+              IsEnabled="{Binding CanCopySelected}"
+              Click="BtnCopySelectedMapHistoryToClipboard_Click" />
+      <Button x:Name="BtnDeleteAllMapHistoryEntries"
+              Classes="MapHistoryDangerButton"
+              Content="{Binding Translations.DeleteAllMapHistoryEntries}"
+              Padding="12,6"
+              Margin="5,0"
+              VerticalAlignment="Center"
+              Click="BtnDeleteAllMapHistoryEntries_Click" />
+    </StackPanel>
+
+    <Border Grid.Row="2"
+            Background="#FF14191F">
+      <Grid ColumnDefinitions="24,140,35,149,149,149,149">
+        <TextBlock Grid.Column="1"
+                   Text="{Binding Translations.Time}"
+                   Margin="5,0,0,0"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   Foreground="#FFF3F6F8" />
+        <TextBlock Grid.Column="2"
+                   Text="{Binding Translations.Tier}"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   Foreground="#FFF3F6F8" />
+        <TextBlock Grid.Column="3"
+                   Text="{Binding Translations.Zone}"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   Foreground="#FFF3F6F8" />
+        <TextBlock Grid.Column="4"
+                   Text="{Binding Translations.Name}"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   Foreground="#FFF3F6F8" />
+        <TextBlock Grid.Column="5"
+                   Text="{Binding Translations.Type}"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   Foreground="#FFF3F6F8" />
+        <TextBlock Grid.Column="6"
+                   Text="{Binding Translations.Note}"
+                   VerticalAlignment="Center"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   Foreground="#FFF3F6F8" />
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="4"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Visible">
+      <ItemsControl x:Name="MapHistoryItemsControl"
+                    ItemsSource="{Binding Entries}"
+                    ItemTemplate="{StaticResource ClusterInfoTemplate}" />
+    </ScrollViewer>
+  </Grid>
+</UserControl>

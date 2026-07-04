@@ -1,0 +1,635 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.SettingsControl">
+  <UserControl.Styles>
+    <Style Selector="Border.SettingsCard">
+      <Setter Property="Background" Value="#1E2126" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="Border.SettingsCardHeader">
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="TextBlock.SettingsCardTitle">
+      <Setter Property="Foreground" Value="#3498DB" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="StackPanel.SettingsField">
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+    <Style Selector="TextBlock.SettingsFieldLabel">
+      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.SettingsWarningText">
+      <Setter Property="Foreground" Value="#D9B64E" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.SettingsDangerText">
+      <Setter Property="Foreground" Value="#FC6163" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.SettingsOptionTitle">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.SettingsDescriptionText">
+      <Setter Property="Foreground" Value="#96A3B0" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Button.SettingsSaveButton">
+      <Setter Property="Background" Value="#D97706" />
+      <Setter Property="BorderBrush" Value="#F59E0B" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.SettingsSaveButton:pointerover">
+      <Setter Property="Background" Value="#EA8A1A" />
+      <Setter Property="BorderBrush" Value="#FBBF24" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer Grid.Row="0"
+                  Padding="8,8,10,0"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+
+        <!-- 1. GENERALLY CARD -->
+        <Border Classes="SettingsCard">
+          <StackPanel>
+            <Border Classes="SettingsCardHeader">
+              <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.Generally}" />
+            </Border>
+
+            <Button x:Name="CheckForUpdateButton"
+                    Content="{Binding Translations.CheckForUpdate}"
+                    Height="36"
+                    Margin="12,10,12,4"
+                    HorizontalAlignment="Stretch"
+                    FontWeight="SemiBold"
+                    IsEnabled="{Binding !IsBusy}"
+                    Click="CheckForUpdateButton_Click" />
+
+            <Grid Margin="14,10,14,6" ColumnDefinitions="*,16,*">
+              <!-- Left Column -->
+              <StackPanel Grid.Column="0">
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding LanguageLabel}" />
+                  <ComboBox x:Name="LanguageComboBox"
+                            ItemsSource="{Binding LanguageOptions}"
+                            SelectedItem="{Binding SelectedLanguage}"
+                            DisplayMemberBinding="{Binding DisplayText}"
+                            HorizontalAlignment="Stretch"
+                            Height="28"
+                            AutomationProperties.Name="Language" />
+                </StackPanel>
+
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.NavigationTabVisibility}" />
+                  <ComboBox x:Name="NavigationVisibilityComboBox"
+                            ItemsSource="{Binding NavigationOptions}"
+                            HorizontalAlignment="Stretch"
+                            Height="28"
+                            AutomationProperties.Name="Navigation tab visibility">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.Notifications}" />
+                  <ComboBox x:Name="NotificationsComboBox"
+                            ItemsSource="{Binding NotificationOptions}"
+                            HorizontalAlignment="Stretch"
+                            Height="28"
+                            AutomationProperties.Name="Notifications">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" Foreground="#E9EDF1" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.Proxy}" />
+                  <TextBox x:Name="ProxyUrlTextBox"
+                           Text="{Binding ProxyUrlWithPort, Mode=TwoWay}"
+                           MaxLength="50"
+                           Height="28" />
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Right Column -->
+              <StackPanel Grid.Column="2">
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.SuggestPreReleaseUpdates}" />
+                  <CheckBox x:Name="SuggestPreReleaseCheckBox"
+                            IsChecked="{Binding IsSuggestPreReleaseUpdatesActive, Mode=TwoWay}">
+                    <TextBlock Classes="SettingsDangerText"
+                               Text="{Binding Translations.AttentionTheseVersionsAreStillBeingTested}" />
+                  </CheckBox>
+                </StackPanel>
+
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.MainGameFolderPath}" />
+                  <TextBox x:Name="MainGameFolderTextBox"
+                           Text="{Binding MainGameFolderPath, Mode=OneWay}"
+                           IsReadOnly="True"
+                           Cursor="Hand"
+                           ToolTip.Tip="{Binding MainGameFolderPath}"
+                           PointerPressed="MainGameFolderTextBox_PointerPressed"
+                           Height="28"
+                           AutomationProperties.Name="Albion Online main game folder" />
+                </StackPanel>
+
+                <WrapPanel Margin="0,0,0,10">
+                  <Button x:Name="PrepareGameDataButton"
+                          Content="PREPARE GAME DATA"
+                          Margin="0,0,6,6"
+                          Padding="10,3"
+                          MinWidth="130"
+                          Height="30"
+                          VerticalContentAlignment="Center"
+                          IsEnabled="{Binding !IsBusy}"
+                          Click="PrepareGameDataButton_Click"
+                          AutomationProperties.Name="Prepare game data" />
+                  <Button x:Name="OpenToolDirectoryButton"
+                          Content="{Binding Translations.OpenToolDirectory}"
+                          Margin="0,0,6,6"
+                          Padding="10,3"
+                          MinWidth="120"
+                          Height="30"
+                          VerticalContentAlignment="Center"
+                          Click="OpenToolDirectoryButton_Click" />
+                  <Button x:Name="OpenUserDataDirectoryButton"
+                          Content="{Binding Translations.OpenUserDataDirectory}"
+                          Margin="0,0,6,6"
+                          Padding="10,3"
+                          MinWidth="120"
+                          Height="30"
+                          VerticalContentAlignment="Center"
+                          Click="OpenUserDataDirectoryButton_Click" />
+                </WrapPanel>
+
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.AnotherAppToStartPath}" />
+                  <TextBox x:Name="AnotherAppToStartPathTextBox"
+                           Text="{Binding AnotherAppToStartPath, Mode=TwoWay}"
+                           Height="28" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- 2. WINDOW AND STARTUP CARD -->
+        <Border Classes="SettingsCard">
+          <StackPanel>
+            <Border Classes="SettingsCardHeader">
+              <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.WindowAndStartup}" />
+            </Border>
+
+            <Grid Margin="14,10,14,6" ColumnDefinitions="*,16,*">
+              <StackPanel Grid.Column="0" Spacing="10">
+                <CheckBox x:Name="StartWithWindowsCheckBox"
+                          IsChecked="{Binding IsStartWithWindowsActive, Mode=TwoWay}">
+                  <StackPanel>
+                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StartWithWindows}" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StartWithWindowsDescription}" />
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="StartInSystemTrayCheckBox"
+                          IsChecked="{Binding IsStartInSystemTrayActive, Mode=TwoWay}">
+                  <StackPanel>
+                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StartInSystemTray}" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StartInSystemTrayDescription}" />
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="MinimizeToSystemTrayCheckBox"
+                          IsChecked="{Binding IsMinimizeToSystemTrayActive, Mode=TwoWay}">
+                  <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.MinimizeToSystemTray}" />
+                </CheckBox>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Spacing="10">
+                <CheckBox x:Name="OpenWithGameCheckBox"
+                          IsChecked="{Binding IsOpenWithGameActive, Mode=TwoWay}">
+                  <StackPanel>
+                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.OpenWithGame}" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.OpenWithGameDescription}" />
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="HideWithGameCheckBox"
+                          IsChecked="{Binding IsHideWithGameActive, Mode=TwoWay}">
+                  <StackPanel>
+                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.HideWithGame}" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.HideWithGameDescription}" />
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="StartTrackingWithGameCheckBox"
+                          IsChecked="{Binding IsStartTrackingWithGameActive, Mode=TwoWay}">
+                  <StackPanel>
+                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StartTrackingWithGame}" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StartTrackingWithGameDescription}" />
+                  </StackPanel>
+                </CheckBox>
+
+                <CheckBox x:Name="StopTrackingWithGameCheckBox"
+                          IsChecked="{Binding IsStopTrackingWithGameActive, Mode=TwoWay}">
+                  <StackPanel>
+                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StopTrackingWithGame}" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StopTrackingWithGameDescription}" />
+                  </StackPanel>
+                </CheckBox>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- 3. SERVER CARD -->
+        <Border Classes="SettingsCard">
+          <StackPanel>
+            <Border Classes="SettingsCardHeader">
+              <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.Server}" />
+            </Border>
+
+            <Grid Margin="14,10,14,6"
+                  RowDefinitions="Auto,Auto"
+                  ColumnDefinitions="*,12,*,12,*">
+              <StackPanel Grid.Row="0" Grid.Column="0" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel"
+                           Text="{Binding Translations.StartupUserDataServer}"
+                           ToolTip.Tip="{Binding Translations.StartupUserDataServerDescription}" />
+                <ComboBox x:Name="StartupServerComboBox"
+                          ItemsSource="{Binding ServerOptions}"
+                          SelectedItem="{Binding SelectedServer}"
+                          DisplayMemberBinding="{Binding Name}"
+                          ToolTip.Tip="{Binding Translations.StartupUserDataServerDescription}"
+                          HorizontalAlignment="Stretch"
+                          Height="28"
+                          AutomationProperties.Name="Startup user-data server" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="0" Grid.Column="2" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.ServerType}" />
+                <ComboBox x:Name="ServerTypeComboBox"
+                          ItemsSource="{Binding ServerTypeOptions}"
+                          SelectedItem="{Binding SelectedServerType}"
+                          DisplayMemberBinding="{Binding Name}"
+                          HorizontalAlignment="Stretch"
+                          Height="28" />
+                <TextBlock Classes="SettingsWarningText" Text="{Binding RestartRequiredParenthesized}" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="0" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.AlbionDataProjectBaseUrlWest}" />
+                <TextBox x:Name="AlbionDataWestUrlTextBox"
+                         Text="{Binding AlbionDataProjectBaseUrlWest, Mode=TwoWay}"
+                         Height="28" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="2" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.AlbionDataProjectBaseUrlEast}" />
+                <TextBox x:Name="AlbionDataEastUrlTextBox"
+                         Text="{Binding AlbionDataProjectBaseUrlEast, Mode=TwoWay}"
+                         Height="28" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="4" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.AlbionDataProjectBaseUrlEurope}" />
+                <TextBox x:Name="AlbionDataEuropeUrlTextBox"
+                         Text="{Binding AlbionDataProjectBaseUrlEurope, Mode=TwoWay}"
+                         Height="28" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- 4. TRACKING CARD -->
+        <Border Classes="SettingsCard">
+          <StackPanel>
+            <Border Classes="SettingsCardHeader">
+              <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.Tracking}" />
+            </Border>
+
+            <Grid Margin="14,10,14,6"
+                  RowDefinitions="Auto,Auto,Auto"
+                  ColumnDefinitions="*,16,*">
+              <StackPanel Grid.Row="0" Grid.Column="0" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.PacketProvider}" />
+                <ComboBox x:Name="CaptureModeComboBox"
+                          ItemsSource="{Binding CaptureModeOptions}"
+                          SelectedItem="{Binding SelectedCaptureMode}"
+                          DisplayMemberBinding="{Binding Name}"
+                          HorizontalAlignment="Stretch"
+                          Height="28"
+                          AutomationProperties.Name="Linux capture setup mode" />
+                <TextBlock Text="{Binding CaptureSetupInstruction}"
+                           Foreground="#CBD4DC"
+                           FontSize="12"
+                           Margin="0,5,0,0"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="0" Grid.Column="2" Classes="SettingsField" VerticalAlignment="Top">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.TrackingStatus}" />
+                <Button x:Name="CheckCaptureSetupButton"
+                        Content="CHECK CAPTURE SETUP"
+                        MinWidth="180"
+                        Height="28"
+                        HorizontalAlignment="Left"
+                        IsEnabled="{Binding !IsBusy}"
+                        Click="CheckCaptureSetupButton_Click"
+                        AutomationProperties.Name="Check capture setup" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.PacketFilter}" />
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <TextBox x:Name="PacketFilterTextBox"
+                           Grid.Column="0"
+                           Text="{Binding PacketFilter, Mode=TwoWay}"
+                           Height="28" />
+                  <Button x:Name="ResetPacketFilterButton"
+                          Grid.Column="2"
+                          Content="{Binding Translations.ResetLabel}"
+                          MinWidth="90"
+                          Height="28"
+                          Command="{Binding ResetPacketFilterCommand}" />
+                </Grid>
+              </StackPanel>
+
+              <StackPanel Grid.Row="2" Grid.Column="0" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.CharacterNameToTrack}" />
+                <TextBox x:Name="MainTrackingCharacterNameTextBox"
+                         Text="{Binding MainTrackingCharacterName, Mode=TwoWay}"
+                         MaxLength="50"
+                         Height="28" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="2" Grid.Column="2" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.PlayerSelectionWithSameNameInDb}" />
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <TextBox x:Name="PlayerSelectionLineNumberTextBox"
+                           Grid.Column="0"
+                           Text="{Binding PlayerSelectionWithSameNameInDbText, Mode=TwoWay}"
+                           MaxLength="4"
+                           Height="28" />
+                  <Button x:Name="ResetPlayerSelectionLineNumberButton"
+                          Grid.Column="2"
+                          Content="{Binding Translations.ResetLabel}"
+                          MinWidth="90"
+                          Height="28"
+                          Command="{Binding ResetPlayerSelectionLineNumberCommand}" />
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- 5. THREE-COLUMN ROW: ITEM SEARCH | PARTY | DEBUG -->
+        <Grid ColumnDefinitions="*,8,*,8,*">
+          <!-- Item Search Card -->
+          <Border Grid.Column="0" Classes="SettingsCard">
+            <StackPanel>
+              <Border Classes="SettingsCardHeader">
+                <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.ItemSearch}" />
+              </Border>
+              <StackPanel Margin="14,10,14,10">
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.AlarmSoundUsed}" />
+                  <ComboBox x:Name="AlertSoundComboBox"
+                            ItemsSource="{Binding AlertSoundOptions}"
+                            SelectedItem="{Binding SelectedAlertSound}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.Volume}" />
+                  <Grid ColumnDefinitions="*,48">
+                    <Slider Grid.Column="0"
+                            Value="{Binding AlertSoundVolumePercentage, Mode=TwoWay}"
+                            Minimum="0"
+                            Maximum="100"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding AlertSoundVolumeText}"
+                               Foreground="#E9EDF1"
+                               VerticalAlignment="Center"
+                               TextAlignment="Right" />
+                  </Grid>
+                </StackPanel>
+                <Button x:Name="PreviewAlertSoundButton"
+                        Content="{Binding Translations.PreviewSound}"
+                        HorizontalAlignment="Left"
+                        MinWidth="120"
+                        Height="28"
+                        IsEnabled="{Binding SelectedAlertSound.IsPlayable}"
+                        Command="{Binding PreviewAlertSoundCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Party Card -->
+          <Border Grid.Column="2" Classes="SettingsCard">
+            <StackPanel>
+              <Border Classes="SettingsCardHeader">
+                <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.Party}" />
+              </Border>
+              <StackPanel Margin="14,10,14,10">
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.DeathAlarmSoundUsed}" />
+                  <ComboBox x:Name="DeathAlertSoundComboBox"
+                            ItemsSource="{Binding DeathAlertSoundOptions}"
+                            SelectedItem="{Binding SelectedDeathAlertSound}"
+                            DisplayMemberBinding="{Binding DisplayName}"
+                            HorizontalAlignment="Stretch"
+                            Height="28" />
+                </StackPanel>
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.Volume}" />
+                  <Grid ColumnDefinitions="*,48">
+                    <Slider Grid.Column="0"
+                            Value="{Binding DeathAlertSoundVolumePercentage, Mode=TwoWay}"
+                            Minimum="0"
+                            Maximum="100"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding DeathAlertSoundVolumeText}"
+                               Foreground="#E9EDF1"
+                               VerticalAlignment="Center"
+                               TextAlignment="Right" />
+                  </Grid>
+                </StackPanel>
+                <Button x:Name="PreviewDeathAlertSoundButton"
+                        Content="{Binding Translations.PreviewSound}"
+                        HorizontalAlignment="Left"
+                        MinWidth="120"
+                        Height="28"
+                        IsEnabled="{Binding SelectedDeathAlertSound.IsPlayable}"
+                        Command="{Binding PreviewDeathAlertSoundCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Debug Card -->
+          <Border Grid.Column="4" Classes="SettingsCard">
+            <StackPanel>
+              <Border Classes="SettingsCardHeader">
+                <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.Debug}" />
+              </Border>
+              <StackPanel Margin="14,10,14,10">
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.DebugConsoleParameters}" />
+                  <TextBox x:Name="DebugConsoleFilterTextBox"
+                           Text="{Binding DebugConsoleFilter, Mode=TwoWay}"
+                           Height="28" />
+                </StackPanel>
+                <StackPanel Classes="SettingsField">
+                  <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.OpenDebugConsoleWhenStartingTheTool}" />
+                  <CheckBox x:Name="OpenDebugConsoleOnStartCheckBox"
+                            IsChecked="{Binding IsOpenDebugConsoleWhenStartingTheToolChecked, Mode=TwoWay}" />
+                </StackPanel>
+                <Button x:Name="OpenDebugConsoleButton"
+                        Content="{Binding Translations.Debug}"
+                        HorizontalAlignment="Left"
+                        MinWidth="120"
+                        Height="28"
+                        Click="OpenDebugConsoleButton_Click" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- 6. BACKUP CARD -->
+        <Border Classes="SettingsCard">
+          <StackPanel>
+            <Border Classes="SettingsCardHeader">
+              <TextBlock Classes="SettingsCardTitle" Text="{Binding Translations.Backup}" />
+            </Border>
+
+            <Grid Margin="14,10,14,10"
+                  RowDefinitions="Auto,Auto,Auto"
+                  ColumnDefinitions="*,12,*">
+              <StackPanel Grid.Row="0" Grid.Column="0" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.BackupInterval}" />
+                <ComboBox x:Name="BackupIntervalComboBox"
+                          ItemsSource="{Binding BackupIntervalOptions}"
+                          SelectedItem="{Binding SelectedBackupInterval}"
+                          DisplayMemberBinding="{Binding Name}"
+                          HorizontalAlignment="Stretch"
+                          Height="28" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="0" Grid.Column="2" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.MaximumNumberOfBackups}" />
+                <ComboBox x:Name="MaximumBackupsComboBox"
+                          ItemsSource="{Binding MaximumNumberOfBackupsOptions}"
+                          SelectedItem="{Binding SelectedMaximumNumberOfBackups}"
+                          DisplayMemberBinding="{Binding Name}"
+                          HorizontalAlignment="Stretch"
+                          Height="28" />
+              </StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Classes="SettingsField">
+                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.BackupStorageDirectoryPath}" />
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <TextBox x:Name="BackupStorageDirectoryTextBox"
+                           Grid.Column="0"
+                           Text="{Binding BackupStorageDirectoryPath, Mode=TwoWay}"
+                           Height="28" />
+                  <Button x:Name="ResetBackupDirectoryButton"
+                          Grid.Column="2"
+                          Content="{Binding Translations.ResetLabel}"
+                          MinWidth="90"
+                          Height="28"
+                          Command="{Binding ResetBackupStorageDirectoryCommand}" />
+                </Grid>
+              </StackPanel>
+
+              <Button x:Name="BackupNowButton"
+                      Grid.Row="2"
+                      Grid.Column="0"
+                      Content="{Binding Translations.BackupNow}"
+                      MinWidth="130"
+                      Height="28"
+                      HorizontalAlignment="Left"
+                      IsEnabled="{Binding IsBackupNowEnabled}"
+                      Click="BackupNowButton_Click" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- 7. FIXED FOOTER BAR -->
+    <Border Grid.Row="1"
+            Background="#1E2126"
+            BorderBrush="#323B43"
+            BorderThickness="0,1,0,0"
+            Padding="12,10">
+      <Grid ColumnDefinitions="Auto,*">
+        <Button x:Name="SaveSettingsButton"
+                Grid.Column="0"
+                Classes="SettingsSaveButton"
+                Content="{Binding Translations.Save}"
+                Width="120"
+                Height="30"
+                HorizontalAlignment="Left"
+                IsEnabled="{Binding !IsBusy}"
+                Click="SaveSettingsButton_Click"
+                AutomationProperties.Name="Save settings" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
+          <TextBlock x:Name="SettingsSuccessMessage"
+                     Text="{Binding Message}"
+                     IsVisible="{Binding IsSuccess}"
+                     Foreground="#5DBB63"
+                     FontSize="12"
+                     TextWrapping="Wrap" />
+          <TextBlock x:Name="SettingsErrorMessage"
+                     Text="{Binding Message}"
+                     IsVisible="{Binding IsError}"
+                     Foreground="#FC6163"
+                     FontSize="12"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

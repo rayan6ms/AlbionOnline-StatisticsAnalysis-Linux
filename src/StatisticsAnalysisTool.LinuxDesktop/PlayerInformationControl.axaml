@@ -1,0 +1,589 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.PlayerInformationControl">
+  <UserControl.Resources>
+    <DataTemplate x:Key="PlayerProfileTemplate">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="8,0,8,12"
+                    IsVisible="{Binding HasData}">
+          <!-- Hero Card -->
+          <Border Classes="PlayerInfoHeroCard">
+            <Grid ColumnDefinitions="155,*,Auto">
+              <Grid Grid.Column="0"
+                    Width="132"
+                    Height="132"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center">
+                <Border CornerRadius="70"
+                        ClipToBounds="True"
+                        Background="#FF14191F"
+                        ToolTip.Tip="{Binding AvatarRing}">
+                  <Grid>
+                    <TextBlock Text="&#xF03E;"
+                               FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free"
+                               FontSize="46"
+                               Foreground="#FF4B5660"
+                               IsVisible="{Binding !HasAvatarBitmap}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                    <Image Source="{Binding AvatarBitmap}"
+                           IsVisible="{Binding HasAvatarBitmap}"
+                           Stretch="UniformToFill" />
+                  </Grid>
+                </Border>
+                <Image Source="{Binding AvatarRingBitmap}"
+                       IsVisible="{Binding HasAvatarRingBitmap}"
+                       Stretch="Uniform"
+                       IsHitTestVisible="False" />
+              </Grid>
+
+              <StackPanel Grid.Column="1"
+                          Margin="12,0,22,0"
+                          VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}"
+                           Foreground="#FFF3F6F8"
+                           FontSize="28"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Id}"
+                           Foreground="#FF71808D"
+                           FontSize="11"
+                           Margin="0,2,0,12"
+                           TextTrimming="CharacterEllipsis" />
+                <Grid ColumnDefinitions="Auto,*"
+                      RowDefinitions="Auto,Auto">
+                  <TextBlock Grid.Row="0"
+                             Grid.Column="0"
+                             Text="{Binding Translations.GuildName}"
+                             Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="0"
+                             Grid.Column="1"
+                             Text="{Binding GuildName}"
+                             Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="1"
+                             Grid.Column="0"
+                             Text="{Binding Translations.AllianceName}"
+                             Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="1"
+                             Grid.Column="1"
+                             Text="{Binding AllianceName}"
+                             Classes="PlayerInfoDetailValue" />
+                </Grid>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2"
+                          MinWidth="210"
+                          VerticalAlignment="Center">
+                <Border Background="#3317628F"
+                        BorderBrush="#FF2389C8"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="9,5">
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="&#xF05A;"
+                                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                                 FontSize="14"
+                                 Margin="0,0,7,0"
+                                 Foreground="#FF78C2EE"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Text="API"
+                                 Foreground="#FF78C2EE"
+                                 FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock Margin="0,3,0,0"
+                               Text="{Binding Translations.DataFromAlbionOnlineServers}"
+                               Foreground="#FFC8D1D9"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+                <StackPanel Orientation="Horizontal"
+                            Margin="0,10,0,0">
+                  <TextBlock Text="&#xF7A2;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="14"
+                             Margin="0,0,7,0"
+                             Foreground="#FFA2AFBA"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ServerName}"
+                             Foreground="#FFE3E8ED" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 5-column KPI row -->
+          <UniformGrid Columns="5"
+                       Margin="-4,4,-4,4">
+            <Border Classes="PlayerInfoMetricCard">
+              <Grid ColumnDefinitions="34,*"
+                    RowDefinitions="Auto,*">
+                <Image Grid.Row="1"
+                       Grid.Column="0"
+                       Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png"
+                       Classes="PlayerInfoMetricImage" />
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding Translations.KillFame}"
+                           Classes="PlayerInfoMetricTitle" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding KillFameText}"
+                           Classes="PlayerInfoMetricValue" />
+              </Grid>
+            </Border>
+
+            <Border Classes="PlayerInfoMetricCard">
+              <Grid ColumnDefinitions="34,*"
+                    RowDefinitions="Auto,*">
+                <Image Grid.Row="1"
+                       Grid.Column="0"
+                       Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png"
+                       Classes="PlayerInfoMetricImage" />
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding Translations.DeathFame}"
+                           Classes="PlayerInfoMetricTitle" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding DeathFameText}"
+                           Classes="PlayerInfoMetricValue" />
+              </Grid>
+            </Border>
+
+            <Border Classes="PlayerInfoMetricCard">
+              <Grid ColumnDefinitions="34,*"
+                    RowDefinitions="Auto,*">
+                <Image Grid.Row="1"
+                       Grid.Column="0"
+                       Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png"
+                       Classes="PlayerInfoMetricImage" />
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding Translations.Pve}"
+                           Classes="PlayerInfoMetricTitle" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding PveTotalText}"
+                           Classes="PlayerInfoMetricValue" />
+              </Grid>
+            </Border>
+
+            <Border Classes="PlayerInfoMetricCard">
+              <Grid ColumnDefinitions="34,*"
+                    RowDefinitions="Auto,*">
+                <Image Grid.Row="1"
+                       Grid.Column="0"
+                       Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe.png"
+                       Classes="PlayerInfoMetricImage" />
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding Translations.Gathering}"
+                           Classes="PlayerInfoMetricTitle" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding GatheringAllTotalText}"
+                           Classes="PlayerInfoMetricValue" />
+              </Grid>
+            </Border>
+
+            <Border Classes="PlayerInfoMetricCard">
+              <Grid ColumnDefinitions="34,*"
+                    RowDefinitions="Auto,*">
+                <TextBlock Grid.Row="1"
+                           Grid.Column="0"
+                           Text="&#xF0C0;"
+                           FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                           FontSize="20"
+                           Foreground="#FF78C2EE"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Row="0"
+                           Grid.Column="1"
+                           Text="{Binding Translations.CrystalLeague}"
+                           Classes="PlayerInfoMetricTitle" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding CrystalLeagueText}"
+                           Classes="PlayerInfoMetricValue" />
+              </Grid>
+            </Border>
+          </UniformGrid>
+
+          <!-- PvP & PvE Cards -->
+          <Grid Margin="-4,4,-4,0"
+                ColumnDefinitions="*,*">
+            <Border Grid.Column="0"
+                    Classes="PlayerInfoCard">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Margin="0,0,0,5">
+                  <TextBlock Text="&#xF0E7;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="15"
+                             Margin="0,0,8,0"
+                             Foreground="#FFFF8082"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Translations.Pvp}"
+                             Classes="PlayerInfoSectionTitle" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto"
+                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Translations.KillFame}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding KillFameText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding Translations.DeathFame}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DeathFameText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Translations.FameRatio}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FameRatioText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding Translations.TotalKills}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TotalKillsText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{Binding Translations.GvgKills}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding GvgKillsText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="5" Grid.Column="0" Text="{Binding Translations.GvgWon}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding GvgWonText}" Classes="PlayerInfoDetailValue" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1"
+                    Classes="PlayerInfoCard">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Margin="0,0,0,5">
+                  <TextBlock Text="&#xF3ED;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="15"
+                             Margin="0,0,8,0"
+                             Foreground="#FFF2B83B"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Translations.Pve}"
+                             Classes="PlayerInfoSectionTitle" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto"
+                      RowDefinitions="Auto,Auto,Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Translations.Royal}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PveRoyalText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding Translations.Outlands}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PveOutlandsText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Translations.Hellgate}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PveHellgateText}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding Translations.Total}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PveTotalText}" Classes="PlayerInfoDetailValue" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <!-- Gathering & API Metadata Cards -->
+          <Grid Margin="-4,0,-4,0"
+                ColumnDefinitions="2*,*">
+            <Border Grid.Column="0"
+                    Classes="PlayerInfoCard">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Margin="0,0,0,5">
+                  <TextBlock Text="&#xF201;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="15"
+                             Margin="0,0,8,0"
+                             Foreground="#FF98EDB4"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Translations.Gathering}"
+                             Classes="PlayerInfoSectionTitle" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,110,110,110"
+                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Translations.Royal}" Classes="PlayerInfoDetailLabel" TextAlignment="Right" />
+                  <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding Translations.Outlands}" Classes="PlayerInfoDetailLabel" TextAlignment="Right" />
+                  <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Translations.Total}" Classes="PlayerInfoDetailLabel" TextAlignment="Right" />
+
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding Translations.Fiber}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding FiberRoyalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding FiberOutlandsText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding FiberTotalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Translations.Hide}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding HideRoyalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding HideOutlandsText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="2" Grid.Column="3" Text="{Binding HideTotalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding Translations.Ore}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding OreRoyalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding OreOutlandsText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding OreTotalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+
+                  <TextBlock Grid.Row="4" Grid.Column="0" Text="{Binding Translations.Rock}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding RockRoyalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding RockOutlandsText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="4" Grid.Column="3" Text="{Binding RockTotalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+
+                  <TextBlock Grid.Row="5" Grid.Column="0" Text="{Binding Translations.Wood}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding WoodRoyalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="5" Grid.Column="2" Text="{Binding WoodOutlandsText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                  <TextBlock Grid.Row="5" Grid.Column="3" Text="{Binding WoodTotalText}" Classes="PlayerInfoDetailValue" TextAlignment="Right" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1"
+                    Classes="PlayerInfoCard">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Margin="0,0,0,12">
+                  <TextBlock Text="&#xF1C0;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="15"
+                             Margin="0,0,8,0"
+                             Foreground="#FF78C2EE"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="API"
+                             Classes="PlayerInfoSectionTitle" />
+                </StackPanel>
+                <TextBlock Text="{Binding Translations.DataFromAlbionOnlineServers}"
+                           Foreground="#FF78C2EE"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,10" />
+                <Grid ColumnDefinitions="Auto,*"
+                      RowDefinitions="Auto,Auto,Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="Avatar" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Avatar}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="Avatar Border" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AvatarRing}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding Translations.Server}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ServerName}" Classes="PlayerInfoDetailValue" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding Translations.LastUpdate}" Classes="PlayerInfoDetailLabel" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding TimestampText}" Classes="PlayerInfoDetailValue" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Border.PlayerInfoTopCard">
+      <Setter Property="Background" Value="#DD181E24" />
+      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="Margin" Value="12,10,12,8" />
+    </Style>
+    <Style Selector="Border.PlayerInfoCard">
+      <Setter Property="Background" Value="#DD181E24" />
+      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="Padding" Value="14,12" />
+    </Style>
+    <Style Selector="Border.PlayerInfoHeroCard">
+      <Setter Property="Background" Value="#DD181E24" />
+      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="Border.PlayerInfoMetricCard">
+      <Setter Property="Background" Value="#DD181E24" />
+      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="MinHeight" Value="82" />
+    </Style>
+    <Style Selector="TextBlock.PlayerInfoSectionTitle">
+      <Setter Property="Foreground" Value="#FFF3F6F8" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.PlayerInfoMetricTitle">
+      <Setter Property="Foreground" Value="#FFA2AFBA" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.PlayerInfoMetricValue">
+      <Setter Property="Foreground" Value="#FFF3F6F8" />
+      <Setter Property="FontSize" Value="21" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,3,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Image.PlayerInfoMetricImage">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Stretch" Value="Uniform" />
+    </Style>
+    <Style Selector="TextBlock.PlayerInfoDetailLabel">
+      <Setter Property="Foreground" Value="#FFA2AFBA" />
+      <Setter Property="Margin" Value="0,3" />
+    </Style>
+    <Style Selector="TextBlock.PlayerInfoDetailValue">
+      <Setter Property="Foreground" Value="#FFE3E8ED" />
+      <Setter Property="Margin" Value="8,3,0,3" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Button.PlayerInfoDangerButton">
+      <Setter Property="Background" Value="#FFA92E3E" />
+      <Setter Property="BorderBrush" Value="#FFD04A5A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#FFF4F7F9" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <!-- Top search, server, and Searched/Local tab bar -->
+    <Border Grid.Row="0"
+            Classes="PlayerInfoTopCard">
+      <Grid RowDefinitions="Auto,2">
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,Auto,Auto">
+          <Grid Grid.Column="0"
+                MinWidth="240"
+                MaxWidth="520"
+                HorizontalAlignment="Stretch"
+                ColumnDefinitions="Auto,*,26,Auto">
+            <TextBlock Grid.Column="0"
+                       Text="&#xF002;"
+                       FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                       FontSize="16"
+                       Margin="0,0,9,0"
+                       VerticalAlignment="Center"
+                       Foreground="#FFE3E8ED" />
+            <TextBox x:Name="PlayerSearchTextBox"
+                     Grid.Column="1"
+                     MinWidth="240"
+                     Height="32"
+                     Margin="0,0,5,0"
+                     Text="{Binding SearchText, Mode=TwoWay}"
+                     IsEnabled="{Binding IsSearchedPlayerTabSelected}"
+                     IsReadOnly="{Binding IsSearchInProgress}"
+                     ToolTip.Tip="{Binding Translations.Search}"
+                     AutomationProperties.Name="{Binding Translations.Search}"
+                     TextChanged="PlayerSearchTextBox_TextChanged" />
+            <Grid Grid.Column="2"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+              <TextBlock Text="&#xF110;"
+                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                         FontSize="14"
+                         Foreground="#FF78C2EE"
+                         IsVisible="{Binding IsSearchInProgress}" />
+            </Grid>
+            <Button x:Name="CancelPlayerSearchButton"
+                    Grid.Column="3"
+                    Classes="PlayerInfoDangerButton"
+                    Width="32"
+                    Height="32"
+                    Margin="6,0,0,0"
+                    Padding="0"
+                    ToolTip.Tip="{Binding Translations.Cancel}"
+                    AutomationProperties.Name="{Binding Translations.Cancel}"
+                    IsVisible="{Binding IsSearchInProgress}"
+                    Click="CancelPlayerSearch_Click">
+              <TextBlock Text="&#xF00D;"
+                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                         FontSize="13"
+                         Foreground="#FFF4F7F9"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+            </Button>
+          </Grid>
+
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Margin="16,0"
+                      VerticalAlignment="Center">
+            <TextBlock Text="{Binding Translations.Server}"
+                       FontSize="11"
+                       Foreground="#FFE3E8ED"
+                       Margin="0,0,8,0"
+                       VerticalAlignment="Center" />
+            <ComboBox x:Name="SearchServerComboBox"
+                      Width="170"
+                      Height="32"
+                      ItemsSource="{Binding SearchServers}"
+                      SelectedItem="{Binding SelectedSearchServer, Mode=TwoWay}"
+                      DisplayMemberBinding="{Binding DisplayName}"
+                      IsEnabled="{Binding IsSearchInputEnabled}"
+                      AutomationProperties.Name="{Binding Translations.Server}"
+                      SelectionChanged="SearchServerComboBox_SelectionChanged" />
+          </StackPanel>
+
+          <TabControl x:Name="PlayerProfileTabControl"
+                      Grid.Column="2"
+                      SelectedIndex="{Binding SelectedPlayerTabIndex, Mode=TwoWay}">
+            <TabItem Header="{Binding Translations.SearchedPlayer}"
+                     MinWidth="135"
+                     Padding="18,8" />
+            <TabItem Header="{Binding Translations.LocalPlayer}"
+                     MinWidth="135"
+                     Padding="18,8" />
+          </TabControl>
+        </Grid>
+
+        <ProgressBar x:Name="SearchProgressBar"
+                     Grid.Row="1"
+                     IsVisible="{Binding IsSearchInProgress}"
+                     IsIndeterminate="True"
+                     Height="2"
+                     MinHeight="2"
+                     Margin="0,7,0,-9" />
+      </Grid>
+    </Border>
+
+    <!-- Main profile content + overlay search suggestions dropdown -->
+    <Grid Grid.Row="1">
+      <ContentControl x:Name="SearchedProfileContent"
+                      Content="{Binding SearchedProfile}"
+                      ContentTemplate="{StaticResource PlayerProfileTemplate}"
+                      IsVisible="{Binding IsSearchedPlayerTabSelected}" />
+      <ContentControl x:Name="LocalProfileContent"
+                      Content="{Binding LocalProfile}"
+                      ContentTemplate="{StaticResource PlayerProfileTemplate}"
+                      IsVisible="{Binding IsLocalPlayerTabSelected}" />
+
+      <Border x:Name="SearchResultsDropdown"
+              IsVisible="{Binding IsSearchResultOpen}"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top"
+              Margin="37,0,0,0"
+              Width="360"
+              MaxHeight="220"
+              Background="#FF181E24"
+              BorderBrush="#FF323B44"
+              BorderThickness="1"
+              CornerRadius="4"
+              ZIndex="5">
+        <ListBox x:Name="PlayerSearchResultsListBox"
+                 SelectionMode="Single"
+                 ItemsSource="{Binding SearchSuggestions}"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 SelectionChanged="PlayerSearchResultsListBox_SelectionChanged">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="6,5"
+                    ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Name}"
+                           Foreground="#FFF3F6F8"
+                           FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding GuildName}"
+                           Foreground="#FF71808D"
+                           Margin="8,0,0,0"
+                           TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

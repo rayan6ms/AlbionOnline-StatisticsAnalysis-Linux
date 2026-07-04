@@ -1,0 +1,354 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.PartyControl">
+  <UserControl.Resources>
+    <DataTemplate x:Key="PartySpellItemTemplate">
+      <StackPanel Orientation="Horizontal">
+        <Image Source="{Binding Icon}"
+               Width="50"
+               Height="50"
+               ToolTip.Tip="{Binding LocalizationName}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:Key="PartyPlayerDeathAlertTemplate">
+      <Grid Margin="0,0,0,2">
+        <StackPanel Orientation="Vertical"
+                    Background="#FF17628F">
+          <Grid ColumnDefinitions="*,Auto"
+                Margin="5,4">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding Username}"
+                       FontWeight="Bold"
+                       Width="120"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Center"
+                       Foreground="{Binding UsernameForeground}" />
+            <CheckBox Grid.Column="1"
+                      IsChecked="{Binding IsDeathAlertActive, Mode=TwoWay}"
+                      ToolTip.Tip="{Binding SelectForDeathAlertToolTip}"
+                      AutomationProperties.Name="{Binding SelectForDeathAlertToolTip}"
+                      VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="PartyBuilderPlayerTemplate">
+      <Grid Margin="0,0,0,5">
+        <StackPanel Orientation="Vertical">
+          <Grid Background="#FF17628F"
+                PointerPressed="MemberHeader_PointerPressed">
+            <StackPanel Orientation="Horizontal">
+              <Grid Width="25"
+                    Margin="5,0,0,0"
+                    IsVisible="{Binding ShowUninspectedIcon}">
+                <TextBlock Text="&#xF06E;"
+                           FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                           FontSize="16"
+                           Foreground="#FFF2B83B"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Grid>
+
+              <TextBlock Text="{Binding Username}"
+                         FontWeight="Bold"
+                         Width="120"
+                         Margin="5,5,0,5"
+                         VerticalAlignment="Center"
+                         Foreground="{Binding UsernameForeground}" />
+
+              <StackPanel Orientation="Horizontal"
+                          Width="60"
+                          IsVisible="{Binding ShowItemPower}"
+                          VerticalAlignment="Center">
+                <TextBlock Text="IP"
+                           FontWeight="ExtraBold"
+                           Margin="5,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="{Binding ItemPowerForeground}" />
+                <TextBlock Text="{Binding AverageItemPowerText}"
+                           Margin="5,0,10,0"
+                           VerticalAlignment="Center"
+                           Foreground="#FFF3F6F8" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal"
+                          Width="60"
+                          VerticalAlignment="Center">
+                <TextBlock Text="BIP"
+                           FontWeight="ExtraBold"
+                           Margin="5,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="{Binding BasicItemPowerForeground}" />
+                <TextBlock Text="{Binding AverageBasicItemPowerText}"
+                           Margin="5,0,10,0"
+                           VerticalAlignment="Center"
+                           Foreground="#FFF3F6F8" />
+              </StackPanel>
+            </StackPanel>
+
+            <TextBlock Text="{Binding LastUpdateText}"
+                       ToolTip.Tip="{Binding LastUpdateToolTip}"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       Margin="0,0,8,0"
+                       Foreground="#FFF3F6F8" />
+          </Grid>
+
+          <!-- Equipment icons row -->
+          <StackPanel Orientation="Horizontal"
+                      Background="#332389C8">
+            <Image Source="{Binding MainHandIcon}" Width="50" Height="50" />
+            <Image Source="{Binding OffHandIcon}" Width="50" Height="50" />
+            <Image Source="{Binding HeadIcon}" Width="50" Height="50" />
+            <Image Source="{Binding ChestIcon}" Width="50" Height="50" />
+            <Image Source="{Binding ShoesIcon}" Width="50" Height="50" />
+            <Image Source="{Binding CapeIcon}" Width="50" Height="50" />
+            <Image Source="{Binding MountIcon}" Width="50" Height="50" />
+            <Image Source="{Binding BuffFoodIcon}" Width="50" Height="50" />
+            <Image Source="{Binding PotionIcon}" Width="50" Height="50" />
+          </StackPanel>
+
+          <!-- Collapsible spells row -->
+          <StackPanel Orientation="Horizontal"
+                      IsVisible="{Binding IsSpellsVisible}"
+                      Background="#3317628F">
+            <ItemsControl ItemsSource="{Binding MainHandSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding OffHandSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding HeadSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding ChestSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding ShoesSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding MountSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding PotionSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+            <ItemsControl ItemsSource="{Binding FoodSpells}"
+                          ItemTemplate="{StaticResource PartySpellItemTemplate}"
+                          Width="50" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.PartySectionTitle">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="Light" />
+      <Setter Property="Foreground" Value="#FF3AA6E8" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,5,0,0" />
+    </Style>
+    <Style Selector="TextBlock.PartyDesignation">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="ExtraBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.PartyStatValue">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Margin" Value="5,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="#FFF3F6F8" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <TabControl x:Name="PartyInnerTabControl"
+                Background="Transparent"
+                BorderThickness="0">
+      <TabItem Header="{Binding Translations.DeathAlert}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Visible">
+          <ItemsControl x:Name="DeathAlertMembersItemsControl"
+                        ItemsSource="{Binding Members}"
+                        ItemTemplate="{StaticResource PartyPlayerDeathAlertTemplate}" />
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="{Binding Translations.PartyBuilder}">
+        <Grid RowDefinitions="*,5,*">
+          <ScrollViewer Grid.Row="0"
+                        Margin="0,5,0,6"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Orientation="Vertical">
+              <!-- Conditions -->
+              <TextBlock Text="{Binding Translations.Conditions}"
+                         Classes="PartySectionTitle" />
+              <StackPanel Orientation="Horizontal"
+                          Margin="0,4,0,8">
+                <StackPanel Orientation="Vertical"
+                            Spacing="4">
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="6">
+                    <TextBox x:Name="MinimalItemPowerBox"
+                             Text="{Binding MinimalItemPowerText, Mode=TwoWay}"
+                             Width="52"
+                             Height="24"
+                             MinHeight="24"
+                             Padding="4,2"
+                             Foreground="#FFFC6163"
+                             AutomationProperties.Name="{Binding Translations.MinimalItemPower}" />
+                    <TextBlock Text="{Binding Translations.MinimalItemPower}"
+                               MinWidth="250"
+                               VerticalAlignment="Center"
+                               Foreground="#FFF3F6F8" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="6">
+                    <TextBox x:Name="MinimalBasicItemPowerBox"
+                             Text="{Binding MinimalBasicItemPowerText, Mode=TwoWay}"
+                             Width="52"
+                             Height="24"
+                             MinHeight="24"
+                             Padding="4,2"
+                             Foreground="#FFFC6163"
+                             AutomationProperties.Name="{Binding Translations.MinimalBasicItemPower}" />
+                    <TextBlock Text="{Binding Translations.MinimalBasicItemPower}"
+                               MinWidth="250"
+                               VerticalAlignment="Center"
+                               Foreground="#FFF3F6F8" />
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Orientation="Vertical"
+                            Spacing="4"
+                            Margin="12,0,0,0">
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="6">
+                    <TextBox x:Name="MaximumItemPowerBox"
+                             Text="{Binding MaximumItemPowerText, Mode=TwoWay}"
+                             Width="52"
+                             Height="24"
+                             MinHeight="24"
+                             Padding="4,2"
+                             Foreground="#FF64E38E"
+                             AutomationProperties.Name="{Binding Translations.MaximumItemPower}" />
+                    <TextBlock Text="{Binding Translations.MaximumItemPower}"
+                               MinWidth="250"
+                               VerticalAlignment="Center"
+                               Foreground="#FFF3F6F8" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="6">
+                    <TextBox x:Name="MaximumBasicItemPowerBox"
+                             Text="{Binding MaximumBasicItemPowerText, Mode=TwoWay}"
+                             Width="52"
+                             Height="24"
+                             MinHeight="24"
+                             Padding="4,2"
+                             Foreground="#FF64E38E"
+                             AutomationProperties.Name="{Binding Translations.MaximumBasicItemPower}" />
+                    <TextBlock Text="{Binding Translations.MaximumBasicItemPower}"
+                               MinWidth="250"
+                               VerticalAlignment="Center"
+                               Foreground="#FFF3F6F8" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Party Information -->
+              <TextBlock Text="{Binding Translations.PartyInformation}"
+                         Classes="PartySectionTitle" />
+              <StackPanel Orientation="Vertical"
+                          Width="250"
+                          HorizontalAlignment="Left"
+                          Margin="0,4,0,8">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding AverageIpLabel}"
+                             Classes="PartyDesignation"
+                             Foreground="#FF78C2EE" />
+                  <TextBlock x:Name="AveragePartyIpText"
+                             Text="{Binding AveragePartyIpText}"
+                             Classes="PartyStatValue" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding AverageBasicIpLabel}"
+                             Classes="PartyDesignation"
+                             Foreground="#FF78C2EE" />
+                  <TextBlock x:Name="AveragePartyBasicIpText"
+                             Text="{Binding AveragePartyBasicIpText}"
+                             Classes="PartyStatValue" />
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Descriptions -->
+              <TextBlock Text="{Binding Translations.Descriptions}"
+                         Classes="PartySectionTitle" />
+              <StackPanel Orientation="Vertical"
+                          Spacing="4"
+                          Margin="0,4,0,8">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6">
+                  <TextBlock Text="&#xF06E;"
+                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                             FontSize="16"
+                             Width="20"
+                             Foreground="#FFF2B83B"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Translations.PlayerIsNotInspected}"
+                             Foreground="#FFF3F6F8"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6">
+                  <TextBlock Text="IP | BIP"
+                             Classes="PartyDesignation"
+                             Foreground="#FF78C2EE" />
+                  <TextBlock Text="{Binding Translations.IpOrBipBetweenMinAndMaxRange}"
+                             Foreground="#FFF3F6F8"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6">
+                  <TextBlock Text="IP | BIP"
+                             Classes="PartyDesignation"
+                             Foreground="#FF64E38E" />
+                  <TextBlock Text="{Binding Translations.IpOrBipOverMaxRange}"
+                             Foreground="#FFF3F6F8"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6">
+                  <TextBlock Text="IP | BIP"
+                             Classes="PartyDesignation"
+                             Foreground="#FFFC6163" />
+                  <TextBlock Text="{Binding Translations.IpOrBipUnderMinRange}"
+                             Foreground="#FFF3F6F8"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <GridSplitter Grid.Row="1"
+                        ResizeDirection="Rows"
+                        HorizontalAlignment="Stretch"
+                        Margin="0,0,1,1"
+                        Background="#FF2389C8" />
+
+          <ScrollViewer Grid.Row="2"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Visible">
+            <ItemsControl x:Name="PartyBuilderMembersItemsControl"
+                          ItemsSource="{Binding Members}"
+                          ItemTemplate="{StaticResource PartyBuilderPlayerTemplate}" />
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

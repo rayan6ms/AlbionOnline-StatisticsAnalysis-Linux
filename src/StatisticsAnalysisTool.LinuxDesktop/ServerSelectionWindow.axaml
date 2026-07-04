@@ -1,0 +1,179 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.ServerSelectionWindow"
+        Title="{Binding Translations.FirstStartGuideTitle}"
+        Width="820"
+        Height="560"
+        MinWidth="820"
+        MaxWidth="820"
+        MinHeight="560"
+        MaxHeight="560"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        Background="#1E2126"
+        FontSize="14">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#185D8B" />
+      <Setter Property="BorderBrush" Value="#63B0E3" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#323B43" />
+      <Setter Property="BorderBrush" Value="#444F5A" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#1E2126" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#2280BF" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <Border BorderBrush="#63B0E3" BorderThickness="1" />
+    <Grid RowDefinitions="33,*">
+      <Border Grid.Row="0"
+              Background="#16191C"
+              BorderBrush="#63B0E3"
+              BorderThickness="1,1,1,0"
+              PointerPressed="Header_PointerPressed">
+        <Grid ColumnDefinitions="41,*,36">
+          <TextBlock Grid.Column="0"
+                     Text="☷"
+                     Foreground="#3498DB"
+                     FontSize="20"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding Translations.FirstStartGuideTitle}"
+                     Foreground="#E9EDF1"
+                     FontSize="16"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="2"
+                  Width="28"
+                  Height="28"
+                  Padding="0"
+                  Margin="0,2,2,0"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Content="×"
+                  FontSize="18"
+                  Click="CloseButton_Click"
+                  AutomationProperties.Name="Cancel first-start guide" />
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1">
+        <Grid Margin="30,22,30,63"
+              RowDefinitions="Auto,*">
+          <StackPanel Grid.Row="0">
+            <DockPanel LastChildFill="True">
+              <TextBlock DockPanel.Dock="Right"
+                         Text="3 / 6"
+                         Foreground="#A9B5C1"
+                         FontSize="14"
+                         VerticalAlignment="Center"
+                         Margin="15,0,0,0" />
+              <TextBlock Text="{Binding Translations.FirstStartServerTitle}"
+                         Foreground="#63B0E3"
+                         FontSize="24"
+                         FontWeight="Bold"
+                         TextWrapping="Wrap" />
+            </DockPanel>
+            <TextBlock Text="{Binding Translations.FirstStartServerDescription}"
+                       Foreground="#CBD4DC"
+                       FontSize="14"
+                       TextWrapping="Wrap"
+                       Margin="0,7,0,14" />
+          </StackPanel>
+
+          <StackPanel Grid.Row="1"
+                      Width="650"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center">
+            <ComboBox ItemsSource="{Binding Options}"
+                      SelectedItem="{Binding SelectedOption}"
+                      DisplayMemberBinding="{Binding Name}"
+                      Width="320"
+                      Height="34"
+                      Margin="0,0,0,18"
+                      FontSize="18"
+                      FontWeight="Bold"
+                      HorizontalAlignment="Center" />
+            <ItemsControl ItemsSource="{Binding Options}"
+                          Width="520">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal"
+                              HorizontalAlignment="Center" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Width="160"
+                          Margin="5"
+                          Padding="10"
+                          BorderBrush="#101215"
+                          BorderThickness="1"
+                          Background="#16191C">
+                    <TextBlock Text="{Binding Name}"
+                               Foreground="#E9EDF1"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+
+        <Grid Height="82"
+              VerticalAlignment="Bottom"
+              Margin="30,0,30,12">
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Top"
+                      Margin="0,8,0,0">
+            <Ellipse Width="10" Height="10" Margin="5" Fill="#185D8B" />
+            <Ellipse Width="10" Height="10" Margin="5" Fill="#185D8B" />
+            <Ellipse Width="10" Height="10" Margin="5" Fill="#63B0E3" />
+            <Ellipse Width="10" Height="10" Margin="5" Fill="#444F5A" />
+            <Ellipse Width="10" Height="10" Margin="5" Fill="#444F5A" />
+            <Ellipse Width="10" Height="10" Margin="5" Fill="#444F5A" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Bottom">
+            <Button Content="{Binding Translations.FirstStartGuideBack}"
+                    Width="110"
+                    Height="34"
+                    Margin="0,0,10,0"
+                    FontSize="15"
+                    FontWeight="Bold"
+                    Click="BackButton_Click" />
+            <Button Content="{Binding Translations.FirstStartGuideNext}"
+                    IsEnabled="{Binding CanContinue}"
+                    Width="110"
+                    Height="34"
+                    FontSize="15"
+                    FontWeight="Bold"
+                    Click="NextButton_Click" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>
