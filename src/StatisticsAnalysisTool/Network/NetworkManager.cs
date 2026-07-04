@@ -19,15 +19,23 @@ public class NetworkManager
     public NetworkManager(TrackingController trackingController)
     {
         IPhotonReceiver photonReceiver = Build(trackingController);
+        var albionServerDetectionService = ServiceLocator.IsServiceInDictionary<AlbionServerDetectionService>()
+            ? ServiceLocator.Resolve<AlbionServerDetectionService>()
+            : new AlbionServerDetectionService();
+
+        if (!ServiceLocator.IsServiceInDictionary<AlbionServerDetectionService>())
+        {
+            ServiceLocator.Register<AlbionServerDetectionService>(albionServerDetectionService);
+        }
 
         if (SettingsController.CurrentSettings.PacketProvider == PacketProviderKind.Npcap)
         {
-            _packetProvider = new LibpcapPacketProvider(photonReceiver);
+            _packetProvider = new LibpcapPacketProvider(photonReceiver, albionServerDetectionService);
             Log.Information("Used packet provider: {PacketProviderKind}", PacketProviderKind.Npcap);
         }
         else
         {
-            _packetProvider = new SocketsPacketProvider(photonReceiver);
+            _packetProvider = new SocketsPacketProvider(photonReceiver, albionServerDetectionService);
             Log.Information("Used packet provider: {PacketProviderKind}", PacketProviderKind.Sockets);
         }
     }
@@ -56,6 +64,7 @@ public class NetworkManager
         builder.AddEventHandler(new NewLootChestEventHandler(trackingController));
         builder.AddEventHandler(new UpdateLootChestEventHandler(trackingController));
         //builder.AddEventHandler(new LootChestOpenedEventHandler(trackingController));
+        builder.AddEventHandler(new LeaveEventHandler(trackingController));
         builder.AddEventHandler(new InCombatStateUpdateEventHandler(trackingController));
         builder.AddEventHandler(new NewShrineEventHandler(trackingController));
         builder.AddEventHandler(new HealthUpdateEventHandler(trackingController));
@@ -84,12 +93,14 @@ public class NetworkManager
         builder.AddEventHandler(new CraftBuildingInfoEventHandler(trackingController));
         builder.AddEventHandler(new NewHellDungeonRoomShrineObjectEventHandler(trackingController));
         builder.AddEventHandler(new NewRandomDungeonExitEventHandler(trackingController));
+        builder.AddEventHandler(new InvitationPlayerTradeEventHandler(trackingController));
         builder.AddEventHandler(new PlayerTradeUpdateEventHandler(trackingController));
         builder.AddEventHandler(new PlayerTradeFinishedEventHandler(trackingController));
         builder.AddEventHandler(new PlayerTradeCancelEventHandler(trackingController));
 
         // Request
         builder.AddRequestHandler(new InventoryMoveItemRequestHandler(trackingController));
+        builder.AddRequestHandler(new InventoryMoveGivenItemsRequestHandler(trackingController));
         builder.AddRequestHandler(new UseShrineRequestHandler(trackingController));
         builder.AddRequestHandler(new ClaimPaymentTransactionRequestHandler(trackingController));
         builder.AddRequestHandler(new ActionOnBuildingStartRequestHandler(trackingController));
@@ -97,11 +108,13 @@ public class NetworkManager
         builder.AddRequestHandler(new UnRegisterFromObjectRequestHandler(trackingController));
         builder.AddRequestHandler(new AuctionBuyOfferRequestHandler(trackingController));
         builder.AddRequestHandler(new AuctionSellSpecificItemRequestHandler(trackingController));
+        builder.AddRequestHandler(new AuctionGetItemAverageStatsRequestHandler(trackingController));
         builder.AddRequestHandler(new FishingStartEventRequestHandler(trackingController));
         builder.AddRequestHandler(new FishingFinishRequestHandler(trackingController));
         builder.AddRequestHandler(new FishingCancelRequestHandler(trackingController));
+        builder.AddRequestHandler(new LogoutStartRequestHandler(trackingController));
+        builder.AddRequestHandler(new LogoutCancelRequestHandler(trackingController));
         builder.AddRequestHandler(new GetGuildAccountLogsRequestHandler(trackingController));
-        builder.AddRequestHandler(new ChangeClusterRequestHandler(trackingController));
 
         // Response
         builder.AddResponseHandler(new ChangeClusterResponseHandler(trackingController));
@@ -111,6 +124,7 @@ public class NetworkManager
         builder.AddResponseHandler(new ReadMailResponseHandler(trackingController));
         builder.AddResponseHandler(new AuctionGetOffersResponseHandler(trackingController));
         builder.AddResponseHandler(new AuctionGetRequestsResponseHandler(trackingController));
+        builder.AddResponseHandler(new AuctionGetItemAverageStatsResponseHandler(trackingController));
         builder.AddResponseHandler(new GetCharacterEquipmentResponseHandler(trackingController));
         builder.AddResponseHandler(new FishingFinishResponseHandler(trackingController));
         builder.AddResponseHandler(new AuctionGetLoadoutOffersResponseHandler(trackingController));

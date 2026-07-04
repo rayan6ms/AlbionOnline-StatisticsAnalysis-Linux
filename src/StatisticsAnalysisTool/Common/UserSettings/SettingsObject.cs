@@ -3,6 +3,7 @@ using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Gathering;
 using StatisticsAnalysisTool.Models;
 using StatisticsAnalysisTool.Network.PacketProviders;
+using StatisticsAnalysisTool.OpenWorld;
 using System;
 using System.Collections.Generic;
 
@@ -11,11 +12,12 @@ namespace StatisticsAnalysisTool.Common.UserSettings;
 public class SettingsObject
 {
     public string CurrentCultureIetfLanguageTag { get; set; }
+    public bool HasCompletedFirstStartGuide { get; set; } = false;
     public int RefreshRate { get; set; } = 10000;
-    public string PacketFilter { get; set; } = "(ip or ip6) and (udp and (port 5055 or port 5056 or port 5058))";
+    public string PacketFilter { get; set; } = LibpcapPacketProvider.DefaultPacketFilter;
     public PacketProviderKind PacketProvider { get; set; } = PacketProviderKind.Npcap;
-    public ServerLocation ServerLocation { get; set; } = 0; // 0: auto, 1: america, 2: asia, 3: europe
     public ServerType ServerType { get; set; } = ServerType.Live; // 0: Live, 1: Staging, 2: Playground
+    public ServerLocation StartupUserDataServerLocation { get; set; } = ServerLocation.Europe;
     public string MainTrackingCharacterName { get; set; }
     public int BackupIntervalByDays { get; set; } = 1;
     public int MaximumNumberOfBackups { get; set; } = 10;
@@ -35,6 +37,7 @@ public class SettingsObject
     public double MainWindowLeftPosition { get; set; } = 0;
     public double MainWindowTopPosition { get; set; } = 0;
     public bool MainWindowMaximized { get; set; } = false;
+    public bool IsNavigationMenuOpen { get; set; } = true;
     public bool IsTrackingResetByMapChangeActive { get; set; } = false;
     public bool IsMainTrackerFilterSilver { get; set; } = false;
     public bool IsMainTrackerFilterFame { get; set; } = false;
@@ -50,6 +53,7 @@ public class SettingsObject
     public bool IsTrackingSilver { get; set; } = false;
     public bool IsTrackingFame { get; set; } = false;
     public bool IsTrackingMobLoot { get; set; } = false;
+    public bool IsTrackingKill { get; set; } = false;
     public bool IsSuggestPreReleaseUpdatesActive { get; set; } = false;
     public bool IsLootFromMobShown { get; set; } = false;
     public double MailMonitoringGridSplitterPosition { get; set; } = 125;
@@ -75,13 +79,16 @@ public class SettingsObject
     public List<MainTabLocationFilterSettingsObject> ItemWindowMainTabLocationFilters { get; set; } = new();
     public double GatheringGridSplitterPosition { get; set; } = 125;
     public bool IsGatheringActive { get; set; }
+    public bool IsOpenWorldTrackingActive { get; set; } = true;
     public bool IsDashboardNaviTabActive { get; set; } = true;
     public bool IsItemSearchNaviTabActive { get; set; } = true;
     public bool IsLoggingNaviTabActive { get; set; } = true;
     public bool IsDungeonsNaviTabActive { get; set; } = true;
     public bool IsDamageMeterNaviTabActive { get; set; } = true;
     public bool IsTradeMonitoringNaviTabActive { get; set; } = true;
+    public bool IsOpenWorldNaviTabActive { get; set; } = true;
     public bool IsGatheringNaviTabActive { get; set; } = true;
+    public bool IsCraftingNaviTabActive { get; set; } = true;
     public bool IsPartyNaviTabActive { get; set; } = true;
     public bool IsStorageHistoryNaviTabActive { get; set; } = true;
     public bool IsMapHistoryNaviTabActive { get; set; } = true;
@@ -90,6 +97,7 @@ public class SettingsObject
     public bool IsNotificationFilterTradeActive { get; set; } = false;
     public bool IsNotificationTrackingStatusActive { get; set; } = false;
     public AutoDeleteGatheringStats AutoDeleteGatheringStats { get; set; } = AutoDeleteGatheringStats.NeverDelete;
+    public OpenWorldAutoDeleteStats OpenWorldAutoDeleteStats { get; set; } = OpenWorldAutoDeleteStats.NeverDelete;
     public short ExactMatchPlayerNamesLineNumber { get; set; } = 0;
     public DateTime TradeMonitoringDatePickerTradeFrom { get; set; } = new(2017, 1, 1);
     public DateTime TradeMonitoringDatePickerTradeTo { get; set; } = DateTime.UtcNow.AddDays(1);
@@ -110,4 +118,5 @@ public class SettingsObject
     public int NetworkDevice { get; set; } = -1;
     public List<NetworkDeviceSettingsObject> NetworkDevices { get; set; } = new();
     public bool IsNpcapInfoDialogShownOnStart { get; set; } = true;
+    public bool Bm { get; set; } = false;
 }

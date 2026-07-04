@@ -8,7 +8,6 @@ public class SettingsWindowTranslation
     public static string Language => $"{LocalizationController.Translation("LANGUAGE")} ({LocalizationController.Translation("RESTART_REQUIRED")})";
     public static string CheckForUpdate => LocalizationController.Translation("CHECK_FOR_UPDATE");
     public static string RefreshRate => LocalizationController.Translation("REFRESH_RATE");
-    public static string SetServer => LocalizationController.Translation("SET_SERVER");
     public static string NetworkFiltering => LocalizationController.Translation("NETWORK_FILTERING");
     public static string OpenItemWindowInNewWindow => LocalizationController.Translation("OPEN_ITEM_WINDOW_IN_NEW_WINDOW");
     public static string ShowInfoWindowOnStart => LocalizationController.Translation("SHOW_INFO_WINDOW_ON_START");
@@ -16,6 +15,7 @@ public class SettingsWindowTranslation
     public static string AlarmSoundUsed => LocalizationController.Translation("ALARM_SOUND_USED");
     public static string ToolDirectory => LocalizationController.Translation("TOOL_DIRECTORY");
     public static string OpenToolDirectory => LocalizationController.Translation("OPEN_TOOL_DIRECTORY");
+    public static string OpenUserDataDirectory => LocalizationController.Translation("OPEN_USER_DATA_DIRECTORY");
     public static string OpenDebugConsole => LocalizationController.Translation("OPEN_DEBUG_CONSOLE");
     public static string CloseDebugConsole => LocalizationController.Translation("CLOSE_DEBUG_CONSOLE");
     public static string OpenEventValidation => LocalizationController.Translation("OPEN_EVENT_VALIDATION");
@@ -38,12 +38,10 @@ public class SettingsWindowTranslation
     public static string CharacterNameToTrack => LocalizationController.Translation("CHARACTER_NAME_TO_TRACK");
     public static string NavigationTabVisibility => LocalizationController.Translation("NAVIGATION_TAB_VISIBILITY");
     public static string Automatically => LocalizationController.Translation("AUTOMATICALLY");
-    public static string WestServer => LocalizationController.Translation("AMERICA_SERVER");
-    public static string EastServer => LocalizationController.Translation("ASIA_SERVER");
-    public static string EuropeServer => LocalizationController.Translation("EUROPE_SERVER");
     public static string Activated => LocalizationController.Translation("ACTIVATED");
     public static string Disabled => LocalizationController.Translation("DISABLED");
     public static string Notifications => LocalizationController.Translation("NOTIFICATIONS");
+    public static string MainGameFolderPath => LocalizationController.Translation("MAIN_GAME_FOLDER_PATH");
     public static string PacketFilter => LocalizationController.Translation("PACKET_FILTER");
     public static string PacketProvider => LocalizationController.Translation("PACKET_PROVIDER");
     public static string NetworkAdapters => LocalizationController.Translation("NETWORK_ADAPTERS");
@@ -60,6 +58,9 @@ public class SettingsWindowTranslation
     public static string Debug => LocalizationController.Translation("DEBUG");
     public static string Tool => LocalizationController.Translation("TOOL");
     public static string Tracking => LocalizationController.Translation("TRACKING");
+    public static string Server => LocalizationController.Translation("SERVER");
+    public static string StartupUserDataServer => LocalizationController.Translation("STARTUP_USER_DATA_SERVER");
+    public static string StartupUserDataServerDescription => LocalizationController.Translation("STARTUP_USER_DATA_SERVER_DESCRIPTION");
     public static string ItemWindow => LocalizationController.Translation("ITEM_WINDOW");
     public static string ItemSearch => LocalizationController.Translation("ITEM_SEARCH");
     public static string LootLogger => LocalizationController.Translation("LOOT_LOGGER");

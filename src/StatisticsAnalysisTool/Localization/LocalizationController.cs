@@ -21,6 +21,7 @@ namespace StatisticsAnalysisTool.Localization;
 
 public class LocalizationController
 {
+    private const string EnglishCultureName = "en-US";
     private static readonly Dictionary<string, Dictionary<string, string>> Translations = new(StringComparer.OrdinalIgnoreCase);
     private static ImmutableDictionary<string, ImmutableDictionary<string, string>> _gameLocalizations = ImmutableDictionary<string, ImmutableDictionary<string, string>>.Empty;
 
@@ -38,6 +39,11 @@ public class LocalizationController
         {
             Log.Error("{message}: Localization file corrupted.", MethodBase.GetCurrentMethod()?.DeclaringType);
             return false;
+        }
+
+        if (!SettingsController.CurrentSettings.HasCompletedFirstStartGuide)
+        {
+            return true;
         }
 
         if (SetLanguageWithDialogWindow())
@@ -103,6 +109,21 @@ public class LocalizationController
         return Translation(key, null, null);
     }
 
+    public static string TranslationForCulture(string key, string culture)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return key;
+        }
+
+        if (TryGetTranslationText(culture ?? string.Empty, key, out var translationText))
+        {
+            return translationText;
+        }
+
+        return key;
+    }
+
     public static string Translation(string key, List<string> placeholders, List<string> replacements)
     {
         if (string.IsNullOrEmpty(key))
@@ -118,6 +139,47 @@ public class LocalizationController
         }
 
         return key;
+    }
+
+    public static string GameTranslation(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return key;
+        }
+
+        var culture = SettingsController.CurrentSettings.CurrentCultureIetfLanguageTag ?? string.Empty;
+        if (TryGetGameTranslationText(culture, key, out var translationText))
+        {
+            return translationText;
+        }
+
+        if (!string.Equals(culture, EnglishCultureName, StringComparison.OrdinalIgnoreCase)
+            && TryGetGameTranslationText(EnglishCultureName, key, out translationText))
+        {
+            return translationText;
+        }
+
+        return key;
+    }
+
+    public static IReadOnlyCollection<string> GameTranslations(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return [];
+        }
+
+        var gameLoc = Volatile.Read(ref _gameLocalizations);
+        if (gameLoc == null || !gameLoc.TryGetValue(key, out var languageTranslations))
+        {
+            return [];
+        }
+
+        return languageTranslations.Values
+            .Where(translation => !string.IsNullOrWhiteSpace(translation))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     private static bool TryGetTranslationText(string culture, string key, out string translationText)
@@ -140,6 +202,23 @@ public class LocalizationController
         return false;
     }
 
+    private static bool TryGetGameTranslationText(string culture, string key, out string translationText)
+    {
+        translationText = string.Empty;
+
+        var gameLoc = Volatile.Read(ref _gameLocalizations);
+        if (gameLoc != null
+            && gameLoc.TryGetValue(key, out var languageTranslations)
+            && languageTranslations.TryGetValue(culture, out var gameTranslation)
+            && !string.IsNullOrEmpty(gameTranslation))
+        {
+            translationText = gameTranslation;
+            return true;
+        }
+
+        return false;
+    }
+
     private static bool TryGetConfiguredTranslationText(string culture, string key, out string translationText)
     {
         translationText = string.Empty;
@@ -152,13 +231,8 @@ public class LocalizationController
             return true;
         }
 
-        var gameLoc = Volatile.Read(ref _gameLocalizations);
-        if (gameLoc != null
-            && gameLoc.TryGetValue(key, out var languageTranslations)
-            && languageTranslations.TryGetValue(culture, out var gameTranslation)
-            && !string.IsNullOrEmpty(gameTranslation))
+        if (TryGetGameTranslationText(culture, key, out translationText))
         {
-            translationText = gameTranslation;
             return true;
         }
 
@@ -283,7 +357,7 @@ public class LocalizationController
                     break;
 
                 case XmlNodeType.EndElement:
-                    if (reader.Name == "tu" && currentTuId != null && currentLanguages != null)
+                    if (reader.Name == "tu" && currentTuId != null)
                     {
                         allTu[currentTuId] = currentLanguages;
                         currentTuId = null;

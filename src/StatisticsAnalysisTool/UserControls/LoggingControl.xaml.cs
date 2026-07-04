@@ -30,11 +30,30 @@ public partial class LoggingControl
         mainWindowViewModel?.ExportLootToFile();
     }
 
+    private void BtnExportLootToJsonFile_MouseUp(object sender, MouseEventArgs e)
+    {
+        var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
+        mainWindowViewModel?.ExportLootToJsonFile();
+    }
+
     private void BtnLoadVaultLogFiles_Click(object sender, RoutedEventArgs e)
     {
         var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = false;
         mainWindowViewModel.LoggingBindings.OpenVaultFilePathSelection();
+        mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = true;
+    }
+
+    private void BtnLoadVaultLogText_Click(object sender, RoutedEventArgs e)
+    {
+        var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
+        mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = false;
+        var addedItems = mainWindowViewModel.LoggingBindings.AddVaultLogText(mainWindowViewModel.LoggingBindings.ChestLogText);
+        if (addedItems > 0)
+        {
+            mainWindowViewModel.LoggingBindings.ChestLogText = string.Empty;
+        }
+
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = true;
     }
 
@@ -46,20 +65,17 @@ public partial class LoggingControl
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = true;
     }
 
-    private void BtnLogCompare_Click(object sender, RoutedEventArgs e)
+    private async void BtnLogCompare_Click(object sender, RoutedEventArgs e)
     {
         var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
-        mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = false;
-        mainWindowViewModel.LoggingBindings.UpdateItemsStatus();
-        mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = true;
+        await mainWindowViewModel.LoggingBindings.CompareLootLogsAsync();
     }
 
     private void BtnClearVaultLogItems_Click(object sender, RoutedEventArgs e)
     {
         var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = false;
-        mainWindowViewModel.LoggingBindings.VaultLogItems.Clear();
-        mainWindowViewModel.LoggingBindings.RemoveAllVaultItems();
+        mainWindowViewModel.LoggingBindings.ClearVaultLogs();
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = true;
     }
 
@@ -67,7 +83,7 @@ public partial class LoggingControl
     {
         var mainWindowViewModel = ServiceLocator.Resolve<MainWindowViewModel>();
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = false;
-        mainWindowViewModel.LoggingBindings.LootingPlayers.Clear();
+        mainWindowViewModel.LoggingBindings.ClearLootLogs();
         mainWindowViewModel.LoggingBindings.IsAllButtonsEnabled = true;
     }
 

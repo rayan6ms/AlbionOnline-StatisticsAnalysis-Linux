@@ -1,4 +1,6 @@
+using Ookii.Dialogs.Wpf;
 using Serilog;
+using StatisticAnalysisTool.Extractor;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Diagnostics;
@@ -9,7 +11,6 @@ using StatisticsAnalysisTool.Models.TranslationModel;
 using StatisticsAnalysisTool.Network.Manager;
 using StatisticsAnalysisTool.Network.PacketProviders;
 using StatisticsAnalysisTool.Notification;
-using StatisticsAnalysisTool.Properties;
 using StatisticsAnalysisTool.Views;
 using System;
 using System.Collections.Generic;
@@ -45,9 +46,8 @@ public class SettingsWindowViewModel : BaseViewModel
         InitNotificationAreas();
         InitRefreshRate();
         InitPacketProvider();
+        InitStartupUserDataServers();
         InitNetworkDevices();
-        InitServer();
-
         MainTrackingCharacterName = SettingsController.CurrentSettings.MainTrackingCharacterName;
 
         // Debug console filter
@@ -70,6 +70,9 @@ public class SettingsWindowViewModel : BaseViewModel
 
         // Another app to start path
         AnotherAppToStartPath = SettingsController.CurrentSettings.AnotherAppToStartPath;
+
+        // Main game folder path
+        MainGameFolderPath = SettingsController.CurrentSettings.MainGameFolderPath ?? string.Empty;
 
         // Alert sounds
         InitAlertSounds();
@@ -108,10 +111,8 @@ public class SettingsWindowViewModel : BaseViewModel
         SettingsController.CurrentSettings.RefreshRate = RefreshRatesSelection.Value;
 
         SettingsController.CurrentSettings.PacketProvider = (PacketProviderKind) PacketProviderSelection.Value;
-        SettingsController.CurrentSettings.ServerLocation = (ServerLocation) ServerSelection.Value;
         SetPacketFilter();
         SetNetworkDevices();
-        mainWindowViewModel.UpdateServerTypeLabel();
 
         SettingsController.CurrentSettings.AnotherAppToStartPath = AnotherAppToStartPath;
 
@@ -119,6 +120,7 @@ public class SettingsWindowViewModel : BaseViewModel
         SettingsController.CurrentSettings.IsOpenDebugConsoleWhenStartingTheToolChecked = IsOpenDebugConsoleWhenStartingTheToolChecked;
         SettingsController.CurrentSettings.ProxyUrlWithPort = ProxyUrlWithPort;
         SettingsController.CurrentSettings.MainTrackingCharacterName = MainTrackingCharacterName;
+        SettingsController.CurrentSettings.MainGameFolderPath = MainGameFolderPath ?? string.Empty;
         SettingsController.CurrentSettings.BackupIntervalByDays = BackupIntervalByDaysSelection.Value;
         SettingsController.CurrentSettings.MaximumNumberOfBackups = MaximumNumberOfBackupsSelection.Value;
         SettingsController.CurrentSettings.IsOpenItemWindowInNewWindowChecked = IsOpenItemWindowInNewWindowChecked;
@@ -130,13 +132,15 @@ public class SettingsWindowViewModel : BaseViewModel
 
         SettingsController.CurrentSettings.AlbionDataProjectBaseUrlWest = AlbionDataProjectBaseUrlWest;
         SettingsController.CurrentSettings.AlbionDataProjectBaseUrlEast = AlbionDataProjectBaseUrlEast;
+        SettingsController.CurrentSettings.AlbionDataProjectBaseUrlEurope = AlbionDataProjectBaseUrlEurope;
+        SettingsController.CurrentSettings.StartupUserDataServerLocation = GetSelectedStartupUserDataServerLocation();
 
         SettingsController.CurrentSettings.IsSuggestPreReleaseUpdatesActive = IsSuggestPreReleaseUpdatesActive;
         SettingsController.CurrentSettings.ExactMatchPlayerNamesLineNumber = PlayerSelectionWithSameNameInDb;
 
         SetBackupStorageDirPath();
-        SetAppSettingsAndTranslations();
         SetNaviTabVisibilities(mainWindowViewModel);
+        RefreshLocalization(mainWindowViewModel);
         SetNotificationFilter();
         SetIconSourceToAnotherAppToStart();
 
@@ -156,11 +160,62 @@ public class SettingsWindowViewModel : BaseViewModel
     public void ReloadSettings()
     {
         MainTrackingCharacterName = SettingsController.CurrentSettings.MainTrackingCharacterName;
+        MainGameFolderPath = SettingsController.CurrentSettings.MainGameFolderPath;
     }
 
-    private void SetAppSettingsAndTranslations()
+    private void RefreshLocalization(MainWindowViewModel mainWindowViewModel)
     {
         Translation = new SettingsWindowTranslation();
+        RefreshNaviTabVisibilityNames();
+        RefreshNotificationFilterNames();
+        InitRefreshRate();
+        InitPacketProvider();
+        InitStartupUserDataServers();
+        InitDropDownDownByDays(BackupIntervalByDays);
+        BackupIntervalByDaysSelection = BackupIntervalByDays.FirstOrDefault(x => x.Value == SettingsController.CurrentSettings.BackupIntervalByDays);
+        mainWindowViewModel.RefreshLocalization();
+    }
+
+    private void RefreshNaviTabVisibilityNames()
+    {
+        SetNaviTabVisibilityName(NavigationTabFilterType.Dashboard, MainWindowTranslation.Dashboard);
+        SetNaviTabVisibilityName(NavigationTabFilterType.ItemSearch, MainWindowTranslation.ItemSearch);
+        SetNaviTabVisibilityName(NavigationTabFilterType.Logging, MainWindowTranslation.Logging);
+        SetNaviTabVisibilityName(NavigationTabFilterType.Guild, MainWindowTranslation.Guild);
+        SetNaviTabVisibilityName(NavigationTabFilterType.Dungeons, MainWindowTranslation.Dungeons);
+        SetNaviTabVisibilityName(NavigationTabFilterType.DamageMeter, MainWindowTranslation.DamageMeter);
+        SetNaviTabVisibilityName(NavigationTabFilterType.TradeMonitoring, MainWindowTranslation.TradeMonitoring);
+        SetNaviTabVisibilityName(NavigationTabFilterType.OpenWorld, MainWindowTranslation.OpenWorld);
+        SetNaviTabVisibilityName(NavigationTabFilterType.Gathering, MainWindowTranslation.Gathering);
+        SetNaviTabVisibilityName(NavigationTabFilterType.Crafting, MainWindowTranslation.Crafting);
+        SetNaviTabVisibilityName(NavigationTabFilterType.Party, MainWindowTranslation.Party);
+        SetNaviTabVisibilityName(NavigationTabFilterType.StorageHistory, MainWindowTranslation.StorageHistory);
+        SetNaviTabVisibilityName(NavigationTabFilterType.MapHistory, MainWindowTranslation.MapHistory);
+        SetNaviTabVisibilityName(NavigationTabFilterType.PlayerInformation, MainWindowTranslation.PlayerInformation);
+    }
+
+    private void SetNaviTabVisibilityName(NavigationTabFilterType navigationTabFilterType, string name)
+    {
+        var tabVisibility = TabVisibilities.FirstOrDefault(x => x.NavigationTabFilterType == navigationTabFilterType);
+        if (tabVisibility != null)
+        {
+            tabVisibility.Name = name;
+        }
+    }
+
+    private void RefreshNotificationFilterNames()
+    {
+        SetNotificationFilterName(NotificationFilterType.Trade, LocalizationController.Translation("ADDED_TRADES"));
+        SetNotificationFilterName(NotificationFilterType.TrackingStatus, LocalizationController.Translation("TRACKING_STATUS"));
+    }
+
+    private void SetNotificationFilterName(NotificationFilterType notificationFilterType, string name)
+    {
+        var notificationFilter = NotificationFilters.FirstOrDefault(x => x.NotificationFilterType == notificationFilterType);
+        if (notificationFilter != null)
+        {
+            notificationFilter.Name = name;
+        }
     }
 
     private void SetNaviTabVisibilities(MainWindowViewModel mainWindowViewModel)
@@ -172,7 +227,9 @@ public class SettingsWindowViewModel : BaseViewModel
         SettingsController.CurrentSettings.IsDungeonsNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.Dungeons)?.IsSelected ?? true;
         SettingsController.CurrentSettings.IsDamageMeterNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.DamageMeter)?.IsSelected ?? true;
         SettingsController.CurrentSettings.IsTradeMonitoringNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.TradeMonitoring)?.IsSelected ?? true;
+        SettingsController.CurrentSettings.IsOpenWorldNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.OpenWorld)?.IsSelected ?? true;
         SettingsController.CurrentSettings.IsGatheringNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.Gathering)?.IsSelected ?? true;
+        SettingsController.CurrentSettings.IsCraftingNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.Crafting)?.IsSelected ?? true;
         SettingsController.CurrentSettings.IsPartyNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.Party)?.IsSelected ?? true;
         SettingsController.CurrentSettings.IsStorageHistoryNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.StorageHistory)?.IsSelected ?? true;
         SettingsController.CurrentSettings.IsMapHistoryNaviTabActive = TabVisibilities?.FirstOrDefault(x => x?.NavigationTabFilterType == NavigationTabFilterType.MapHistory)?.IsSelected ?? true;
@@ -184,7 +241,9 @@ public class SettingsWindowViewModel : BaseViewModel
         mainWindowViewModel.DungeonsTabVisibility = SettingsController.CurrentSettings.IsDungeonsNaviTabActive.BoolToVisibility();
         mainWindowViewModel.DamageMeterTabVisibility = SettingsController.CurrentSettings.IsDamageMeterNaviTabActive.BoolToVisibility();
         mainWindowViewModel.TradeMonitoringTabVisibility = SettingsController.CurrentSettings.IsTradeMonitoringNaviTabActive.BoolToVisibility();
+        mainWindowViewModel.OpenWorldTabVisibility = SettingsController.CurrentSettings.IsOpenWorldNaviTabActive.BoolToVisibility();
         mainWindowViewModel.GatheringTabVisibility = SettingsController.CurrentSettings.IsGatheringNaviTabActive.BoolToVisibility();
+        mainWindowViewModel.CraftingTabVisibility = SettingsController.CurrentSettings.IsCraftingNaviTabActive.BoolToVisibility();
         mainWindowViewModel.PartyTabVisibility = SettingsController.CurrentSettings.IsPartyNaviTabActive.BoolToVisibility();
         mainWindowViewModel.StorageHistoryTabVisibility = SettingsController.CurrentSettings.IsStorageHistoryNaviTabActive.BoolToVisibility();
         mainWindowViewModel.MapHistoryTabVisibility = SettingsController.CurrentSettings.IsMapHistoryNaviTabActive.BoolToVisibility();
@@ -209,7 +268,7 @@ public class SettingsWindowViewModel : BaseViewModel
             return;
         }
 
-        SettingsController.CurrentSettings.NetworkDevices = NetworkDevices
+        var networkDevices = NetworkDevices
             .Where(x => !string.IsNullOrWhiteSpace(x.Identifier))
             .Select(x => new NetworkDeviceSettingsObject
             {
@@ -218,12 +277,24 @@ public class SettingsWindowViewModel : BaseViewModel
                 IsSelected = x.IsSelected == true
             })
             .ToList();
+
+        SettingsController.CurrentSettings.NetworkDevices = networkDevices.All(x => x.IsSelected)
+            ? []
+            : networkDevices;
     }
 
     private static string GetNetworkDeviceSettingsSnapshot(IEnumerable<NetworkDeviceSettingsObject> networkDevices)
     {
-        return string.Join("|", (networkDevices ?? [])
+        var persistedDevices = (networkDevices ?? [])
             .Where(x => !string.IsNullOrWhiteSpace(x?.Identifier))
+            .ToList();
+
+        if (persistedDevices.All(x => x.IsSelected))
+        {
+            return string.Empty;
+        }
+
+        return string.Join("|", persistedDevices
             .OrderBy(x => x.Identifier, StringComparer.OrdinalIgnoreCase)
             .Select(x => $"{x.Identifier}:{x.IsSelected}"));
     }
@@ -251,7 +322,7 @@ public class SettingsWindowViewModel : BaseViewModel
 
     public void ResetPacketFilter()
     {
-        const string defaultFilter = "(ip or ip6) and (udp and (port 5055 or port 5056 or port 5058))";
+        const string defaultFilter = LibpcapPacketProvider.DefaultPacketFilter;
 
         if (PacketFilter == defaultFilter)
         {
@@ -277,6 +348,42 @@ public class SettingsWindowViewModel : BaseViewModel
         }
 
         PlayerSelectionWithSameNameInDb = defaultValue;
+    }
+
+    public void OpenMainGameFolderPathSelection()
+    {
+        var dialog = new VistaFolderBrowserDialog
+        {
+            Description = LocalizationController.Translation("SELECT_ALBION_ONLINE_MAIN_GAME_FOLDER"),
+            RootFolder = Environment.SpecialFolder.Desktop,
+            ShowNewFolderButton = false,
+            UseDescriptionForTitle = true,
+            Multiselect = false
+        };
+
+        if (Directory.Exists(MainGameFolderPath))
+        {
+            dialog.SelectedPath = MainGameFolderPath;
+        }
+
+        var result = dialog.ShowDialog();
+
+        if (result is not true)
+        {
+            return;
+        }
+
+        var selectedPath = dialog.SelectedPath ?? string.Empty;
+        if (Extractor.IsValidMainGameFolder(selectedPath, SettingsController.CurrentSettings.ServerType))
+        {
+            MainGameFolderPath = selectedPath;
+            return;
+        }
+
+        _ = MessageBox.Show(
+            LocalizationController.Translation("PLEASE_SELECT_A_CORRECT_FOLDER"),
+            LocalizationController.Translation("ERROR"));
+        Log.Warning("Settings validation failed. Setting={Setting}", nameof(MainGameFolderPath));
     }
 
     private void SetIconSourceToAnotherAppToStart()
@@ -425,10 +532,20 @@ public class SettingsWindowViewModel : BaseViewModel
             IsSelected = SettingsController.CurrentSettings.IsTradeMonitoringNaviTabActive,
             Name = MainWindowTranslation.TradeMonitoring
         });
+        TabVisibilities.Add(new TabVisibilityFilter(NavigationTabFilterType.OpenWorld)
+        {
+            IsSelected = SettingsController.CurrentSettings.IsOpenWorldNaviTabActive,
+            Name = MainWindowTranslation.OpenWorld
+        });
         TabVisibilities.Add(new TabVisibilityFilter(NavigationTabFilterType.Gathering)
         {
             IsSelected = SettingsController.CurrentSettings.IsGatheringNaviTabActive,
             Name = MainWindowTranslation.Gathering
+        });
+        TabVisibilities.Add(new TabVisibilityFilter(NavigationTabFilterType.Crafting)
+        {
+            IsSelected = SettingsController.CurrentSettings.IsCraftingNaviTabActive,
+            Name = MainWindowTranslation.Crafting
         });
         TabVisibilities.Add(new TabVisibilityFilter(NavigationTabFilterType.Party)
         {
@@ -458,7 +575,9 @@ public class SettingsWindowViewModel : BaseViewModel
         mainWindowViewModel.DungeonsTabVisibility = SettingsController.CurrentSettings.IsDungeonsNaviTabActive.BoolToVisibility();
         mainWindowViewModel.DamageMeterTabVisibility = SettingsController.CurrentSettings.IsDamageMeterNaviTabActive.BoolToVisibility();
         mainWindowViewModel.TradeMonitoringTabVisibility = SettingsController.CurrentSettings.IsTradeMonitoringNaviTabActive.BoolToVisibility();
+        mainWindowViewModel.OpenWorldTabVisibility = SettingsController.CurrentSettings.IsOpenWorldNaviTabActive.BoolToVisibility();
         mainWindowViewModel.GatheringTabVisibility = SettingsController.CurrentSettings.IsGatheringNaviTabActive.BoolToVisibility();
+        mainWindowViewModel.CraftingTabVisibility = SettingsController.CurrentSettings.IsCraftingNaviTabActive.BoolToVisibility();
         mainWindowViewModel.PartyTabVisibility = SettingsController.CurrentSettings.IsPartyNaviTabActive.BoolToVisibility();
         mainWindowViewModel.StorageHistoryTabVisibility = SettingsController.CurrentSettings.IsStorageHistoryNaviTabActive.BoolToVisibility();
         mainWindowViewModel.MapHistoryTabVisibility = SettingsController.CurrentSettings.IsMapHistoryNaviTabActive.BoolToVisibility();
@@ -500,6 +619,35 @@ public class SettingsWindowViewModel : BaseViewModel
         PacketProviderSelection = PacketProvider.FirstOrDefault(x => x.Value == (int) SettingsController.CurrentSettings.PacketProvider);
     }
 
+    private void InitStartupUserDataServers()
+    {
+        StartupUserDataServers.Clear();
+        StartupUserDataServers.Add(new SettingDataInformation { Name = LocalizationController.Translation("AMERICA_SERVER"), Value = (int) ServerLocation.America });
+        StartupUserDataServers.Add(new SettingDataInformation { Name = LocalizationController.Translation("ASIA_SERVER"), Value = (int) ServerLocation.Asia });
+        StartupUserDataServers.Add(new SettingDataInformation { Name = LocalizationController.Translation("EUROPE_SERVER"), Value = (int) ServerLocation.Europe });
+
+        var selectedServer = StartupUserDataServers.FirstOrDefault(x => x.Value == (int) SettingsController.CurrentSettings.StartupUserDataServerLocation);
+        StartupUserDataServerSelection = IsKnownStartupUserDataServerValue(selectedServer.Value)
+            ? selectedServer
+            : StartupUserDataServers.First(x => x.Value == (int) ServerLocation.Europe);
+    }
+
+    private ServerLocation GetSelectedStartupUserDataServerLocation()
+    {
+        return StartupUserDataServerSelection.Value switch
+        {
+            (int) ServerLocation.America => ServerLocation.America,
+            (int) ServerLocation.Asia => ServerLocation.Asia,
+            (int) ServerLocation.Europe => ServerLocation.Europe,
+            _ => ServerLocation.Europe
+        };
+    }
+
+    private static bool IsKnownStartupUserDataServerValue(int serverLocation)
+    {
+        return serverLocation is (int) ServerLocation.America or (int) ServerLocation.Asia or (int) ServerLocation.Europe;
+    }
+
     private void InitNetworkDevices()
     {
         NetworkDevices.Clear();
@@ -508,55 +656,25 @@ public class SettingsWindowViewModel : BaseViewModel
         {
             var availableDevices = LibpcapPacketProvider.GetAvailableNetworkDevices();
             var configuredDevices = SettingsController.CurrentSettings.NetworkDevices ?? new List<NetworkDeviceSettingsObject>();
-            var configuredByIdentifier = configuredDevices
-                .Where(x => !string.IsNullOrWhiteSpace(x?.Identifier))
-                .GroupBy(x => x.Identifier, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(x => x.Key, x => x.First(), StringComparer.OrdinalIgnoreCase);
-
-            bool hasConfiguredDevices = configuredByIdentifier.Count > 0;
-            int legacyNetworkDeviceIndex = SettingsController.CurrentSettings.NetworkDevice;
 
             foreach (var availableDevice in availableDevices)
             {
-                bool isSelected;
-
-                if (hasConfiguredDevices && configuredByIdentifier.TryGetValue(availableDevice.Identifier, out var configuredDevice))
-                {
-                    isSelected = configuredDevice.IsSelected;
-                }
-                else if (!hasConfiguredDevices && legacyNetworkDeviceIndex >= 0)
-                {
-                    isSelected = availableDevice.Index == legacyNetworkDeviceIndex;
-                }
-                else
-                {
-                    isSelected = true;
-                }
+                var configuredDevice = configuredDevices
+                    .FirstOrDefault(x => string.Equals(x?.Identifier, availableDevice.Identifier, StringComparison.OrdinalIgnoreCase));
 
                 NetworkDevices.Add(new NetworkDeviceFilter
                 {
                     Identifier = availableDevice.Identifier,
                     Index = availableDevice.Index,
-                    IsSelected = isSelected,
+                    IsSelected = configuredDevice?.IsSelected ?? true,
                     Name = availableDevice.Name
                 });
             }
-
-            SetNetworkDevices();
         }
         catch (Exception e)
         {
             Log.Warning(e, "Network devices could not be loaded from Npcap");
         }
-    }
-
-    private void InitServer()
-    {
-        Server.Clear();
-        Server.Add(new SettingDataInformation { Name = SettingsWindowTranslation.WestServer, Value = 1 });
-        Server.Add(new SettingDataInformation { Name = SettingsWindowTranslation.EastServer, Value = 2 });
-        Server.Add(new SettingDataInformation { Name = SettingsWindowTranslation.EuropeServer, Value = 3 });
-        ServerSelection = Server.FirstOrDefault(x => x.Value == (int) SettingsController.CurrentSettings.ServerLocation);
     }
 
     private void InitMaxAmountOfBackups(ICollection<SettingDataInformation> amountOfBackups)
@@ -717,6 +835,16 @@ public class SettingsWindowViewModel : BaseViewModel
         }
     }
 
+    public string MainGameFolderPath
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    }
+
 
     public SettingDataInformation RefreshRatesSelection
     {
@@ -760,6 +888,26 @@ public class SettingsWindowViewModel : BaseViewModel
         }
     } = new();
 
+    public SettingDataInformation StartupUserDataServerSelection
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public ObservableCollection<SettingDataInformation> StartupUserDataServers
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    } = new();
+
     public Visibility PacketFilterVisibility
     {
         get;
@@ -781,26 +929,6 @@ public class SettingsWindowViewModel : BaseViewModel
     } = Visibility.Collapsed;
 
     public ObservableCollection<NetworkDeviceFilter> NetworkDevices
-    {
-        get;
-        set
-        {
-            field = value;
-            OnPropertyChanged();
-        }
-    } = new();
-
-    public SettingDataInformation ServerSelection
-    {
-        get;
-        set
-        {
-            field = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public ObservableCollection<SettingDataInformation> Server
     {
         get;
         set
@@ -991,6 +1119,10 @@ public class SettingsWindowViewModel : BaseViewModel
     }
 
     public string ToolDirectory => AppDataPaths.InstallationDirectory;
+
+    public string UserDataDirectory => AppDataPaths.IsUserDataAvailable
+        ? AppDataPaths.UserDataDirectory
+        : AppDataPaths.RuntimeBaseDirectory;
 
     #endregion Bindings
 }

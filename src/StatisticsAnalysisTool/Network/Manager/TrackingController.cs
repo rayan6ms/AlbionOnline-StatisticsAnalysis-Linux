@@ -3,6 +3,7 @@ using StatisticsAnalysisTool.Cluster;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Core;
+using StatisticsAnalysisTool.Crafting;
 using StatisticsAnalysisTool.Dungeon;
 using StatisticsAnalysisTool.EstimatedMarketValue;
 using StatisticsAnalysisTool.EventLogging;
@@ -12,6 +13,7 @@ using StatisticsAnalysisTool.Gathering;
 using StatisticsAnalysisTool.Guild;
 using StatisticsAnalysisTool.Localization;
 using StatisticsAnalysisTool.Network.PacketProviders;
+using StatisticsAnalysisTool.OpenWorld;
 using StatisticsAnalysisTool.Party;
 using StatisticsAnalysisTool.StorageHistory;
 using StatisticsAnalysisTool.Trade;
@@ -23,8 +25,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Linq;
 using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
@@ -35,9 +37,14 @@ namespace StatisticsAnalysisTool.Network.Manager;
 public class TrackingController : ITrackingController
 {
     private const int MaxNotifications = 4000;
+    private static readonly TimeSpan LogoutMinimumDuration = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan LogoutServerSilenceDuration = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LogoutMaximumWaitDuration = TimeSpan.FromSeconds(35);
 
     private NetworkManager _networkManager;
     private readonly MainWindowViewModel _mainWindowViewModel;
+    private string _currentNotificationSearchText = string.Empty;
+    private CancellationTokenSource _logoutDetectionCancellationTokenSource;
 
     public readonly LiveStatsTracker LiveStatsTracker;
     public readonly CombatController CombatController;
@@ -52,8 +59,10 @@ public class TrackingController : ITrackingController
     public readonly TradeController TradeController;
     public readonly VaultController VaultController;
     public readonly GatheringController GatheringController;
+    public readonly OpenWorldController OpenWorldController;
     public readonly PartyController PartyController;
     public readonly GuildController GuildController;
+    public readonly CraftingController CraftingController;
     private readonly List<LoggingFilterType> _notificationTypesFilters = [];
 
     public TrackingController(MainWindowViewModel mainWindowViewModel)
@@ -71,11 +80,11 @@ public class TrackingController : ITrackingController
         TradeController = new TradeController(this, mainWindowViewModel);
         VaultController = new VaultController(mainWindowViewModel);
         GatheringController = new GatheringController(this, mainWindowViewModel);
+        OpenWorldController = new OpenWorldController(this, mainWindowViewModel);
         PartyController = new PartyController(this, mainWindowViewModel);
         GuildController = new GuildController(this, mainWindowViewModel);
+        CraftingController = new CraftingController(this, mainWindowViewModel);
         LiveStatsTracker = new LiveStatsTracker(this, mainWindowViewModel);
-
-        _ = InitTrackingAsync();
     }
 
     #region Tracking
@@ -85,17 +94,17 @@ public class TrackingController : ITrackingController
         await StartTrackingAsync();
 
         _mainWindowViewModel.IsDamageMeterTrackingActive = SettingsController.CurrentSettings.IsDamageMeterTrackingActive;
-        _mainWindowViewModel.IsTrackingPartyLootOnly = SettingsController.CurrentSettings.IsTrackingPartyLootOnly;
+        _mainWindowViewModel.LoggingBindings.IsTrackingPartyLootOnly = SettingsController.CurrentSettings.IsTrackingPartyLootOnly;
         _mainWindowViewModel.LoggingBindings.IsTrackingSilver = SettingsController.CurrentSettings.IsTrackingSilver;
         _mainWindowViewModel.LoggingBindings.IsTrackingFame = SettingsController.CurrentSettings.IsTrackingFame;
         _mainWindowViewModel.LoggingBindings.IsTrackingMobLoot = SettingsController.CurrentSettings.IsTrackingMobLoot;
+        _mainWindowViewModel.LoggingBindings.IsTrackingKill = SettingsController.CurrentSettings.IsTrackingKill;
 
         _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView = CollectionViewSource.GetDefaultView(_mainWindowViewModel.LoggingBindings.TrackingNotifications) as ListCollectionView;
         if (_mainWindowViewModel.LoggingBindings?.GameLoggingCollectionView != null)
         {
-            _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.IsLiveSorting = true;
-            _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.IsLiveFiltering = true;
-            _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.SortDescriptions.Add(new SortDescription(nameof(DateTime), ListSortDirection.Descending));
+            _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.Filter = IsNotificationVisible;
+            _mainWindowViewModel.LoggingBindings.GameLoggingCollectionView.SortDescriptions.Add(new SortDescription(nameof(TrackingNotification.DateTime), ListSortDirection.Descending));
         }
     }
 
@@ -118,8 +127,6 @@ public class TrackingController : ITrackingController
 
         try
         {
-            await LoadDataAsync();
-
             ClusterController?.RegisterEvents();
             LootController?.RegisterEvents();
             TreasureController?.RegisterEvents();
@@ -197,12 +204,13 @@ public class TrackingController : ITrackingController
 
     public void StopTracking()
     {
-        if (!_mainWindowViewModel.IsTrackingActive)
+        if (!_mainWindowViewModel.IsTrackingActive && _networkManager is null)
         {
             return;
         }
 
-        _networkManager.Stop();
+        _networkManager?.Stop();
+        _networkManager = null;
 
         LiveStatsTracker?.Stop();
 
@@ -213,6 +221,81 @@ public class TrackingController : ITrackingController
         _mainWindowViewModel.IsTrackingActive = false;
 
         Debug.Print("Stopped tracking");
+    }
+
+    public void BeginLogoutDetection()
+    {
+        CancelLogoutDetection();
+
+        var cancellationTokenSource = new CancellationTokenSource();
+        _logoutDetectionCancellationTokenSource = cancellationTokenSource;
+
+        _ = DetectLogoutAsync(DateTime.UtcNow, cancellationTokenSource);
+    }
+
+    public void CancelLogoutDetection()
+    {
+        var cancellationTokenSource = _logoutDetectionCancellationTokenSource;
+        _logoutDetectionCancellationTokenSource = null;
+
+        if (cancellationTokenSource is null)
+        {
+            return;
+        }
+
+        cancellationTokenSource.Cancel();
+    }
+
+    private async Task DetectLogoutAsync(DateTime logoutStartUtc, CancellationTokenSource cancellationTokenSource)
+    {
+        var cancellationToken = cancellationTokenSource.Token;
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var now = DateTime.UtcNow;
+                var logoutDuration = now - logoutStartUtc;
+
+                if (logoutDuration >= LogoutMaximumWaitDuration || IsLogoutConfirmedByServerSilence(now, logoutStartUtc, logoutDuration))
+                {
+                    _mainWindowViewModel.MainStatusBindings.SetInGame(false);
+                    if (ReferenceEquals(_logoutDetectionCancellationTokenSource, cancellationTokenSource))
+                    {
+                        _logoutDetectionCancellationTokenSource = null;
+                    }
+                    return;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private static bool IsLogoutConfirmedByServerSilence(DateTime now, DateTime logoutStartUtc, TimeSpan logoutDuration)
+    {
+        if (logoutDuration < LogoutMinimumDuration)
+        {
+            return false;
+        }
+
+        var lastServerPacketReceivedUtc = GetLastServerPacketReceivedUtc();
+
+        return lastServerPacketReceivedUtc <= logoutStartUtc
+               || now - lastServerPacketReceivedUtc >= LogoutServerSilenceDuration;
+    }
+
+    private static DateTime GetLastServerPacketReceivedUtc()
+    {
+        if (!ServiceLocator.IsServiceInDictionary<AlbionServerDetectionService>())
+        {
+            return DateTime.MinValue;
+        }
+
+        return ServiceLocator.Resolve<AlbionServerDetectionService>().LastServerPacketReceivedUtc;
     }
 
     public async Task RestartTrackingAsync()
@@ -238,15 +321,17 @@ public class TrackingController : ITrackingController
             StatisticController.SaveInFileAsync(),
             DungeonController.SaveInFileAsync(),
             GatheringController.SaveInFileAsync(true),
+            OpenWorldController.SaveInFileAsync(),
             GuildController.SaveInFileAsync(),
             CombatController.SaveInFileAsync(),
             MarketController.SaveInFileAsync(),
+            CraftingController.SaveInFileAsync(),
             ClusterController.SaveInFileAsync(),
             EstimatedMarketValueController.SaveInFileAsync()
         );
     }
 
-    private async Task LoadDataAsync()
+    public async Task LoadDataAsync()
     {
         await Task.WhenAll(
             EstimatedMarketValueController.LoadFromFileAsync(),
@@ -255,11 +340,13 @@ public class TrackingController : ITrackingController
             TreasureController.LoadFromFileAsync(),
             DungeonController.LoadDungeonFromFileAsync(),
             GatheringController.LoadFromFileAsync(),
+            OpenWorldController.LoadFromFileAsync(),
             VaultController.LoadFromFileAsync(),
             GuildController.LoadFromFileAsync(),
             CombatController.LoadFromFileAsync(),
             MarketController.LoadFromFileAsync(),
-            ClusterController.LoadMapHistoryFromFileAsync()
+            ClusterController.LoadMapHistoryFromFileAsync(),
+            CraftingController.LoadFromFileAsync()
         );
     }
 
@@ -271,6 +358,11 @@ public class TrackingController : ITrackingController
 
     public async Task AddNotificationAsync(TrackingNotification item)
     {
+        if (string.IsNullOrWhiteSpace(item.ClusterName))
+        {
+            item.SetClusterName(ClusterController.GetCurrentClusterDisplayName());
+        }
+
         item.SetType();
 
         if (!IsTrackingAllowedByMainCharacter() && item.Type is LoggingFilterType.Fame or LoggingFilterType.Silver or LoggingFilterType.Faction)
@@ -293,20 +385,24 @@ public class TrackingController : ITrackingController
             return;
         }
 
+        if (!_mainWindowViewModel.LoggingBindings.IsTrackingKill && item.Type == LoggingFilterType.Kill)
+        {
+            return;
+        }
+
         if (!_mainWindowViewModel.LoggingBindings.IsTrackingMobLoot && item.Fragment is OtherGrabbedLootNotificationFragment { IsLootedPlayerMob: true })
         {
             return;
         }
 
-        SetNotificationFilteredVisibility(item);
-
         await Application.Current.Dispatcher.InvokeAsync(delegate
         {
-            _mainWindowViewModel?.LoggingBindings?.TrackingNotifications.Insert(0, item);
+            _mainWindowViewModel?.LoggingBindings?.TrackingNotifications.Add(item);
         });
 
+        _mainWindowViewModel?.LoggingBindings?.LootLoggerStats?.RecordNotification(item);
+
         await RemovesUnnecessaryNotificationsAsync();
-        await SetNotificationTypesAsync();
     }
 
     private async Task RemovesUnnecessaryNotificationsAsync()
@@ -318,21 +414,19 @@ public class TrackingController : ITrackingController
 
         _isRemovesUnnecessaryNotificationsActive = true;
 
-        int? numberToBeRemoved = _mainWindowViewModel?.LoggingBindings?.TrackingNotifications?.Count - MaxNotifications;
-        if (numberToBeRemoved is > 0)
+        await Application.Current.Dispatcher.InvokeAsync(() =>
         {
-            var notifications = _mainWindowViewModel?.LoggingBindings?.TrackingNotifications?.ToList().OrderBy(x => x?.DateTime).Take((int) numberToBeRemoved).ToAsyncEnumerable();
-            if (notifications != null)
+            var notifications = _mainWindowViewModel?.LoggingBindings?.TrackingNotifications;
+            if (notifications == null)
             {
-                await foreach (var notification in notifications)
-                {
-                    await Application.Current.Dispatcher.InvokeAsync(() =>
-                    {
-                        _ = _mainWindowViewModel?.LoggingBindings?.TrackingNotifications.Remove(notification);
-                    });
-                }
+                return;
             }
-        }
+
+            while (notifications.Count > MaxNotifications)
+            {
+                notifications.RemoveAt(0);
+            }
+        });
 
         _isRemovesUnnecessaryNotificationsActive = false;
     }
@@ -349,31 +443,36 @@ public class TrackingController : ITrackingController
     {
         try
         {
-            string searchText = text?.Trim();
+            _currentNotificationSearchText = text?.Trim() ?? string.Empty;
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                var notifications = _mainWindowViewModel?.LoggingBindings?.TrackingNotifications;
-                if (notifications == null)
+                var view = _mainWindowViewModel?.LoggingBindings?.GameLoggingCollectionView;
+                if (view == null)
                 {
                     return;
                 }
 
-                bool hasSearchText = !string.IsNullOrWhiteSpace(searchText);
-
-                foreach (var notification in notifications)
-                {
-                    bool isVisible = MatchesNotificationFilters(notification)
-                                     && (!hasSearchText || MatchesNotificationSearch(notification, searchText));
-
-                    notification.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
-                }
+                view.Refresh();
+                _mainWindowViewModel?.LoggingBindings?.LootLoggerStats?.Refresh();
             });
         }
         catch (Exception)
         {
             // ignore
         }
+    }
+
+    private bool IsNotificationVisible(object item)
+    {
+        if (item is not TrackingNotification notification)
+        {
+            return false;
+        }
+
+        return MatchesNotificationFilters(notification)
+               && (string.IsNullOrWhiteSpace(_currentNotificationSearchText)
+                   || MatchesNotificationSearch(notification, _currentNotificationSearchText));
     }
 
     private bool MatchesNotificationFilters(TrackingNotification notification)
@@ -414,16 +513,6 @@ public class TrackingController : ITrackingController
                && source.IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
-    private void SetNotificationFilteredVisibility(TrackingNotification trackingNotification)
-    {
-        trackingNotification.Visibility = IsNotificationFiltered(trackingNotification) ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private bool IsNotificationFiltered(TrackingNotification trackingNotification)
-    {
-        return !_notificationTypesFilters?.Exists(x => x == trackingNotification.Type) ?? false;
-    }
-
     public void UpdateFilterType(LoggingFilterType notificationType, bool isSelected)
     {
         if (notificationType == LoggingFilterType.ShowLootFromMob)
@@ -441,6 +530,7 @@ public class TrackingController : ITrackingController
         }
 
         UpdateLoggingFilterSettings(notificationType, isSelected);
+        _ = NotificationUiFilteringAsync(_currentNotificationSearchText);
     }
 
     private static void UpdateLoggingFilterSettings(LoggingFilterType notificationType, bool isSelected)
@@ -482,19 +572,17 @@ public class TrackingController : ITrackingController
 
     public bool IsLootFromMobShown { get; set; }
 
-    private async Task SetNotificationTypesAsync()
+    public bool IsKillTrackingEnabled => _mainWindowViewModel?.LoggingBindings?.IsTrackingKill ?? false;
+
+    public bool IsLocalOrPartyEntity(long objectId)
     {
-        await Application.Current.Dispatcher.InvokeAsync(async () =>
+        var localEntity = EntityController.GetLocalEntity();
+        if (localEntity?.Value?.ObjectId == objectId)
         {
-            var notifications = _mainWindowViewModel?.LoggingBindings?.TrackingNotifications?.ToAsyncEnumerable();
-            if (notifications != null)
-            {
-                await foreach (var notification in notifications)
-                {
-                    notification.SetType();
-                }
-            }
-        });
+            return true;
+        }
+
+        return EntityController.IsEntityInParty(objectId);
     }
 
     private static bool _isRemovesUnnecessaryNotificationsActive;

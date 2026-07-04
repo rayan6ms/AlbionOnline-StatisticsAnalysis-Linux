@@ -1,7 +1,8 @@
 using Serilog;
+using StatisticsAnalysisTool.Cluster;
 using StatisticsAnalysisTool.Common;
-using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Diagnostics;
+using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.EventLogging;
 using StatisticsAnalysisTool.EventLogging.Notification;
 using StatisticsAnalysisTool.Localization;
@@ -13,6 +14,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 
@@ -36,7 +38,7 @@ public class LootController : ILootController
         _mainWindowViewModel = mainWindowViewModel;
 
 #if DEBUG
-        _ = AddTestLootNotificationsAsync(10);
+        _ = AddTestLootNotificationsAsync(20);
 #endif
     }
 
@@ -61,7 +63,7 @@ public class LootController : ILootController
             return;
         }
 
-        if (SettingsController.CurrentSettings.IsTrackingPartyLootOnly
+        if (_mainWindowViewModel.LoggingBindings.IsTrackingPartyLootOnly
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedByName)
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedFromName))
         {
@@ -91,7 +93,7 @@ public class LootController : ILootController
             if (player is not null)
             {
                 UpdateLootingPlayerAffiliations(player, lootedByUser?.Value);
-                player.LootedItems.Add(new LootedItem()
+                player.AddLootedItem(new LootedItem()
                 {
                     ItemIndex = loot.ItemIndex,
                     Quantity = loot.Quantity,
@@ -122,6 +124,8 @@ public class LootController : ILootController
                     }
                 });
             }
+
+            _mainWindowViewModel.LoggingBindings.RefreshLootComparatorLogCounts();
         });
     }
 
@@ -134,7 +138,7 @@ public class LootController : ILootController
             return;
         }
 
-        if (SettingsController.CurrentSettings.IsTrackingPartyLootOnly
+        if (_mainWindowViewModel.LoggingBindings.IsTrackingPartyLootOnly
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedByName)
             && !_trackingController.EntityController.IsEntityInParty(loot.LootedFromName))
         {
@@ -156,21 +160,28 @@ public class LootController : ILootController
         var item = ItemController.GetItemByIndex(loot.ItemIndex);
         var lootedByUser = _trackingController.EntityController.GetEntity(loot.LootedByName);
         var lootedFromUser = _trackingController.EntityController.GetEntity(loot.LootedFromName);
+        var clusterName = ClusterController.GetCurrentClusterDisplayName();
 
         var notification = SetNotificationAsync(loot.LootedByName, loot.LootedFromName, lootedByUser?.Value?.Guild, lootedFromUser?.Value?.Guild, item, loot.Quantity);
+        notification.SetClusterName(clusterName);
         await _trackingController.AddNotificationAsync(notification);
 
         _lootLoggerObjects.Add(new LootLoggerObject
         {
             LootedFromName = loot.LootedFromName,
             LootedFromGuild = lootedFromUser?.Value?.Guild,
+            LootedFromAlliance = lootedFromUser?.Value?.Alliance,
             LootedByName = loot.LootedByName,
             LootedByGuild = lootedByUser?.Value?.Guild,
+            LootedByAlliance = lootedByUser?.Value?.Alliance,
             Quantity = loot.Quantity,
             ItemId = item.Index,
             UniqueItemName = item.UniqueName,
             AverageEstMarketValue = item.AverageEstMarketValue,
+            ClusterName = clusterName
         });
+
+        _mainWindowViewModel.LoggingBindings.LootLoggerStats.RecordLoot(loot, item);
 
         OnAddLoot?.Invoke(loot.LootedByName, loot.Quantity);
 
@@ -242,15 +253,56 @@ public class LootController : ILootController
         Application.Current.Dispatcher.Invoke(() =>
         {
             _mainWindowViewModel?.LoggingBindings?.TopLooters?.Clear();
+            _mainWindowViewModel?.LoggingBindings?.LootLoggerStats?.Reset();
         });
+    }
+
+    public async Task AddKillDeathAsync(string died, string diedPlayerGuild, string killedBy, string killedByGuild, string clusterName)
+    {
+        _lootLoggerObjects.Add(new LootLoggerObject
+        {
+            Died = died,
+            DiedPlayerGuild = diedPlayerGuild,
+            KilledBy = killedBy,
+            KilledByGuild = killedByGuild,
+            ClusterName = clusterName
+        });
+
+        _mainWindowViewModel.LoggingBindings.LootLoggerStats.RecordKillDeath(died, killedBy);
+
+        await RemoveLootIfMoreThanLimitAsync(MaxLoot);
     }
 
     public string GetLootLoggerObjectsAsCsv()
     {
         try
         {
-            const string csvHeader = "timestamp_utc;looted_by__alliance;looted_by__guild;looted_by__name;item_id;item_name;quantity;looted_from__alliance;looted_from__guild;looted_from__name\n";
+            const string csvHeader = "timestamp_utc;looted_by__alliance;looted_by__guild;looted_by__name;item_id;item_name;quantity;looted_from__alliance;looted_from__guild;looted_from__name;died;died_player_guild;killed_by;killed_by_guild;average_est_market_value;cluster\n";
             return csvHeader + string.Join(Environment.NewLine, _lootLoggerObjects.Select(loot => loot.CsvOutput).ToArray());
+        }
+        catch (Exception e)
+        {
+            DebugConsole.WriteError(MethodBase.GetCurrentMethod()?.DeclaringType, e);
+            Log.Error(e, "{message}", MethodBase.GetCurrentMethod()?.DeclaringType);
+            return string.Empty;
+        }
+    }
+
+    public string GetLootLoggerObjectsAsJson()
+    {
+        try
+        {
+            var export = new
+            {
+                schema_version = 2,
+                exported_at_utc = DateTime.UtcNow,
+                entries = _lootLoggerObjects.Select(loot => loot.JsonOutput).ToArray()
+            };
+
+            return JsonSerializer.Serialize(export, new JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
         }
         catch (Exception e)
         {
@@ -307,13 +359,7 @@ public class LootController : ILootController
 
     public async Task AddNewLocalPlayerLootAsync(int containerSlot, Guid containerGuid, Guid userInteractGuid)
     {
-        if (_trackingController.EntityController.LocalUserData.InteractGuid != userInteractGuid)
-        {
-            return;
-        }
-
-        var identifiedBody = _identifiedBodies.FirstOrDefault(x => x.ObjectId == _currentItemContainer?.ObjectId);
-        if (_currentItemContainer?.ContainerGuid != containerGuid || _currentItemContainer?.ObjectId != identifiedBody.ObjectId)
+        if (!TryGetLocalPlayerCurrentBodyLoot(containerGuid, userInteractGuid, out var identifiedBody))
         {
             return;
         }
@@ -340,6 +386,72 @@ public class LootController : ILootController
             LootedFromName = MobController.IsMob(identifiedBody.Name) ? LocalizationController.Translation("MOB") : identifiedBody.Name,
             Quantity = lootedItem.Quantity,
         });
+    }
+
+    public async Task AddNewLocalPlayerLootAsync(IReadOnlyCollection<long> itemObjectIds, Guid containerGuid, Guid userInteractGuid)
+    {
+        if (itemObjectIds?.Count <= 0 || !TryGetLocalPlayerCurrentBodyLoot(containerGuid, userInteractGuid, out var identifiedBody))
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(_trackingController?.EntityController?.LocalUserData?.Username) || string.IsNullOrEmpty(identifiedBody.Name))
+        {
+            return;
+        }
+
+        var currentContainerItemIds = GetCurrentContainerItemObjectIds();
+        foreach (var itemObjectId in itemObjectIds.Distinct())
+        {
+            if (!currentContainerItemIds.Contains(itemObjectId))
+            {
+                continue;
+            }
+
+            var lootedItem = _discoveredLoot.FirstOrDefault(x => x.ObjectId == itemObjectId);
+            if (lootedItem == null)
+            {
+                continue;
+            }
+
+            await AddLootAsync(new Loot()
+            {
+                IsSilver = false,
+                IsTrash = false,
+                ItemIndex = lootedItem.ItemIndex,
+                LootedByName = _trackingController?.EntityController?.LocalUserData?.Username,
+                LootedFromName = MobController.IsMob(identifiedBody.Name) ? LocalizationController.Translation("MOB") : identifiedBody.Name,
+                Quantity = lootedItem.Quantity,
+            });
+        }
+    }
+
+    private bool TryGetLocalPlayerCurrentBodyLoot(Guid containerGuid, Guid userInteractGuid, out IdentifiedBody identifiedBody)
+    {
+        identifiedBody = default;
+
+        if (_trackingController.EntityController.LocalUserData.InteractGuid != userInteractGuid)
+        {
+            return false;
+        }
+
+        identifiedBody = _identifiedBodies.FirstOrDefault(x => x.ObjectId == _currentItemContainer?.ObjectId);
+        if (_currentItemContainer?.ContainerGuid != containerGuid || _currentItemContainer?.ObjectId != identifiedBody.ObjectId)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private HashSet<long> GetCurrentContainerItemObjectIds()
+    {
+        if (_currentItemContainer?.SlotItemIds?.Count is null or <= 0)
+        {
+            return [];
+        }
+
+        return _currentItemContainer.SlotItemIds.ToHashSet();
     }
 
     private long GetItemObjectIdFromContainer(int containerSlot)
@@ -415,6 +527,9 @@ public class LootController : ILootController
     private async Task AddTestLootNotificationsAsync(int notificationCounter, int delay = 5000)
     {
         await Task.Delay(delay);
+        var testPlayers = CreateTestLootPlayers();
+        RegisterTestLootPlayers(testPlayers);
+
         for (var i = 0; i < notificationCounter; i++)
         {
             var randomItem = ItemController.GetItemByIndex(Random.Next(1, 7000));
@@ -424,27 +539,82 @@ public class LootController : ILootController
                 continue;
             }
 
+            var lootedByPlayer = GetRandomTestLootPlayer(testPlayers);
+            var lootedFromPlayer = GetRandomTestLootPlayer(testPlayers);
             await AddLootAsync(new Loot()
             {
-                LootedFromName = TestMethods.GenerateName(4),
+                LootedFromName = lootedFromPlayer.Name,
                 IsTrash = ItemController.IsTrash(randomItem.Index),
                 ItemIndex = randomItem.Index,
-                LootedByName = TestMethods.GenerateName(3),
+                LootedByName = lootedByPlayer.Name,
                 IsSilver = false,
                 Quantity = Random.Next(1, 250)
             });
 
+            lootedByPlayer = GetRandomTestLootPlayer(testPlayers);
+            lootedFromPlayer = GetRandomTestLootPlayer(testPlayers);
             await AddLootedItemAsync(new Loot()
             {
-                LootedFromName = TestMethods.GenerateName(4),
+                LootedFromName = lootedFromPlayer.Name,
                 IsTrash = ItemController.IsTrash(randomItem.Index),
                 ItemIndex = randomItem.Index,
-                LootedByName = TestMethods.GenerateName(1),
+                LootedByName = lootedByPlayer.Name,
                 IsSilver = false,
                 Quantity = Random.Next(1, 250)
             });
             await Task.Delay(100);
         }
+    }
+
+    private static IReadOnlyList<TestLootPlayer> CreateTestLootPlayers()
+    {
+        return
+        [
+            new TestLootPlayer("DebugLooterOne", "Crimson Market", "CM"),
+            new TestLootPlayer("DebugLooterTwo", "Crimson Market", "CM"),
+            new TestLootPlayer("DebugLooterThree", "Azure Vault", "AV"),
+            new TestLootPlayer("DebugLooterFour", string.Empty, string.Empty),
+            new TestLootPlayer("DebugLooterFive", "Iron Ledger", string.Empty),
+            new TestLootPlayer("DebugLooterSix", string.Empty, string.Empty)
+        ];
+    }
+
+    private void RegisterTestLootPlayers(IReadOnlyList<TestLootPlayer> testPlayers)
+    {
+        for (var i = 0; i < testPlayers.Count; i++)
+        {
+            var testPlayer = testPlayers[i];
+            _trackingController.EntityController.AddEntity(new Entity
+            {
+                ObjectId = 900000 + i,
+                UserGuid = Guid.NewGuid(),
+                InteractGuid = Guid.NewGuid(),
+                Name = testPlayer.Name,
+                Guild = testPlayer.Guild,
+                Alliance = testPlayer.Alliance,
+                ObjectType = GameObjectType.Player,
+                ObjectSubType = GameObjectSubType.Player
+            });
+        }
+    }
+
+    private static TestLootPlayer GetRandomTestLootPlayer(IReadOnlyList<TestLootPlayer> testPlayers)
+    {
+        return testPlayers[Random.Next(testPlayers.Count)];
+    }
+
+    private sealed class TestLootPlayer
+    {
+        public TestLootPlayer(string name, string guild, string alliance)
+        {
+            Name = name;
+            Guild = guild;
+            Alliance = alliance;
+        }
+
+        public string Name { get; }
+        public string Guild { get; }
+        public string Alliance { get; }
     }
 
     #endregion

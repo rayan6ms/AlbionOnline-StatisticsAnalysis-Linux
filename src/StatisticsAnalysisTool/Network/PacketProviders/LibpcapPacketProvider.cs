@@ -9,8 +9,10 @@ using Serilog;
 using StatisticsAnalysisTool.Abstractions;
 using StatisticsAnalysisTool.Common.UserSettings;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
@@ -19,99 +21,167 @@ namespace StatisticsAnalysisTool.Network.PacketProviders;
 public class LibpcapPacketProvider : PacketProvider
 {
     private readonly IPhotonReceiver _photonReceiver;
+    private readonly AlbionServerDetectionService _albionServerDetectionService;
     private PcapDispatcher? _dispatcher;
     private CancellationTokenSource? _cts;
     private Thread? _thread;
     private volatile Pcap? _activePcap;
     private readonly Lock _lockObj = new();
+    private readonly Lock _dispatcherLock = new();
+    private readonly Lock _ipv4FragmentsLock = new();
     private readonly Dictionary<Pcap, int> _pcapScores = new();
+    private readonly Dictionary<IPv4FragmentKey, IPv4FragmentBuffer> _ipv4Fragments = new();
     private DateTime _lastValidPacketUtc = DateTime.MinValue;
+    private DateTime _lastRecoveryFailureLogUtc = DateTime.MinValue;
 
+    public const string DefaultPacketFilter = "((ip and ((udp and (port 5055 or port 5056 or port 5058)) or (ip[6:2] & 0x3fff != 0))) or (ip6 and (udp and (port 5055 or port 5056 or port 5058))))";
+    private const string LegacyDefaultPacketFilter = "(ip or ip6) and (udp and (port 5055 or port 5056 or port 5058))";
+    private const int MaxIPv4PayloadLength = 65535;
+    private const int MaxPendingIPv4FragmentPackages = 256;
     private const int ScoreToLock = 1;
     private static readonly TimeSpan LockIdleTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan DispatchErrorBackoff = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan CaptureRecoveryBackoff = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan RecoveryFailureLogInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan IPv4FragmentTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan StopThreadJoinTimeout = TimeSpan.FromSeconds(2);
     private const int ConsecutiveDispatchErrorsBeforeEscalation = 20;
+    private const int ConsecutiveDispatchErrorsBeforeRecovery = ConsecutiveDispatchErrorsBeforeEscalation;
 
-    public override bool IsRunning => _thread is { IsAlive: true };
+    public override bool IsRunning
+    {
+        get
+        {
+            return _thread?.IsAlive == true;
+        }
+    }
 
-    public LibpcapPacketProvider(IPhotonReceiver photonReceiver)
+    public LibpcapPacketProvider(IPhotonReceiver photonReceiver, AlbionServerDetectionService albionServerDetectionService)
     {
         _photonReceiver = photonReceiver ?? throw new ArgumentNullException(nameof(photonReceiver));
-        _dispatcher = new PcapDispatcher(Dispatch);
+        _albionServerDetectionService = albionServerDetectionService ?? throw new ArgumentNullException(nameof(albionServerDetectionService));
     }
 
     public override void Start()
     {
-        if (_thread is { IsAlive: true })
+        if (_thread?.IsAlive == true)
         {
             return;
         }
 
-        _activePcap = null;
+        ResetAdapterSelection();
 
-        _dispatcher?.Dispose();
-        _dispatcher = new PcapDispatcher(Dispatch);
+        lock (_dispatcherLock)
+        {
+            _dispatcher?.Dispose();
+            _dispatcher = null;
+        }
 
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
 
-        var dispatcher = _dispatcher;
-        if (dispatcher is null)
+        var dispatcher = CreateDispatcher();
+        int opened;
+
+        try
         {
-            Log.Warning("Npcap: dispatcher unavailable, capture cannot start");
+            opened = OpenConfiguredDevices(dispatcher, true);
+        }
+        catch
+        {
+            dispatcher.Dispose();
+            throw;
+        }
+
+        if (opened == 0)
+        {
+            dispatcher.Dispose();
+            Log.Warning("Npcap: no device opened (check NetworkDevice index or admin rights)");
             return;
         }
 
+        lock (_dispatcherLock)
+        {
+            _dispatcher = dispatcher;
+        }
+
+        _thread = new Thread(Worker)
+        {
+            IsBackground = true
+        };
+        _thread.Start();
+
+        var filter = GetEffectiveFilter();
+        Log.Information("Npcap: capture started on {Opened} device(s), filter: {Filter}", opened, string.IsNullOrWhiteSpace(filter) ? "<none>" : filter);
+    }
+
+    private PcapDispatcher CreateDispatcher()
+    {
+        return new PcapDispatcher(Dispatch);
+    }
+
+    private int OpenConfiguredDevices(PcapDispatcher dispatcher, bool logDeviceDetails)
+    {
         var devices = Pcap.ListDevices();
         if (devices.Count == 0)
         {
-            Log.Warning("Npcap: no devices found");
-            return;
+            if (logDeviceDetails)
+            {
+                Log.Warning("Npcap: no devices found");
+            }
+
+            return 0;
         }
 
         var filter = GetEffectiveFilter();
         bool hasFilter = !string.IsNullOrWhiteSpace(filter);
 
-        int configuredIndex = SettingsController.CurrentSettings.NetworkDevice;
         var configuredDevices = SettingsController.CurrentSettings.NetworkDevices ?? new List<NetworkDeviceSettingsObject>();
-        bool hasConfiguredDevices = configuredDevices.Count > 0;
-        var selectedDeviceIdentifiers = configuredDevices
-            .Where(x => x?.IsSelected == true && !string.IsNullOrWhiteSpace(x.Identifier))
-            .Select(x => x.Identifier)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         int opened = 0;
         for (int i = 0; i < devices.Count; i++)
         {
             var device = devices[i];
+            var configuredDevice = configuredDevices
+                .FirstOrDefault(x => string.Equals(x?.Identifier, device.Name, StringComparison.OrdinalIgnoreCase));
 
-            if (!hasConfiguredDevices && configuredIndex >= 0 && i != configuredIndex)
+            if (configuredDevice?.IsSelected == false)
             {
+                if (logDeviceDetails)
+                {
+                    Log.Information("Npcap[ID:{Index}]: skip disabled {Name}:{Desc}", i, device.Name, device.Description);
+                }
+
                 continue;
             }
 
             if (device.Flags.HasFlag(PcapDeviceFlags.Loopback))
             {
-                Log.Information("Npcap[ID:{Index}]: skip loopback {Name}:{Desc}", i, device.Name, device.Description);
-                continue;
-            }
-            if (!device.Flags.HasFlag(PcapDeviceFlags.Up))
-            {
-                Log.Information("Npcap[ID:{Index}]: skip down {Name}:{Desc}", i, device.Name, device.Description);
+                if (logDeviceDetails)
+                {
+                    Log.Information("Npcap[ID:{Index}]: skip loopback {Name}:{Desc}", i, device.Name, device.Description);
+                }
+
                 continue;
             }
 
-            if (hasConfiguredDevices && !selectedDeviceIdentifiers.Contains(device.Name))
+            if (!device.Flags.HasFlag(PcapDeviceFlags.Up))
             {
-                Log.Information("Npcap[ID:{Index}]: skip disabled {Name}:{Desc}", i, device.Name, device.Description);
+                if (logDeviceDetails)
+                {
+                    Log.Information("Npcap[ID:{Index}]: skip down {Name}:{Desc}", i, device.Name, device.Description);
+                }
+
                 continue;
             }
 
             try
             {
-                Log.Information("Npcap[ID:{Index}]: opening {Name}:{Desc} (Type={Type}, Flags={Flags})",
-                    i, device.Name, device.Description, device.Type, device.Flags);
+                if (logDeviceDetails)
+                {
+                    Log.Information("Npcap[ID:{Index}]: opening {Name}:{Desc} (Type={Type}, Flags={Flags})",
+                        i, device.Name, device.Description, device.Type, device.Flags);
+                }
 
                 dispatcher.OpenDevice(device, pcap =>
                 {
@@ -121,36 +191,35 @@ public class LibpcapPacketProvider : PacketProvider
                 if (hasFilter)
                 {
                     dispatcher.Filter = filter!;
-                    Log.Information("Npcap[ID:{Index}]: filter set => {Filter}", i, filter);
+                    if (logDeviceDetails)
+                    {
+                        Log.Information("Npcap[ID:{Index}]: filter set => {Filter}", i, filter);
+                    }
                 }
                 else
                 {
-                    Log.Information("Npcap[ID:{Index}]: no filter (capturing all)", i);
+                    if (logDeviceDetails)
+                    {
+                        Log.Information("Npcap[ID:{Index}]: no filter (capturing all)", i);
+                    }
                 }
 
                 opened++;
-
-                if (!hasConfiguredDevices && configuredIndex >= 0)
-                {
-                    break;
-                }
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Npcap[ID:{Index}]: open failed for {Name}:{Desc}", i, device.Name, device.Description);
+                if (logDeviceDetails)
+                {
+                    Log.Error(ex, "Npcap[ID:{Index}]: open failed for {Name}:{Desc}", i, device.Name, device.Description);
+                }
+                else
+                {
+                    Log.Debug(ex, "Npcap[ID:{Index}]: recovery open failed for {Name}:{Desc}", i, device.Name, device.Description);
+                }
             }
         }
 
-        if (opened == 0)
-        {
-            Log.Warning("Npcap: no device opened (check NetworkDevice index or admin rights)");
-            return;
-        }
-
-        _thread = new Thread(Worker) { IsBackground = true };
-        _thread.Start();
-
-        Log.Information("Npcap: capture started on {Opened} device(s), filter: {Filter}", opened, hasFilter ? filter : "<none>");
+        return opened;
     }
 
 
@@ -176,7 +245,7 @@ public class LibpcapPacketProvider : PacketProvider
 
         if (etherType == 0x0800) // IPv4
         {
-            if (IsFragmentedIPv4(l3))
+            if (TryHandleIPv4Fragment(l3, pcap))
             {
                 return;
             }
@@ -189,7 +258,7 @@ public class LibpcapPacketProvider : PacketProvider
             switch ((ProtocolType) ip4.Protocol)
             {
                 case ProtocolType.Udp:
-                    HandleUdp(ip4.Payload, pcap);
+                    HandleUdp(ip4.Payload, pcap, GetIPv4SourceAddress(l3));
                     return;
 
                 case ProtocolType.Tcp:
@@ -208,7 +277,7 @@ public class LibpcapPacketProvider : PacketProvider
             switch ((ProtocolType) nextHeader)
             {
                 case ProtocolType.Udp:
-                    HandleUdp(ip6Payload, pcap);
+                    HandleUdp(ip6Payload, pcap, GetIPv6SourceAddress(l3));
                     return;
 
                 case ProtocolType.Tcp:
@@ -220,18 +289,195 @@ public class LibpcapPacketProvider : PacketProvider
         }
     }
 
-    private static bool IsFragmentedIPv4(ReadOnlySpan<byte> bytes)
+    private bool TryHandleIPv4Fragment(ReadOnlySpan<byte> bytes, Pcap pcap)
     {
-        if (bytes.Length < 8)
+        if (!TryReadIPv4Header(bytes, out var header))
         {
             return true;
         }
 
-        ushort flagsAndFragmentOffset = (ushort) ((bytes[6] << 8) | bytes[7]);
-        bool hasMoreFragments = (flagsAndFragmentOffset & 0x2000) != 0;
-        int fragmentOffset = (flagsAndFragmentOffset & 0x1FFF) * 8;
+        if (!header.IsFragmented)
+        {
+            return false;
+        }
 
-        return hasMoreFragments || fragmentOffset != 0;
+        var sourceIp = new IPAddress(bytes.Slice(12, 4).ToArray()).ToString();
+        var destinationIp = new IPAddress(bytes.Slice(16, 4).ToArray()).ToString();
+        var fragmentPayload = bytes.Slice(header.HeaderLength, header.PayloadLength);
+        var reassembledPayload = AddIPv4Fragment(new IPv4FragmentKey(sourceIp, destinationIp, header.Identification, header.Protocol), header, fragmentPayload);
+
+        if (reassembledPayload == null)
+        {
+            return true;
+        }
+
+        HandleReassembledIPv4Payload(header.Protocol, reassembledPayload, pcap, sourceIp);
+        return true;
+    }
+
+    private byte[]? AddIPv4Fragment(IPv4FragmentKey key, IPv4HeaderInfo header, ReadOnlySpan<byte> fragmentPayload)
+    {
+        if (header.FragmentOffset < 0
+            || fragmentPayload.Length <= 0
+            || fragmentPayload.Length > MaxIPv4PayloadLength - header.FragmentOffset)
+        {
+            return null;
+        }
+
+        lock (_ipv4FragmentsLock)
+        {
+            RemoveExpiredIPv4Fragments();
+
+            if (!_ipv4Fragments.TryGetValue(key, out var fragmentBuffer))
+            {
+                fragmentBuffer = new IPv4FragmentBuffer();
+                _ipv4Fragments[key] = fragmentBuffer;
+            }
+
+            fragmentBuffer.LastSeenUtc = DateTime.UtcNow;
+
+            if (!header.HasMoreFragments)
+            {
+                fragmentBuffer.TotalLength = header.FragmentOffset + fragmentPayload.Length;
+            }
+
+            fragmentPayload.CopyTo(fragmentBuffer.Payload.AsSpan(header.FragmentOffset));
+
+            var fragmentEnd = header.FragmentOffset + fragmentPayload.Length;
+            for (var index = header.FragmentOffset; index < fragmentEnd; index++)
+            {
+                if (fragmentBuffer.ReceivedBytes[index])
+                {
+                    continue;
+                }
+
+                fragmentBuffer.ReceivedBytes[index] = true;
+                fragmentBuffer.ReceivedBytesCount++;
+            }
+
+            if (fragmentBuffer.TotalLength is not { } totalLength
+                || fragmentBuffer.ReceivedBytesCount < totalLength)
+            {
+                TrimIPv4FragmentCache();
+                return null;
+            }
+
+            var reassembledPayload = fragmentBuffer.Payload.AsSpan(0, totalLength).ToArray();
+            _ipv4Fragments.Remove(key);
+            return reassembledPayload;
+        }
+    }
+
+    private void HandleReassembledIPv4Payload(byte protocol, byte[] payload, Pcap pcap, string sourceIp)
+    {
+        switch ((ProtocolType) protocol)
+        {
+            case ProtocolType.Udp:
+                HandleUdp(payload, pcap, sourceIp);
+                return;
+
+            case ProtocolType.Tcp:
+                return;
+
+            default:
+                return;
+        }
+    }
+
+    private void RemoveExpiredIPv4Fragments()
+    {
+        var expirationUtc = DateTime.UtcNow - IPv4FragmentTimeout;
+        var expiredKeys = _ipv4Fragments
+            .Where(x => x.Value.LastSeenUtc < expirationUtc)
+            .Select(x => x.Key)
+            .ToList();
+
+        foreach (var expiredKey in expiredKeys)
+        {
+            _ipv4Fragments.Remove(expiredKey);
+        }
+    }
+
+    private void TrimIPv4FragmentCache()
+    {
+        if (_ipv4Fragments.Count <= MaxPendingIPv4FragmentPackages)
+        {
+            return;
+        }
+
+        var keysToRemove = _ipv4Fragments
+            .OrderBy(x => x.Value.LastSeenUtc)
+            .Take(_ipv4Fragments.Count - MaxPendingIPv4FragmentPackages)
+            .Select(x => x.Key)
+            .ToList();
+
+        foreach (var key in keysToRemove)
+        {
+            _ipv4Fragments.Remove(key);
+        }
+    }
+
+    private static bool TryReadIPv4Header(ReadOnlySpan<byte> bytes, out IPv4HeaderInfo header)
+    {
+        header = default;
+
+        if (bytes.Length < 20)
+        {
+            return false;
+        }
+
+        var version = bytes[0] >> 4;
+        if (version != 4)
+        {
+            return false;
+        }
+
+        var headerLength = (bytes[0] & 0x0F) * 4;
+        if (headerLength < 20 || bytes.Length < headerLength)
+        {
+            return false;
+        }
+
+        var totalLength = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(2, 2));
+        if (totalLength < headerLength || bytes.Length < totalLength)
+        {
+            return false;
+        }
+
+        var identification = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(4, 2));
+        var flagsAndFragmentOffset = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(6, 2));
+        var hasMoreFragments = (flagsAndFragmentOffset & 0x2000) != 0;
+        var fragmentOffset = (flagsAndFragmentOffset & 0x1FFF) * 8;
+
+        header = new IPv4HeaderInfo(
+            bytes[9],
+            identification,
+            headerLength,
+            totalLength - headerLength,
+            hasMoreFragments,
+            fragmentOffset);
+
+        return true;
+    }
+
+    private static string GetIPv4SourceAddress(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < 16)
+        {
+            return string.Empty;
+        }
+
+        return new IPAddress(bytes.Slice(12, 4).ToArray()).ToString();
+    }
+
+    private static string GetIPv6SourceAddress(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length < 24)
+        {
+            return string.Empty;
+        }
+
+        return new IPAddress(bytes.Slice(8, 16).ToArray()).ToString();
     }
 
     private static bool TryReadIPv6(ReadOnlySpan<byte> bytes, out byte nextHeader, out ReadOnlySpan<byte> payload)
@@ -253,7 +499,7 @@ public class LibpcapPacketProvider : PacketProvider
         return true;
     }
 
-    private void HandleUdp(ReadOnlySpan<byte> l4Payload, Pcap pcap)
+    private void HandleUdp(ReadOnlySpan<byte> l4Payload, Pcap pcap, string sourceIp)
     {
         var udpReader = new BinaryFormatReader(l4Payload);
         var udp = new UdpPacketShape();
@@ -268,6 +514,8 @@ public class LibpcapPacketProvider : PacketProvider
         {
             return;
         }
+
+        _albionServerDetectionService.DetectFromSourceIp(sourceIp);
 
         SelectAndMaybeLockAdapter(pcap);
 
@@ -337,16 +585,23 @@ public class LibpcapPacketProvider : PacketProvider
     {
         try
         {
-            var dispatcher = _dispatcher;
-            if (dispatcher is null)
-            {
-                return;
-            }
-
             var consecutiveDispatchErrors = 0;
 
-            while (_cts is { IsCancellationRequested: false })
+            while (!IsCaptureCancellationRequested())
             {
+                PcapDispatcher? dispatcher;
+                lock (_dispatcherLock)
+                {
+                    dispatcher = _dispatcher;
+                }
+
+                if (dispatcher is null)
+                {
+                    TryRecoverDispatcher(null);
+                    _cts?.Token.WaitHandle.WaitOne(CaptureRecoveryBackoff);
+                    continue;
+                }
+
                 int dispatched;
                 try
                 {
@@ -365,6 +620,19 @@ public class LibpcapPacketProvider : PacketProvider
                 {
                     consecutiveDispatchErrors++;
                     LogDispatchError(ex, consecutiveDispatchErrors);
+
+                    if (consecutiveDispatchErrors >= ConsecutiveDispatchErrorsBeforeRecovery)
+                    {
+                        if (TryRecoverDispatcher(dispatcher))
+                        {
+                            consecutiveDispatchErrors = 0;
+                            continue;
+                        }
+
+                        _cts?.Token.WaitHandle.WaitOne(CaptureRecoveryBackoff);
+                        continue;
+                    }
+
                     _cts?.Token.WaitHandle.WaitOne(DispatchErrorBackoff);
                     continue;
                 }
@@ -378,6 +646,119 @@ public class LibpcapPacketProvider : PacketProvider
         catch (Exception ex)
         {
             Log.Error(ex, "Libpcap worker crashed");
+        }
+    }
+
+    private bool IsCaptureCancellationRequested()
+    {
+        var cts = _cts;
+        return cts is null || cts.IsCancellationRequested;
+    }
+
+    private bool TryRecoverDispatcher(PcapDispatcher? failedDispatcher)
+    {
+        var cts = _cts;
+        if (cts is null || cts.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        ResetAdapterSelection();
+
+        PcapDispatcher? replacement = null;
+        var opened = 0;
+
+        try
+        {
+            replacement = CreateDispatcher();
+            opened = OpenConfiguredDevices(replacement, false);
+
+            if (opened == 0)
+            {
+                replacement.Dispose();
+                replacement = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            replacement?.Dispose();
+            LogRecoveryRetryWarning("Npcap: capture recovery failed while reopening devices", ex);
+            return false;
+        }
+
+        if (replacement is null)
+        {
+            LogRecoveryRetryWarning("Npcap: capture recovery found no usable devices; retrying", null);
+            return false;
+        }
+
+        PcapDispatcher? dispatcherToDispose = null;
+
+        lock (_dispatcherLock)
+        {
+            if (cts.IsCancellationRequested)
+            {
+                replacement.Dispose();
+                return false;
+            }
+
+            if (failedDispatcher is null)
+            {
+                if (_dispatcher is not null)
+                {
+                    replacement.Dispose();
+                    return false;
+                }
+            }
+            else if (!ReferenceEquals(_dispatcher, failedDispatcher))
+            {
+                replacement.Dispose();
+                return false;
+            }
+
+            dispatcherToDispose = _dispatcher;
+            _dispatcher = replacement;
+        }
+
+        dispatcherToDispose?.Dispose();
+
+        _lastRecoveryFailureLogUtc = DateTime.MinValue;
+        Log.Information("Npcap: capture recovered on {Opened} device(s)", opened);
+        return true;
+    }
+
+    private void LogRecoveryRetryWarning(string message, Exception? exception)
+    {
+        var now = DateTime.UtcNow;
+
+        if (now - _lastRecoveryFailureLogUtc < RecoveryFailureLogInterval)
+        {
+            return;
+        }
+
+        _lastRecoveryFailureLogUtc = now;
+
+        if (exception is null)
+        {
+            Log.Warning(message);
+            return;
+        }
+
+        Log.Warning(exception, message);
+    }
+
+    private void ResetAdapterSelection()
+    {
+        lock (_lockObj)
+        {
+            _activePcap = null;
+            _pcapScores.Clear();
+            _lastValidPacketUtc = DateTime.MinValue;
+        }
+
+        lock (_ipv4FragmentsLock)
+        {
+            _ipv4Fragments.Clear();
         }
     }
 
@@ -400,20 +781,24 @@ public class LibpcapPacketProvider : PacketProvider
         try
         {
             _cts?.Cancel();
-            _dispatcher?.Dispose();
 
-            if (_thread is { IsAlive: true } && !_thread.Join(StopThreadJoinTimeout))
+            lock (_dispatcherLock)
+            {
+                _dispatcher?.Dispose();
+                _dispatcher = null;
+            }
+
+            if (_thread?.IsAlive == true && !_thread.Join(StopThreadJoinTimeout))
             {
                 Log.Warning("Npcap: worker did not stop within {TimeoutMs} ms", StopThreadJoinTimeout.TotalMilliseconds);
             }
         }
         finally
         {
-            _activePcap = null;
+            ResetAdapterSelection();
             _cts?.Dispose();
             _cts = null;
             _thread = null;
-            _dispatcher = null;
         }
     }
 
@@ -459,7 +844,38 @@ public class LibpcapPacketProvider : PacketProvider
 
     private static string? GetEffectiveFilter()
     {
-        var user = SettingsController.CurrentSettings.PacketFilter;
-        return string.IsNullOrWhiteSpace(user) ? null : user;
+        var user = SettingsController.CurrentSettings.PacketFilter?.Trim();
+        return string.IsNullOrWhiteSpace(user)
+            ? null
+            : NormalizePacketFilter(user);
+    }
+
+    private static string NormalizePacketFilter(string packetFilter)
+    {
+        return string.Equals(packetFilter, LegacyDefaultPacketFilter, StringComparison.OrdinalIgnoreCase)
+            ? DefaultPacketFilter
+            : packetFilter;
+    }
+
+    private readonly record struct IPv4FragmentKey(string SourceIp, string DestinationIp, ushort Identification, byte Protocol);
+
+    private readonly record struct IPv4HeaderInfo(
+        byte Protocol,
+        ushort Identification,
+        int HeaderLength,
+        int PayloadLength,
+        bool HasMoreFragments,
+        int FragmentOffset)
+    {
+        public bool IsFragmented => HasMoreFragments || FragmentOffset != 0;
+    }
+
+    private sealed class IPv4FragmentBuffer
+    {
+        public byte[] Payload { get; } = new byte[MaxIPv4PayloadLength];
+        public bool[] ReceivedBytes { get; } = new bool[MaxIPv4PayloadLength];
+        public int ReceivedBytesCount { get; set; }
+        public int? TotalLength { get; set; }
+        public DateTime LastSeenUtc { get; set; } = DateTime.UtcNow;
     }
 }

@@ -1,5 +1,4 @@
-using Ookii.Dialogs.Wpf;
-using Microsoft.VisualBasic.FileIO;
+﻿using Ookii.Dialogs.Wpf;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.EventLogging.Notification;
@@ -11,10 +10,13 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -25,18 +27,9 @@ namespace StatisticsAnalysisTool.EventLogging;
 
 public class LoggingBindings : BaseViewModel
 {
-    private ListCollectionView _gameLoggingCollectionView;
-    private ObservableCollection<TrackingNotification> _trackingNotifications = new();
-    private ObservableCollection<TopLooterObject> _topLooters = new();
-    private bool _isTrackingSilver;
-    private bool _isTrackingFame;
-    private bool _isTrackingMobLoot;
-    private ObservableCollection<LoggingFilterObject> _filters = new();
-    private ListCollectionView _topLootersCollectionView;
-    private ListCollectionView _lootingPlayersCollectionView;
-    private ObservableCollection<LootingPlayer> _lootingPlayers = new();
-    private LoggingTranslation _translation = new();
     private CancellationTokenSource _cancellationTokenSource = new();
+    private ObservableCollection<LootingPlayer> _lootingPlayers = new();
+    private readonly HashSet<LootingPlayer> _subscribedLootingPlayers = [];
     private bool _isShowingLost = true;
     private bool _isShowingResolved = true;
     private bool _isShowingDonated = true;
@@ -49,15 +42,34 @@ public class LoggingBindings : BaseViewModel
     private bool _isShowingT8 = true;
     private bool _isShowingBag = true;
     private bool _isShowingCape = true;
+    private bool _isShowingWeapon = true;
+    private bool _isShowingArmor = true;
     private bool _isShowingFood = true;
     private bool _isShowingPotion = true;
     private bool _isShowingMount = true;
     private bool _isShowingOthers = true;
-    private ObservableCollection<VaultContainerLogItem> _vaultLogItems = [];
-    private bool _isAllButtonsEnabled = true;
-    private Visibility _isLootComparatorInfoPopupVisible = Visibility.Collapsed;
-    private ICommand _removeLootingPlayerCommand;
+    private bool _isCompareButtonEnabled = true;
     private const int LootLogTimeToleranceSeconds = 2;
+    private static readonly string[] LootLogHeaderColumns =
+    [
+        "timestamp_utc",
+        "looted_by__alliance",
+        "looted_by__guild",
+        "looted_by__name",
+        "item_id",
+        "item_name",
+        "quantity",
+        "looted_from__alliance",
+        "looted_from__guild",
+        "looted_from__name"
+    ];
+    private int _chestLogSourceCount;
+    private int _lootLogFileCount;
+
+    public LoggingBindings()
+    {
+        SubscribeLootingPlayers(_lootingPlayers);
+    }
 
     public void Init()
     {
@@ -70,185 +82,407 @@ public class LoggingBindings : BaseViewModel
             TopLootersCollectionView.CustomSort = new TopLooterComparer();
         }
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.Fame)
+        ClearFilters();
+
+        AddFilter(new LoggingFilterObject(LoggingFilterType.Fame)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterFame,
             Name = MainWindowTranslation.Fame
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.Silver)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.Silver)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterSilver,
             Name = MainWindowTranslation.Silver
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.Faction)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.Faction)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterFaction,
             Name = MainWindowTranslation.Faction
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.ConsumableLoot)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.ConsumableLoot)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterConsumableLoot,
             Name = MainWindowTranslation.ConsumableLoot
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.EquipmentLoot)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.EquipmentLoot)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterEquipmentLoot,
             Name = MainWindowTranslation.EquipmentLoot
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.SimpleLoot)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.SimpleLoot)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterSimpleLoot,
             Name = MainWindowTranslation.SimpleLoot
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.UnknownLoot)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.UnknownLoot)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterUnknownLoot,
             Name = MainWindowTranslation.UnknownLoot
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.ShowLootFromMob)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.ShowLootFromMob)
         {
             IsSelected = SettingsController.CurrentSettings.IsLootFromMobShown,
             Name = MainWindowTranslation.ShowLootFromMobs
         });
 
-        Filters.Add(new LoggingFilterObject(LoggingFilterType.Kill)
+        AddFilter(new LoggingFilterObject(LoggingFilterType.Kill)
         {
             IsSelected = SettingsController.CurrentSettings.IsMainTrackerFilterKill,
             Name = MainWindowTranslation.ShowKills
         });
     }
 
+    private void AddFilter(LoggingFilterObject filter)
+    {
+        filter.PropertyChanged += FilterPropertyChanged;
+        Filters.Add(filter);
+    }
+
+    private void ClearFilters()
+    {
+        foreach (var filter in Filters)
+        {
+            filter.PropertyChanged -= FilterPropertyChanged;
+        }
+
+        Filters.Clear();
+    }
+
+    private void FilterPropertyChanged(object sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(LoggingFilterObject.IsSelected))
+        {
+            OnPropertyChanged(nameof(NotificationFilterSummary));
+        }
+    }
+
+    private void SubscribeLootingPlayers(ObservableCollection<LootingPlayer> lootingPlayers)
+    {
+        lootingPlayers.CollectionChanged += LootingPlayersCollectionChanged;
+
+        foreach (var lootingPlayer in lootingPlayers)
+        {
+            SubscribeLootingPlayer(lootingPlayer);
+        }
+    }
+
+    private void UnsubscribeLootingPlayers(ObservableCollection<LootingPlayer> lootingPlayers)
+    {
+        lootingPlayers.CollectionChanged -= LootingPlayersCollectionChanged;
+
+        foreach (var lootingPlayer in lootingPlayers)
+        {
+            UnsubscribeLootingPlayer(lootingPlayer);
+        }
+    }
+
+    private void LootingPlayersCollectionChanged(object sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (args.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var lootingPlayer in _subscribedLootingPlayers.Except(LootingPlayers).ToList())
+            {
+                UnsubscribeLootingPlayer(lootingPlayer);
+            }
+        }
+
+        if (args.OldItems is not null)
+        {
+            foreach (LootingPlayer oldPlayer in args.OldItems)
+            {
+                UnsubscribeLootingPlayer(oldPlayer);
+            }
+        }
+
+        if (args.NewItems is not null)
+        {
+            foreach (LootingPlayer newPlayer in args.NewItems)
+            {
+                SubscribeLootingPlayer(newPlayer);
+            }
+        }
+
+        RefreshLootComparatorGuildFilters();
+    }
+
+    private void SubscribeLootingPlayer(LootingPlayer lootingPlayer)
+    {
+        if (!_subscribedLootingPlayers.Add(lootingPlayer))
+        {
+            return;
+        }
+
+        lootingPlayer.PropertyChanged += LootingPlayerPropertyChanged;
+    }
+
+    private void UnsubscribeLootingPlayer(LootingPlayer lootingPlayer)
+    {
+        if (!_subscribedLootingPlayers.Remove(lootingPlayer))
+        {
+            return;
+        }
+
+        lootingPlayer.PropertyChanged -= LootingPlayerPropertyChanged;
+    }
+
+    private void LootingPlayerPropertyChanged(object sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(LootingPlayer.PlayerGuild))
+        {
+            RefreshLootComparatorGuildFilters();
+        }
+    }
+
     #region Loot comparator
+
+    public async Task CompareLootLogsAsync()
+    {
+        if (!IsCompareButtonEnabled)
+        {
+            return;
+        }
+
+        IsCompareButtonEnabled = false;
+
+        try
+        {
+            await UpdateItemsStatusAsync();
+        }
+        finally
+        {
+            IsCompareButtonEnabled = true;
+        }
+    }
+
+    public async Task UpdateItemsStatusAsync()
+    {
+        RemoveAllVaultItems();
+
+        var lootingPlayerSnapshots = CreateLootingPlayerSnapshots(LootingPlayers);
+        var vaultLogSnapshot = VaultLogItems.ToList();
+        var vaultLogItems = await Task.Run(() => CreateVaultLogItems(vaultLogSnapshot));
+        var comparisonResult = await Task.Run(() => BuildLootComparisonResult(lootingPlayerSnapshots, vaultLogItems));
+
+        ApplyLootComparisonResult(comparisonResult);
+        await UpdateFilteredLootedItemsAsync();
+        RefreshLootComparatorLogCounts();
+    }
 
     public void UpdateItemsStatus()
     {
         RemoveAllVaultItems();
 
-        foreach (var logItem in VaultLogItems)
-        {
-            var lootingPlayer = LootingPlayers.FirstOrDefault(x => string.Equals(x.PlayerName, logItem.PlayerName, StringComparison.OrdinalIgnoreCase));
+        var lootingPlayerSnapshots = CreateLootingPlayerSnapshots(LootingPlayers);
+        var vaultLogItems = CreateVaultLogItems(VaultLogItems.ToList());
+        var comparisonResult = BuildLootComparisonResult(lootingPlayerSnapshots, vaultLogItems);
 
+        ApplyLootComparisonResult(comparisonResult);
+        ApplyLootComparatorFilters();
+        RefreshLootComparatorLogCounts();
+    }
+
+    private static List<LootingPlayerSnapshot> CreateLootingPlayerSnapshots(IEnumerable<LootingPlayer> lootingPlayers)
+    {
+        return lootingPlayers
+            .Select(lootingPlayer => new LootingPlayerSnapshot(lootingPlayer, lootingPlayer.PlayerName, lootingPlayer.GetLootedItemsSnapshot()))
+            .ToList();
+    }
+
+    private static LootComparisonResult BuildLootComparisonResult(
+        IReadOnlyCollection<LootingPlayerSnapshot> lootingPlayerSnapshots,
+        IReadOnlyCollection<(VaultContainerLogItem LogItem, Item Item, LootedItem LootedItem)> vaultLogItems)
+    {
+        var result = new LootComparisonResult();
+        var keyComparer = new LootItemKeyComparer();
+        var lootingPlayersByName = lootingPlayerSnapshots
+            .Where(snapshot => !string.IsNullOrWhiteSpace(snapshot.PlayerName))
+            .GroupBy(snapshot => snapshot.PlayerName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var lootLogItems = lootingPlayerSnapshots
+            .SelectMany(snapshot => snapshot.LootedItems)
+            .Where(item => !item.IsItemFromVaultLog)
+            .ToList();
+        var lootCandidatesByKey = lootLogItems
+            .GroupBy(item => new LootItemKey(item.LootedByName, item.ItemIndex, item.Quantity), keyComparer)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(item => ToUtc(item.UtcPickupTime)).ToList(),
+                keyComparer);
+        var matchedItems = new HashSet<LootedItem>();
+        var lastLootLogTime = GetLastLootLogTime(lootLogItems);
+
+        foreach (var lootLogItem in lootLogItems)
+        {
+            result.Statuses[lootLogItem] = LootedItemStatus.Unknown;
+        }
+
+        foreach (var (logItem, vaultLogLocalizedItem, vaultLogItem) in vaultLogItems.OrderBy(item => ToUtc(item.LootedItem.UtcPickupTime)))
+        {
+            lootingPlayersByName.TryGetValue(logItem.PlayerName, out var lootingPlayerSnapshot);
+
+            var status = IsAfterLastLootLog(vaultLogItem, lastLootLogTime)
+                ? LootedItemStatus.Donated
+                : LootedItemStatus.Ignored;
+
+            if (TryMatchLootedItem(lootCandidatesByKey, matchedItems, vaultLogItem, out var matchedItem))
+            {
+                result.Statuses[matchedItem] = LootedItemStatus.Resolved;
+                continue;
+            }
+
+            result.Additions.Add(new LootComparisonAddition(lootingPlayerSnapshot?.Player, CreateVaultLogLootedItem(logItem, vaultLogLocalizedItem, status), logItem.PlayerName));
+        }
+
+        MarkLostItems(result.Statuses, lootLogItems);
+
+        return result;
+    }
+
+    private static bool TryMatchLootedItem(
+        IReadOnlyDictionary<LootItemKey, List<LootedItem>> lootCandidatesByKey,
+        ISet<LootedItem> matchedItems,
+        LootedItem vaultLogItem,
+        out LootedItem matchedItem)
+    {
+        matchedItem = null;
+        var key = new LootItemKey(vaultLogItem.LootedByName, vaultLogItem.ItemIndex, vaultLogItem.Quantity);
+
+        if (!lootCandidatesByKey.TryGetValue(key, out var candidates))
+        {
+            return false;
+        }
+
+        matchedItem = candidates.FirstOrDefault(candidate =>
+            !matchedItems.Contains(candidate)
+            && ToUtc(candidate.UtcPickupTime) < ToUtc(vaultLogItem.UtcPickupTime));
+
+        if (matchedItem is null)
+        {
+            return false;
+        }
+
+        matchedItems.Add(matchedItem);
+        return true;
+    }
+
+    private void ApplyLootComparisonResult(LootComparisonResult comparisonResult)
+    {
+        var lootingPlayersByName = LootingPlayers
+            .Where(player => !string.IsNullOrWhiteSpace(player.PlayerName))
+            .GroupBy(player => player.PlayerName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (item, status) in comparisonResult.Statuses)
+        {
+            item.Status = status;
+        }
+
+        foreach (var addition in comparisonResult.Additions)
+        {
+            if (addition.LootingPlayer is not null)
+            {
+                addition.LootingPlayer.AddLootedItem(addition.LootedItem);
+                continue;
+            }
+
+            if (lootingPlayersByName.TryGetValue(addition.PlayerName, out var existingPlayer))
+            {
+                existingPlayer.AddLootedItem(addition.LootedItem);
+                continue;
+            }
+
+            var newPlayer = AddNewPlayerToLootingPlayers(addition.PlayerName, addition.LootedItem);
+            if (!string.IsNullOrWhiteSpace(newPlayer.PlayerName))
+            {
+                lootingPlayersByName[newPlayer.PlayerName] = newPlayer;
+            }
+        }
+    }
+
+    private static DateTime? GetLastLootLogTime(IEnumerable<LootedItem> lootLogItems)
+    {
+        return lootLogItems
+            .Select(item => (DateTime?) ToUtc(item.UtcPickupTime))
+            .Max();
+    }
+
+    private static List<(VaultContainerLogItem LogItem, Item Item, LootedItem LootedItem)> CreateVaultLogItems(IEnumerable<VaultContainerLogItem> logItems)
+    {
+        var vaultLogItems = new List<(VaultContainerLogItem, Item, LootedItem)>();
+
+        foreach (var logItem in logItems)
+        {
             var vaultLogLocalizedItem = ItemController.GetItemByLocalizedName(logItem.LocalizedName, logItem.Enchantment);
             if (vaultLogLocalizedItem is null)
             {
                 continue;
             }
 
-            var ts = logItem.Timestamp.Kind switch
+            vaultLogItems.Add((logItem, vaultLogLocalizedItem, new LootedItem
             {
-                DateTimeKind.Utc => logItem.Timestamp,
-                DateTimeKind.Local => logItem.Timestamp.ToUniversalTime(),
-                _ => DateTime.SpecifyKind(logItem.Timestamp, DateTimeKind.Utc)
-            };
-
-            var vaultLogItem = new LootedItem
-            {
-                UtcPickupTime = ts,
+                UtcPickupTime = ToUtc(logItem.Timestamp),
                 ItemIndex = vaultLogLocalizedItem.Index,
                 IsItemFromVaultLog = true,
-                IsTrash = string.Equals(vaultLogLocalizedItem.FullItemInformation?.ShopSubCategory1, "trash", StringComparison.OrdinalIgnoreCase),
-                LootedByName = logItem.PlayerName, Quantity = logItem.Quantity
-            };
-
-            if (lootingPlayer is not null)
-            {
-                var newItems = new List<LootedItem>();
-
-                if (lootingPlayer.LootedItems.Count <= 0 || !MatchLootedItem(lootingPlayer, vaultLogItem))
-                {
-                    AddNewLootedItem(newItems, logItem, vaultLogLocalizedItem, LootedItemStatus.Donated);
-                }
-
-                foreach (var newItem in newItems)
-                {
-                    lootingPlayer.LootedItems.Add(newItem);
-                }
-            }
-            else
-            {
-                AddNewPlayerToLootingPlayers(logItem, vaultLogLocalizedItem, LootedItemStatus.Donated);
-            }
+                IsTrash = IsTrashItem(vaultLogLocalizedItem),
+                LootedByName = logItem.PlayerName,
+                Quantity = logItem.Quantity
+            }));
         }
 
-        MarkLostItems(LootingPlayers);
+        return vaultLogItems;
     }
 
-    private static bool MatchLootedItem(LootingPlayer lootingPlayer, LootedItem vaultLogItem, int timeToleranceSeconds = 2)
+    private static bool IsAfterLastLootLog(LootedItem vaultLogItem, DateTime? lastLootLogTime)
     {
-        foreach (var lootedItem in lootingPlayer.LootedItems)
-        {
-            bool same =
-                lootedItem.ItemIndex == vaultLogItem.ItemIndex &&
-                string.Equals(lootedItem.LootedByName, vaultLogItem.LootedByName, StringComparison.OrdinalIgnoreCase) &&
-                lootedItem.Quantity == vaultLogItem.Quantity &&
-                Math.Abs((lootedItem.UtcPickupTime - vaultLogItem.UtcPickupTime).TotalSeconds) <= timeToleranceSeconds;
-
-            if (same)
-            {
-                lootedItem.Status = LootedItemStatus.Resolved;
-                lootedItem.IsItemFromVaultLog = true;
-                return true;
-            }
-        }
-
-        return false;
+        return lastLootLogTime is null || vaultLogItem.UtcPickupTime > lastLootLogTime.Value;
     }
 
-    private static void AddNewLootedItem(List<LootedItem> newItems, VaultContainerLogItem logItem, Item vaultLogLocalizedItem, LootedItemStatus status)
+    private static LootedItem CreateVaultLogLootedItem(VaultContainerLogItem logItem, Item vaultLogLocalizedItem, LootedItemStatus status)
     {
-        newItems.Add(new LootedItem
+        return new LootedItem
         {
-            UtcPickupTime = logItem.Timestamp,
+            UtcPickupTime = ToUtc(logItem.Timestamp),
             ItemIndex = vaultLogLocalizedItem.Index,
             IsItemFromVaultLog = true,
-            IsTrash = vaultLogLocalizedItem.FullItemInformation?.ShopSubCategory1 == "trash",
+            IsTrash = IsTrashItem(vaultLogLocalizedItem),
             LootedByName = logItem.PlayerName,
             Quantity = logItem.Quantity,
             Status = status
-        });
+        };
     }
 
-    private void AddNewPlayerToLootingPlayers(VaultContainerLogItem logItem, Item vaultLogLocalizedItem, LootedItemStatus status)
+    private LootingPlayer AddNewPlayerToLootingPlayers(string playerName, LootedItem lootedItem)
     {
-        LootingPlayers.Add(new LootingPlayer()
+        var lootingPlayer = new LootingPlayer()
         {
-            PlayerName = logItem.PlayerName,
+            PlayerName = playerName,
             LootingPlayerVisibility = Visibility.Visible,
             LootedItems =
             [
-                new LootedItem
-                {
-                    UtcPickupTime = logItem.Timestamp,
-                    ItemIndex = vaultLogLocalizedItem.Index,
-                    IsItemFromVaultLog = true,
-                    IsTrash = vaultLogLocalizedItem.FullItemInformation?.ShopSubCategory1 == "trash",
-                    LootedByName = logItem.PlayerName,
-                    Quantity = logItem.Quantity,
-                    Status = status
-                }
+                lootedItem
             ]
-        });
+        };
+
+        LootingPlayers.Add(lootingPlayer);
+        return lootingPlayer;
     }
 
     public void RemoveAllVaultItems()
     {
         var playerToRemove = new List<LootingPlayer>();
-        foreach (var player in LootingPlayers)
+        foreach (var player in LootingPlayers.ToList())
         {
-            var itemsToRemove = player.LootedItems.Where(item => item.IsItemFromVaultLog).ToList();
-            foreach (var item in itemsToRemove)
-            {
-                player.LootedItems.Remove(item);
-            }
+            var itemsToRemove = player.GetLootedItemsSnapshot().Where(item => item.IsItemFromVaultLog).ToList();
+            player.RemoveLootedItems(itemsToRemove);
 
-            if (player.LootedItems.Count <= 0)
+            if (player.LootedItemCount <= 0)
             {
                 playerToRemove.Add(player);
             }
@@ -260,42 +494,63 @@ public class LoggingBindings : BaseViewModel
         }
     }
 
-    private void MarkLostItems(ObservableCollection<LootingPlayer> lootingPlayers)
+    private void ResetLootLogItemStatuses()
     {
-        var itemLootHistory = new Dictionary<int, List<(LootingPlayer Player, DateTime Timestamp)>>();
-
-        foreach (var player in lootingPlayers)
+        foreach (var player in LootingPlayers.ToList())
         {
-            foreach (var item in player.LootedItems)
+            foreach (var item in player.GetLootedItemsSnapshot())
             {
-                if (!itemLootHistory.ContainsKey(item.ItemIndex))
+                if (!item.IsItemFromVaultLog)
                 {
-                    itemLootHistory[item.ItemIndex] = new List<(LootingPlayer, DateTime)>();
+                    item.Status = LootedItemStatus.Unknown;
                 }
-
-                itemLootHistory[item.ItemIndex].Add((player, item.UtcPickupTime));
             }
         }
+    }
 
-        foreach (var player in lootingPlayers)
+    public void ClearVaultLogs()
+    {
+        VaultLogItems.Clear();
+        _chestLogSourceCount = 0;
+        RemoveAllVaultItems();
+        ResetLootLogItemStatuses();
+        RefreshLootComparatorLogCounts();
+    }
+
+    public void ClearLootLogs()
+    {
+        LootingPlayers.Clear();
+        _lootLogFileCount = 0;
+        RefreshLootComparatorLogCounts();
+    }
+
+    private static void MarkLostItems(IDictionary<LootedItem, LootedItemStatus> statuses, IEnumerable<LootedItem> lootLogItems)
+    {
+        var lootLogItemsBySource = lootLogItems
+            .Where(item => !string.IsNullOrWhiteSpace(item.LootedFromName))
+            .GroupBy(item => new LootItemKey(item.LootedFromName, item.ItemIndex, item.Quantity), new LootItemKeyComparer())
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderBy(item => ToUtc(item.UtcPickupTime)).ToList(),
+                new LootItemKeyComparer());
+
+        foreach (var (item, status) in statuses.ToList())
         {
-            foreach (var item in player.LootedItems)
+            if (status != LootedItemStatus.Unknown)
             {
-                if (itemLootHistory.TryGetValue(item.ItemIndex, out var history))
-                {
-                    var sortedHistory = history.OrderBy(h => h.Timestamp).ToList();
+                continue;
+            }
 
-                    var playerIndex = sortedHistory.FindIndex(h => h.Player == player);
+            var key = new LootItemKey(item.LootedByName, item.ItemIndex, item.Quantity);
+            if (!lootLogItemsBySource.TryGetValue(key, out var laterLoots))
+            {
+                continue;
+            }
 
-                    if (playerIndex >= 0 && playerIndex < sortedHistory.Count - 1)
-                    {
-                        var nextEntry = sortedHistory[playerIndex + 1];
-                        if (nextEntry.Player != player)
-                        {
-                            item.Status = LootedItemStatus.Lost;
-                        }
-                    }
-                }
+            var lootTime = ToUtc(item.UtcPickupTime);
+            if (laterLoots.Any(laterLoot => !ReferenceEquals(laterLoot, item) && ToUtc(laterLoot.UtcPickupTime) > lootTime))
+            {
+                statuses[item] = LootedItemStatus.Lost;
             }
         }
     }
@@ -314,28 +569,71 @@ public class LoggingBindings : BaseViewModel
 
         if (result.HasValue && result.Value)
         {
-            List<VaultContainerLogItem> items = new List<VaultContainerLogItem>();
+            var loadedFiles = LoadVaultLogFiles(dialog.FileNames);
 
-            foreach (var filePath in dialog.FileNames)
-            {
-                try
-                {
-                    var lines = File.ReadAllLines(filePath);
-                    var parsedItems = lines.Skip(1).Select(ParseCsvLine).Where(item => item != null).ToList();
-                    items.AddRange(parsedItems);
-                }
-                catch (Exception ex)
-                {
-                    Debug.Print($"Error processing chest log file '{filePath}': {ex.Message}");
-                }
-            }
-
-            VaultLogItems = new ObservableCollection<VaultContainerLogItem>(items.Where(x => x.Quantity > 0));
-
-            Debug.Print($"Loaded {VaultLogItems.Count} chest log entries.");
+            Debug.Print($"Loaded {loadedFiles} chest log files with {VaultLogItems.Count} chest log entries.");
         }
 
         IsAllButtonsEnabled = true;
+    }
+
+    internal int LoadVaultLogFiles(IEnumerable<string> filePaths)
+    {
+        var loadedFiles = 0;
+        ClearLootComparatorImportEventLine();
+
+        foreach (var filePath in filePaths)
+        {
+            try
+            {
+                if (!TryReadVaultLogText(File.ReadAllText(filePath), out var fileItems))
+                {
+                    SetLootComparatorImportEventLine("LOOT_COMPARATOR_INVALID_CHEST_LOG_FILE", Path.GetFileName(filePath));
+                    continue;
+                }
+
+                var addedItems = AddVaultLogItems(fileItems);
+                if (addedItems > 0)
+                {
+                    loadedFiles++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.Print($"Error processing chest log file '{filePath}': {ex.Message}");
+                SetLootComparatorImportEventLine("LOOT_COMPARATOR_INVALID_CHEST_LOG_FILE", Path.GetFileName(filePath));
+            }
+        }
+
+        if (loadedFiles > 0)
+        {
+            _chestLogSourceCount += loadedFiles;
+            RefreshLootComparatorLogCounts();
+        }
+
+        return loadedFiles;
+    }
+
+    public int AddVaultLogText(string chestLogText)
+    {
+        ClearLootComparatorImportEventLine();
+        if (!TryReadVaultLogText(chestLogText, out var items))
+        {
+            SetLootComparatorImportEventLine(LocalizationController.Translation("LOOT_COMPARATOR_INVALID_CHEST_LOG_TEXT"));
+            Debug.Print("Rejected chest log text because it does not match the expected chest log format.");
+            return 0;
+        }
+
+        var addedItems = AddVaultLogItems(items);
+        if (addedItems > 0)
+        {
+            _chestLogSourceCount++;
+            RefreshLootComparatorLogCounts();
+        }
+
+        Debug.Print($"Added {addedItems} chest log entries from pasted chest log text.");
+
+        return addedItems;
     }
 
     public void OpenLootLogFilePathSelection()
@@ -363,52 +661,105 @@ public class LoggingBindings : BaseViewModel
     internal int AddLootLogFiles(IEnumerable<string> filePaths)
     {
         var addedItems = 0;
+        ClearLootComparatorImportEventLine();
 
         foreach (var filePath in filePaths)
         {
             try
             {
-                foreach (var lootLogItem in ReadLootLogFile(filePath))
+                var fileAddedItems = 0;
+                if (!TryReadLootLogFile(filePath, out var lootLogItems))
+                {
+                    SetLootComparatorImportEventLine("LOOT_COMPARATOR_INVALID_LOOT_LOG_FILE", Path.GetFileName(filePath));
+                    continue;
+                }
+
+                foreach (var lootLogItem in lootLogItems)
                 {
                     if (TryAddLootLogItem(lootLogItem))
                     {
                         addedItems++;
+                        fileAddedItems++;
                     }
+                }
+
+                if (fileAddedItems > 0)
+                {
+                    _lootLogFileCount++;
                 }
             }
             catch (Exception ex)
             {
                 Debug.Print($"Error processing loot log file '{filePath}': {ex.Message}");
+                SetLootComparatorImportEventLine("LOOT_COMPARATOR_INVALID_LOOT_LOG_FILE", Path.GetFileName(filePath));
             }
         }
 
+        RefreshLootComparatorLogCounts();
         return addedItems;
     }
 
-    private static IEnumerable<ImportedLootLogItem> ReadLootLogFile(string filePath)
+    private static bool TryReadLootLogFile(string filePath, out List<ImportedLootLogItem> lootLogItems)
     {
-        using var parser = new TextFieldParser(filePath)
-        {
-            TextFieldType = FieldType.Delimited,
-            HasFieldsEnclosedInQuotes = true,
-            TrimWhiteSpace = false
-        };
+        lootLogItems = [];
+        var isHeaderLine = true;
 
-        parser.SetDelimiters(";");
-
-        if (!parser.EndOfData)
+        foreach (var line in File.ReadLines(filePath))
         {
-            parser.ReadFields();
-        }
-
-        while (!parser.EndOfData)
-        {
-            var values = parser.ReadFields();
-            if (TryParseLootLogFields(values, out var lootLogItem))
+            if (string.IsNullOrWhiteSpace(line))
             {
-                yield return lootLogItem;
+                continue;
             }
+
+            if (!TrySplitDelimitedLine(line, ';', out var values))
+            {
+                return false;
+            }
+
+            TrimDelimitedValues(values);
+
+            if (isHeaderLine)
+            {
+                if (!IsLootLogHeader(values))
+                {
+                    return false;
+                }
+
+                isHeaderLine = false;
+                continue;
+            }
+
+            if (IsNonLootEventRow(values))
+            {
+                continue;
+            }
+
+            if (!TryParseLootLogFields(values, out var lootLogItem))
+            {
+                return false;
+            }
+
+            lootLogItems.Add(lootLogItem);
         }
+
+        return !isHeaderLine && lootLogItems.Count > 0;
+    }
+
+    private static bool IsLootLogHeader(string[] values)
+    {
+        return values.Length >= LootLogHeaderColumns.Length
+               && LootLogHeaderColumns
+                   .Select((columnName, index) => string.Equals(values[index], columnName, StringComparison.OrdinalIgnoreCase))
+                   .All(isMatchingColumn => isMatchingColumn);
+    }
+
+    private static bool IsNonLootEventRow(string[] values)
+    {
+        return values.Length >= LootLogHeaderColumns.Length
+               && string.IsNullOrWhiteSpace(values[3])
+               && string.IsNullOrWhiteSpace(values[4])
+               && string.IsNullOrWhiteSpace(values[5])
+               && string.IsNullOrWhiteSpace(values[6]);
     }
 
     private static bool TryParseLootLogFields(string[] values, out ImportedLootLogItem lootLogItem)
@@ -490,6 +841,16 @@ public class LoggingBindings : BaseViewModel
             return item;
         }
 
+        var cleanItemIdentifier = ItemController.GetCleanUniqueName(itemIdentifier);
+        if (!string.Equals(cleanItemIdentifier, itemIdentifier, StringComparison.Ordinal))
+        {
+            item = ItemController.GetItemByUniqueName(cleanItemIdentifier);
+            if (item is not null)
+            {
+                return item;
+            }
+        }
+
         var enchantment = ItemController.GetItemLevel(itemIdentifier);
         return ItemController.GetItemByLocalizedName(itemName, enchantment);
     }
@@ -505,7 +866,7 @@ public class LoggingBindings : BaseViewModel
         if (lootingPlayer is not null)
         {
             UpdateLootingPlayerAffiliations(lootingPlayer, lootLogItem);
-            lootingPlayer.LootedItems.Add(CreateLootedItem(lootLogItem));
+            lootingPlayer.AddLootedItem(CreateLootedItem(lootLogItem));
             return true;
         }
 
@@ -527,7 +888,7 @@ public class LoggingBindings : BaseViewModel
     private bool IsDuplicateLootLogItem(ImportedLootLogItem lootLogItem)
     {
         return LootingPlayers
-            .SelectMany(player => player.LootedItems)
+            .SelectMany(player => player.GetLootedItemsSnapshot())
             .Where(item => !item.IsItemFromVaultLog)
             .Any(item => IsSameLootLogItem(item, lootLogItem));
     }
@@ -550,8 +911,15 @@ public class LoggingBindings : BaseViewModel
             LootedByName = lootLogItem.LootedByName,
             LootedFromName = lootLogItem.LootedFromName,
             LootedFromGuild = lootLogItem.LootedFromGuild,
-            IsTrash = string.Equals(lootLogItem.Item.FullItemInformation?.ShopSubCategory1, "trash", StringComparison.OrdinalIgnoreCase)
+            IsTrash = IsTrashItem(lootLogItem.Item)
         };
+    }
+
+    private static bool IsTrashItem(Item item)
+    {
+        return item is null
+               || item.UniqueName?.Contains("TRASH", StringComparison.OrdinalIgnoreCase) == true
+               || string.Equals(item.FullItemInformation?.ShopSubCategory1, "trash", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void UpdateLootingPlayerAffiliations(LootingPlayer lootingPlayer, ImportedLootLogItem lootLogItem)
@@ -567,52 +935,240 @@ public class LoggingBindings : BaseViewModel
         }
     }
 
-    private static VaultContainerLogItem ParseCsvLine(string line)
+    private static IEnumerable<VaultContainerLogItem> ReadVaultLogText(string chestLogText)
     {
-        try
+        return TryReadVaultLogText(chestLogText, out var items) ? items : [];
+    }
+
+    private static bool TryReadVaultLogText(string chestLogText, out List<VaultContainerLogItem> items)
+    {
+        items = [];
+
+        if (string.IsNullOrWhiteSpace(chestLogText))
         {
-            var values = line.Split('\t');
-
-            if (values.Length != 6)
-            {
-                return null;
-            }
-
-            for (int i = 0; i < values.Length; i++)
-            {
-                values[i] = values[i].Trim('"');
-            }
-
-            if (values[5].Length <= 0)
-            {
-                return null;
-            }
-
-            return new VaultContainerLogItem
-            {
-                Timestamp = DateTime.ParseExact(values[0], SupportedFormats, CultureInfo.InvariantCulture, DateTimeStyles.None),
-                PlayerName = values[1],
-                LocalizedName = values[2],
-                Enchantment = int.Parse(values[3]),
-                Quality = int.Parse(values[4]),
-                Quantity = int.Parse(values[5])
-            };
+            return false;
         }
-        catch
+
+        using var reader = new StringReader(chestLogText);
+        var isFirstDataLine = true;
+        var hasDataLine = false;
+
+        while (reader.ReadLine() is { } line)
         {
-            return null;
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            if (isFirstDataLine && IsVaultLogHeader(line))
+            {
+                isFirstDataLine = false;
+                continue;
+            }
+
+            isFirstDataLine = false;
+            hasDataLine = true;
+            if (!TryParseVaultLogLine(line, out var item))
+            {
+                return false;
+            }
+
+            items.Add(item);
         }
+
+        return hasDataLine;
+    }
+
+    private static bool IsVaultLogHeader(string line)
+    {
+        var values = SplitVaultLogLine(line);
+        return values.Length >= 6
+               && IsAnyVaultLogColumn(values[0], ["Datum", "Date"], "@TERRITORYUI_EVENTDATE")
+               && IsAnyVaultLogColumn(values[1], ["Spieler", "Player"], "@ACCESS_RIGHTS_TYPE_PLAYER", "@GUILDLOGS_PLAYER")
+               && IsAnyVaultLogColumn(values[2], ["Gegenstand", "Item"], "@GOLDMARKET_LIST_HEADER_ITEM", "MARKETPLACEGUI_CATEGORY_COLUMN_ITEM")
+               && IsAnyVaultLogColumn(values[3], ["Verzauberung", "Enchantment"], "@CRAFTBUILDING_TITLE_ENCHANTMENT", "@ITEMDETAILS_STATS_BONUS_ENCHANTMENT")
+               && IsAnyVaultLogColumn(values[4], ["Qualität", "Qualitat", "Quality"], "@LOADOUTS_UI_MAIN_SETTING_QUALITY")
+               && IsAnyVaultLogColumn(values[5], ["Anzahl", "Amount"], "@GENERIC_QUANTITY");
+    }
+
+    private static bool TryParseVaultLogLine(string line, out VaultContainerLogItem item)
+    {
+        item = null;
+        var values = SplitVaultLogLine(line);
+
+        if (values.Length != 6)
+        {
+            return false;
+        }
+
+        if (values[5].Length <= 0)
+        {
+            return false;
+        }
+
+        if (!TryParseVaultLogTimestamp(values[0], out var utcTimestamp))
+        {
+            return false;
+        }
+
+        if (!int.TryParse(values[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var enchantment))
+        {
+            return false;
+        }
+
+        if (!int.TryParse(values[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var quality))
+        {
+            return false;
+        }
+
+        if (!int.TryParse(values[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out var quantity))
+        {
+            return false;
+        }
+
+        item = new VaultContainerLogItem
+        {
+            Timestamp = utcTimestamp,
+            PlayerName = values[1],
+            LocalizedName = values[2],
+            Enchantment = enchantment,
+            Quality = quality,
+            Quantity = quantity
+        };
+
+        return !string.IsNullOrWhiteSpace(item.PlayerName) && !string.IsNullOrWhiteSpace(item.LocalizedName);
+    }
+
+    private static bool TryParseVaultLogTimestamp(string value, out DateTime utcTimestamp)
+    {
+        utcTimestamp = DateTime.MinValue;
+
+        if (!DateTime.TryParseExact(value, SupportedFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out utcTimestamp))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static DateTime ToUtc(DateTime timestamp)
+    {
+        return timestamp.Kind switch
+        {
+            DateTimeKind.Utc => timestamp,
+            DateTimeKind.Local => timestamp.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(timestamp, DateTimeKind.Local).ToUniversalTime()
+        };
+    }
+
+    private static string[] SplitVaultLogLine(string line)
+    {
+        var delimiter = line.Contains('\t') ? '\t' : ',';
+        if (!TrySplitDelimitedLine(line, delimiter, out var values))
+        {
+            return [];
+        }
+
+        TrimDelimitedValues(values);
+        return values;
+    }
+
+    private static bool IsAnyVaultLogColumn(string value, IReadOnlyCollection<string> expectedColumnNames, params string[] gameTranslationKeys)
+    {
+        return expectedColumnNames.Any(expectedColumnName => string.Equals(value, expectedColumnName, StringComparison.OrdinalIgnoreCase))
+               || gameTranslationKeys
+                   .SelectMany(LocalizationController.GameTranslations)
+                   .Any(expectedColumnName => string.Equals(value, expectedColumnName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void TrimDelimitedValues(string[] values)
+    {
+        for (var i = 0; i < values.Length; i++)
+        {
+            values[i] = values[i].Trim().TrimStart('\uFEFF');
+        }
+    }
+
+    private static bool TrySplitDelimitedLine(string line, char delimiter, out string[] values)
+    {
+        values = [];
+        List<string> fields = [];
+        var currentField = new StringBuilder();
+        var isInsideQuotes = false;
+
+        for (var i = 0; i < line.Length; i++)
+        {
+            var currentChar = line[i];
+
+            if (currentChar == '"')
+            {
+                if (isInsideQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    currentField.Append('"');
+                    i++;
+                    continue;
+                }
+
+                isInsideQuotes = !isInsideQuotes;
+                continue;
+            }
+
+            if (currentChar == delimiter && !isInsideQuotes)
+            {
+                fields.Add(currentField.ToString());
+                currentField.Clear();
+                continue;
+            }
+
+            currentField.Append(currentChar);
+        }
+
+        if (isInsideQuotes)
+        {
+            return false;
+        }
+
+        fields.Add(currentField.ToString());
+        values = fields.ToArray();
+        return true;
+    }
+
+    private int AddVaultLogItems(IEnumerable<VaultContainerLogItem> items)
+    {
+        var addedItems = 0;
+        foreach (var item in items.Where(x => x.Quantity > 0))
+        {
+            if (VaultLogItems.Any(existingItem => IsSameVaultLogItem(existingItem, item)))
+            {
+                continue;
+            }
+
+            VaultLogItems.Add(item);
+            addedItems++;
+        }
+
+        return addedItems;
+    }
+
+    private static bool IsSameVaultLogItem(VaultContainerLogItem firstItem, VaultContainerLogItem secondItem)
+    {
+        return ToUtc(firstItem.Timestamp) == ToUtc(secondItem.Timestamp)
+               && string.Equals(firstItem.PlayerName, secondItem.PlayerName, StringComparison.OrdinalIgnoreCase)
+               && string.Equals(firstItem.LocalizedName, secondItem.LocalizedName, StringComparison.OrdinalIgnoreCase)
+               && firstItem.Enchantment == secondItem.Enchantment
+               && firstItem.Quality == secondItem.Quality
+               && firstItem.Quantity == secondItem.Quantity;
     }
 
     public Visibility IsLootComparatorInfoPopupVisible
     {
-        get => _isLootComparatorInfoPopupVisible;
+        get;
         set
         {
-            _isLootComparatorInfoPopupVisible = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = Visibility.Collapsed;
 
     public void ToggleLootComparatorInfoPopupVisibility()
     {
@@ -639,6 +1195,7 @@ public class LoggingBindings : BaseViewModel
         RemoveVaultLogItemsForPlayer(lootingPlayer.PlayerName);
         LootingPlayers.Remove(lootingPlayer);
         LootingPlayersCollectionView?.Refresh();
+        RefreshLootComparatorLogCounts();
     }
 
     private void RemoveVaultLogItemsForPlayer(string playerName)
@@ -660,7 +1217,18 @@ public class LoggingBindings : BaseViewModel
 
     public string StatusFilterSummary => BuildFilterSummary(LoggingTranslation.FilterStatus, CountSelectedFilters(IsShowingLost, IsShowingResolved, IsShowingDonated, IsShowingTrash), 4);
     public string TierFilterSummary => BuildFilterSummary(LoggingTranslation.FilterTier, CountSelectedFilters(IsShowingT1ToT3, IsShowingT4, IsShowingT5, IsShowingT6, IsShowingT7, IsShowingT8), 6);
-    public string TypeFilterSummary => BuildFilterSummary(LoggingTranslation.FilterType, CountSelectedFilters(IsShowingFood, IsShowingPotion, IsShowingBag, IsShowingCape, IsShowingMount, IsShowingOthers), 6);
+    public string TypeFilterSummary => BuildFilterSummary(LoggingTranslation.FilterType, CountSelectedFilters(IsShowingFood, IsShowingPotion, IsShowingBag, IsShowingCape, IsShowingWeapon, IsShowingArmor, IsShowingMount, IsShowingOthers), 8);
+    public string GuildFilterSummary => LootComparatorGuildFilters.Count <= 0
+        ? $"{LoggingTranslation.Guild}: {LoggingTranslation.FilterAll}"
+        : BuildFilterSummary(LoggingTranslation.Guild, LootComparatorGuildFilters.Count(filter => filter.IsSelected), LootComparatorGuildFilters.Count);
+    public string NotificationFilterSummary => BuildFilterSummary(LoggingTranslation.Filter, Filters.Count(filter => filter.IsSelected == true), Filters.Count);
+    public string TrackingSummary => BuildFilterSummary(LoggingTranslation.Tracking, CountSelectedFilters(IsTrackingPartyLootOnly, IsTrackingSilver, IsTrackingFame, IsTrackingMobLoot, IsTrackingKill), 5);
+    public int ChestLogCount => _chestLogSourceCount;
+    public int LootLogCount => _lootLogFileCount;
+    public string LootComparatorLogCountSummary => LocalizationController.Translation("LOOT_COMPARATOR_LOG_COUNT_SUMMARY",
+        ["CHEST_COUNT", "LOOT_COUNT"],
+        [ChestLogCount.ToString(CultureInfo.InvariantCulture), LootLogCount.ToString(CultureInfo.InvariantCulture)]);
+    public string LootComparatorLogCountTooltip => LocalizationController.Translation("LOOT_COMPARATOR_LOG_COUNT_TOOLTIP");
 
     private static string BuildFilterSummary(string filterName, int selectedCount, int totalCount)
     {
@@ -676,9 +1244,77 @@ public class LoggingBindings : BaseViewModel
         return $"{filterName}: {selectedText}";
     }
 
+    public void RefreshLootComparatorLogCounts()
+    {
+        OnPropertyChanged(nameof(ChestLogCount));
+        OnPropertyChanged(nameof(LootLogCount));
+        OnPropertyChanged(nameof(LootComparatorLogCountSummary));
+        OnPropertyChanged(nameof(LootComparatorLogCountTooltip));
+    }
+
+    private void ClearLootComparatorImportEventLine()
+    {
+        SetLootComparatorImportEventLine(string.Empty);
+    }
+
+    private void SetLootComparatorImportEventLine(string translationKey, string fileName)
+    {
+        var message = LocalizationController.Translation(translationKey,
+            ["FILE_NAME"],
+            [fileName]);
+
+        SetLootComparatorImportEventLine(message == translationKey ? $"{translationKey}: {fileName}" : message);
+    }
+
+    private void SetLootComparatorImportEventLine(string message)
+    {
+        LootComparatorImportEventLine = message;
+    }
+
     private static int CountSelectedFilters(params bool[] values)
     {
         return values.Count(value => value);
+    }
+
+    private void RefreshLootComparatorGuildFilters()
+    {
+        var previousSelections = LootComparatorGuildFilters
+            .GroupBy(filter => filter.GuildName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Last().IsSelected, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var filter in LootComparatorGuildFilters)
+        {
+            filter.PropertyChanged -= LootComparatorGuildFilterPropertyChanged;
+        }
+
+        LootComparatorGuildFilters.Clear();
+
+        var guildNames = LootingPlayers
+            .Select(player => player.PlayerGuild)
+            .Where(guildName => !string.IsNullOrWhiteSpace(guildName))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(guildName => guildName, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var guildName in guildNames)
+        {
+            var filter = new LootComparatorGuildFilter(guildName)
+            {
+                IsSelected = !previousSelections.TryGetValue(guildName, out var wasSelected) || wasSelected
+            };
+
+            filter.PropertyChanged += LootComparatorGuildFilterPropertyChanged;
+            LootComparatorGuildFilters.Add(filter);
+        }
+
+        OnPropertyChanged(nameof(GuildFilterSummary));
+    }
+
+    private void LootComparatorGuildFilterPropertyChanged(object sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(LootComparatorGuildFilter.IsSelected))
+        {
+            NotifyGuildFilterChanged();
+        }
     }
 
     private void NotifyStatusFilterChanged()
@@ -699,6 +1335,12 @@ public class LoggingBindings : BaseViewModel
         OnPropertyChanged(nameof(TypeFilterSummary));
     }
 
+    private void NotifyGuildFilterChanged()
+    {
+        _ = UpdateFilteredLootedItemsAsync();
+        OnPropertyChanged(nameof(GuildFilterSummary));
+    }
+
     private static readonly string[] SupportedFormats =
     [
         "MM/dd/yyyy HH:mm:ss",
@@ -706,6 +1348,60 @@ public class LoggingBindings : BaseViewModel
         "yyyy-MM-dd HH:mm:ss",
         "dd.MM.yyyy HH:mm:ss"
     ];
+
+    private sealed class LootComparisonResult
+    {
+        public Dictionary<LootedItem, LootedItemStatus> Statuses { get; } = [];
+        public List<LootComparisonAddition> Additions { get; } = [];
+    }
+
+    private sealed class LootComparisonAddition
+    {
+        public LootComparisonAddition(LootingPlayer lootingPlayer, LootedItem lootedItem, string playerName)
+        {
+            LootingPlayer = lootingPlayer;
+            LootedItem = lootedItem;
+            PlayerName = playerName;
+        }
+
+        public LootingPlayer LootingPlayer { get; }
+        public LootedItem LootedItem { get; }
+        public string PlayerName { get; }
+    }
+
+    private sealed class LootingPlayerSnapshot
+    {
+        public LootingPlayerSnapshot(LootingPlayer player, string playerName, List<LootedItem> lootedItems)
+        {
+            Player = player;
+            PlayerName = playerName;
+            LootedItems = lootedItems;
+        }
+
+        public LootingPlayer Player { get; }
+        public string PlayerName { get; }
+        public List<LootedItem> LootedItems { get; }
+    }
+
+    private readonly record struct LootItemKey(string PlayerName, int ItemIndex, int Quantity);
+
+    private sealed class LootItemKeyComparer : IEqualityComparer<LootItemKey>
+    {
+        public bool Equals(LootItemKey x, LootItemKey y)
+        {
+            return x.ItemIndex == y.ItemIndex
+                   && x.Quantity == y.Quantity
+                   && string.Equals(x.PlayerName, y.PlayerName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public int GetHashCode(LootItemKey obj)
+        {
+            return HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.PlayerName ?? string.Empty),
+                obj.ItemIndex,
+                obj.Quantity);
+        }
+    }
 
     private sealed class ImportedLootLogItem
     {
@@ -729,116 +1425,192 @@ public class LoggingBindings : BaseViewModel
         get => _lootingPlayers;
         set
         {
-            _lootingPlayers = value;
+            UnsubscribeLootingPlayers(_lootingPlayers);
+            _lootingPlayers = value ?? [];
+            SubscribeLootingPlayers(_lootingPlayers);
             OnPropertyChanged();
+            RefreshLootComparatorGuildFilters();
         }
     }
 
     public ListCollectionView LootingPlayersCollectionView
     {
-        get => _lootingPlayersCollectionView;
+        get;
         set
         {
-            _lootingPlayersCollectionView = value;
+            field = value;
             OnPropertyChanged();
         }
     }
 
     public ObservableCollection<VaultContainerLogItem> VaultLogItems
     {
-        get => _vaultLogItems;
+        get;
         set
         {
-            _vaultLogItems = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = [];
+
+    public string ChestLogText
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    } = string.Empty;
+
+    public string LootComparatorImportEventLine
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LootComparatorImportEventLineVisibility));
+        }
+    } = string.Empty;
+
+    public Visibility LootComparatorImportEventLineVisibility => string.IsNullOrWhiteSpace(LootComparatorImportEventLine) ? Visibility.Collapsed : Visibility.Visible;
 
     public ListCollectionView GameLoggingCollectionView
     {
-        get => _gameLoggingCollectionView;
+        get;
         set
         {
-            _gameLoggingCollectionView = value;
+            field = value;
             OnPropertyChanged();
         }
     }
 
     public ObservableCollection<TrackingNotification> TrackingNotifications
     {
-        get => _trackingNotifications;
+        get;
         set
         {
-            _trackingNotifications = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = new();
+
+    public LootLoggerStats LootLoggerStats
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+        }
+    } = new();
 
     public ListCollectionView TopLootersCollectionView
     {
-        get => _topLootersCollectionView;
+        get;
         set
         {
-            _topLootersCollectionView = value;
+            field = value;
             OnPropertyChanged();
         }
     }
 
     public ObservableCollection<TopLooterObject> TopLooters
     {
-        get => _topLooters;
+        get;
         set
         {
-            _topLooters = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = new();
 
     public bool IsTrackingSilver
     {
-        get => _isTrackingSilver;
+        get;
         set
         {
-            _isTrackingSilver = value;
+            field = value;
 
-            SettingsController.CurrentSettings.IsTrackingSilver = _isTrackingSilver;
+            SettingsController.CurrentSettings.IsTrackingSilver = field;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(TrackingSummary));
         }
     }
 
     public bool IsTrackingFame
     {
-        get => _isTrackingFame;
+        get;
         set
         {
-            _isTrackingFame = value;
+            field = value;
 
-            SettingsController.CurrentSettings.IsTrackingFame = _isTrackingFame;
+            SettingsController.CurrentSettings.IsTrackingFame = field;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(TrackingSummary));
         }
     }
 
     public bool IsTrackingMobLoot
     {
-        get => _isTrackingMobLoot;
+        get;
         set
         {
-            _isTrackingMobLoot = value;
+            field = value;
 
-            SettingsController.CurrentSettings.IsTrackingMobLoot = _isTrackingMobLoot;
+            SettingsController.CurrentSettings.IsTrackingMobLoot = field;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(TrackingSummary));
+        }
+    }
+
+    public bool IsTrackingPartyLootOnly
+    {
+        get;
+        set
+        {
+            field = value;
+
+            SettingsController.CurrentSettings.IsTrackingPartyLootOnly = field;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TrackingSummary));
+        }
+    }
+
+    public bool IsTrackingKill
+    {
+        get;
+        set
+        {
+            field = value;
+
+            SettingsController.CurrentSettings.IsTrackingKill = field;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TrackingSummary));
         }
     }
 
     public ObservableCollection<LoggingFilterObject> Filters
     {
-        get => _filters;
+        get;
         set
         {
-            _filters = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = new();
+
+    public ObservableCollection<LootComparatorGuildFilter> LootComparatorGuildFilters
+    {
+        get;
+        set
+        {
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GuildFilterSummary));
+        }
+    } = new();
 
     public bool IsShowingLost
     {
@@ -972,6 +1744,28 @@ public class LoggingBindings : BaseViewModel
         }
     }
 
+    public bool IsShowingWeapon
+    {
+        get => _isShowingWeapon;
+        set
+        {
+            _isShowingWeapon = value;
+            OnPropertyChanged();
+            NotifyTypeFilterChanged();
+        }
+    }
+
+    public bool IsShowingArmor
+    {
+        get => _isShowingArmor;
+        set
+        {
+            _isShowingArmor = value;
+            OnPropertyChanged();
+            NotifyTypeFilterChanged();
+        }
+    }
+
     public bool IsShowingFood
     {
         get => _isShowingFood;
@@ -1018,25 +1812,40 @@ public class LoggingBindings : BaseViewModel
 
     public bool IsAllButtonsEnabled
     {
-        get => _isAllButtonsEnabled;
+        get;
         set
         {
-            _isAllButtonsEnabled = value;
+            field = value;
+            OnPropertyChanged();
+        }
+    } = true;
+
+    public bool IsCompareButtonEnabled
+    {
+        get => _isCompareButtonEnabled;
+        set
+        {
+            if (_isCompareButtonEnabled == value)
+            {
+                return;
+            }
+
+            _isCompareButtonEnabled = value;
             OnPropertyChanged();
         }
     }
 
     public LoggingTranslation Translation
     {
-        get => _translation;
+        get;
         set
         {
-            _translation = value;
+            field = value;
             OnPropertyChanged();
         }
-    }
+    } = new();
 
-    public ICommand RemoveLootingPlayerCommand => _removeLootingPlayerCommand ??= new CommandHandler(RemoveLootingPlayer, true);
+    public ICommand RemoveLootingPlayerCommand => field ??= new CommandHandler(RemoveLootingPlayer, true);
 
     #endregion
 
@@ -1044,28 +1853,24 @@ public class LoggingBindings : BaseViewModel
 
     public async Task UpdateFilteredLootedItemsAsync()
     {
-        if (LootingPlayers is not { Count: > 0 } || LootingPlayersCollectionView == null)
+        if (LootingPlayers is not { Count: > 0 })
         {
             return;
         }
 
-        _cancellationTokenSource = new CancellationTokenSource();
+        _cancellationTokenSource.Cancel();
+        var cancellationTokenSource = new CancellationTokenSource();
+        _cancellationTokenSource = cancellationTokenSource;
 
         try
         {
-            await Task.Run(ParallelLootedItemsFilterProcess, _cancellationTokenSource.Token);
-
-            LootingPlayersCollectionView.Filter = item =>
+            await Task.Run(() => ParallelLootedItemsFilterProcess(cancellationTokenSource.Token), cancellationTokenSource.Token);
+            if (cancellationTokenSource.IsCancellationRequested)
             {
-                if (item is LootingPlayer lootingPlayer)
-                {
-                    return lootingPlayer.LootingPlayerVisibility == Visibility.Visible;
-                }
+                return;
+            }
 
-                return false;
-            };
-
-            LootingPlayersCollectionView.CustomSort = new LootingPlayerComparer();
+            ApplyLootingPlayersCollectionViewFilter();
         }
         catch (TaskCanceledException)
         {
@@ -1073,25 +1878,82 @@ public class LoggingBindings : BaseViewModel
         }
     }
 
+    private void ApplyLootComparatorFilters()
+    {
+        if (LootingPlayers is not { Count: > 0 })
+        {
+            return;
+        }
+
+        _cancellationTokenSource.Cancel();
+        _cancellationTokenSource = new CancellationTokenSource();
+        ParallelLootedItemsFilterProcess();
+        ApplyLootingPlayersCollectionViewFilter();
+    }
+
+    private void ApplyLootingPlayersCollectionViewFilter()
+    {
+        if (LootingPlayersCollectionView == null)
+        {
+            return;
+        }
+
+        LootingPlayersCollectionView.Filter = item =>
+        {
+            if (item is LootingPlayer lootingPlayer)
+            {
+                return lootingPlayer.LootingPlayerVisibility == Visibility.Visible;
+            }
+
+            return false;
+        };
+
+        LootingPlayersCollectionView.CustomSort = new LootingPlayerComparer();
+        LootingPlayersCollectionView.Refresh();
+    }
+
     public void ParallelLootedItemsFilterProcess()
     {
+        ParallelLootedItemsFilterProcess(_cancellationTokenSource.Token);
+    }
+
+    private void ParallelLootedItemsFilterProcess(CancellationToken cancellationToken)
+    {
         var partitioner = Partitioner.Create(LootingPlayers, EnumerablePartitionerOptions.NoBuffering);
+        var guildFilters = LootComparatorGuildFilters.ToList();
+        var selectedGuilds = guildFilters
+            .Where(filter => filter.IsSelected)
+            .Select(filter => filter.GuildName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var isGuildFilterRestricted = guildFilters.Count > 0 && selectedGuilds.Count < guildFilters.Count;
 
         Parallel.ForEach(partitioner, (lootingPlayer, state) =>
         {
-            if (_cancellationTokenSource.Token.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested)
             {
                 state.Stop();
+                return;
             }
 
-            var itemsToProcess = lootingPlayer.LootedItems.ToList();
+            var itemsToProcess = lootingPlayer.GetLootedItemsSnapshot();
+            var hasVisibleItems = false;
 
             foreach (var lootedItem in itemsToProcess)
             {
-                lootedItem.Visibility = Filter(lootedItem) ? Visibility.Visible : Visibility.Collapsed;
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    state.Stop();
+                    return;
+                }
+
+                var visibility = Filter(lootedItem, lootingPlayer, isGuildFilterRestricted, selectedGuilds)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
+                lootedItem.Visibility = visibility;
+                hasVisibleItems |= visibility == Visibility.Visible;
             }
 
-            var hasVisibleItems = itemsToProcess.Any(item => item.Visibility == Visibility.Visible);
             lootingPlayer.LootingPlayerVisibility = hasVisibleItems ? Visibility.Visible : Visibility.Collapsed;
         });
     }
@@ -1100,11 +1962,12 @@ public class LoggingBindings : BaseViewModel
     {
         foreach (LootingPlayer lootingPlayer in lootingPlayers)
         {
-            if (lootingPlayer.LootedItems.Count > 0 && lootingPlayer.LootedItems.All(x => x.Visibility != Visibility.Visible))
+            var lootedItems = lootingPlayer.GetLootedItemsSnapshot();
+            if (lootedItems.Count > 0 && lootedItems.All(x => x.Visibility != Visibility.Visible))
             {
                 lootingPlayer.LootingPlayerVisibility = Visibility.Collapsed;
             }
-            else if (lootingPlayer.LootedItems.Count <= 0)
+            else if (lootedItems.Count <= 0)
             {
                 lootingPlayer.LootingPlayerVisibility = Visibility.Collapsed;
             }
@@ -1115,48 +1978,66 @@ public class LoggingBindings : BaseViewModel
         }
     }
 
-    private bool Filter(LootedItem lootedItem)
+    private bool Filter(LootedItem lootedItem, LootingPlayer lootingPlayer, bool isGuildFilterRestricted, IReadOnlySet<string> selectedGuilds)
     {
-        bool isStatusOkay = false;
-        bool isTierOkay = false;
-        bool isTypeOkay = false;
-
-        if (IsStatusOkay(lootedItem))
-        {
-            isStatusOkay = true;
-        }
-
-        if (IsTierOkay(lootedItem))
-        {
-            isTierOkay = true;
-        }
-
-        if (IsTypeOkay(lootedItem))
-        {
-            isTypeOkay = true;
-        }
-
-        return isStatusOkay && isTierOkay && isTypeOkay;
+        var item = lootedItem.Item;
+        return IsStatusOkay(lootedItem)
+               && IsTierOkay(item)
+               && IsTypeOkay(item)
+               && IsGuildOkay(lootingPlayer, isGuildFilterRestricted, selectedGuilds);
     }
 
     private bool IsStatusOkay(LootedItem lootedItem)
     {
-        if (_isShowingLost && lootedItem.Status == LootedItemStatus.Lost)
+        if (lootedItem.IsTrash && !_isShowingTrash)
+        {
+            return false;
+        }
+
+        return lootedItem.Status switch
+        {
+            LootedItemStatus.Lost => _isShowingLost,
+            LootedItemStatus.Resolved => _isShowingResolved,
+            LootedItemStatus.Donated => _isShowingDonated,
+            LootedItemStatus.Unknown => true,
+            LootedItemStatus.Ignored => true,
+            _ => true
+        };
+    }
+
+    private bool IsTierOkay(Item item)
+    {
+        if (item is null)
+        {
+            return _isShowingOthers;
+        }
+
+        if (_isShowingT1ToT3 && item.Tier is >= 1 and <= 3)
         {
             return true;
         }
 
-        if (_isShowingResolved && lootedItem.Status == LootedItemStatus.Resolved)
+        if (_isShowingT4 && item.Tier == 4)
         {
             return true;
         }
 
-        if (_isShowingDonated && lootedItem.Status == LootedItemStatus.Donated)
+        if (_isShowingT5 && item.Tier == 5)
         {
             return true;
         }
 
-        if (lootedItem.Status == LootedItemStatus.Unknown)
+        if (_isShowingT6 && item.Tier == 6)
+        {
+            return true;
+        }
+
+        if (_isShowingT7 && item.Tier == 7)
+        {
+            return true;
+        }
+
+        if (_isShowingT8 && item.Tier == 8)
         {
             return true;
         }
@@ -1164,50 +2045,16 @@ public class LoggingBindings : BaseViewModel
         return false;
     }
 
-    private bool IsTierOkay(LootedItem lootedItem)
+    private bool IsTypeOkay(Item item)
     {
-        if (_isShowingT1ToT3 && lootedItem.Item.Tier is >= 1 and <= 3)
+        var itemInformation = item?.FullItemInformation;
+        if (itemInformation == null)
         {
-            return true;
+            return _isShowingOthers;
         }
 
-        if (_isShowingT4 && lootedItem.Item.Tier == 4)
-        {
-            return true;
-        }
-
-        if (_isShowingT5 && lootedItem.Item.Tier == 5)
-        {
-            return true;
-        }
-
-        if (_isShowingT6 && lootedItem.Item.Tier == 6)
-        {
-            return true;
-        }
-
-        if (_isShowingT7 && lootedItem.Item.Tier == 7)
-        {
-            return true;
-        }
-
-        if (_isShowingT8 && lootedItem.Item.Tier == 8)
-        {
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool IsTypeOkay(LootedItem lootedItem)
-    {
-        var cat = lootedItem.Item.FullItemInformation.ShopCategory;
-        var sub1 = lootedItem.Item.FullItemInformation.ShopSubCategory1;
-
-        if (cat is "armors" or "weapons" or "head" or "shoes" or "gathering" or "offhands")
-        {
-            return true;
-        }
+        var cat = itemInformation.ShopCategory;
+        var sub1 = itemInformation.ShopSubCategory1;
 
         if (_isShowingFood && cat == "consumables" && sub1 is "food" or "tomes")
         {
@@ -1220,6 +2067,16 @@ public class LoggingBindings : BaseViewModel
         }
 
         if (_isShowingMount && cat is "mounts" or "raremounts" or "battle_mount")
+        {
+            return true;
+        }
+
+        if (_isShowingWeapon && cat is "weapons" or "offhands")
+        {
+            return true;
+        }
+
+        if (_isShowingArmor && cat is "armors" or "head" or "shoes" or "gathering")
         {
             return true;
         }
@@ -1242,12 +2099,18 @@ public class LoggingBindings : BaseViewModel
             return true;
         }
 
-        if (_isShowingTrash && lootedItem.IsTrash)
+        return false;
+    }
+
+    private static bool IsGuildOkay(LootingPlayer lootingPlayer, bool isGuildFilterRestricted, IReadOnlySet<string> selectedGuilds)
+    {
+        if (!isGuildFilterRestricted)
         {
             return true;
         }
 
-        return false;
+        return !string.IsNullOrWhiteSpace(lootingPlayer.PlayerGuild)
+               && selectedGuilds.Contains(lootingPlayer.PlayerGuild);
     }
 
     #endregion

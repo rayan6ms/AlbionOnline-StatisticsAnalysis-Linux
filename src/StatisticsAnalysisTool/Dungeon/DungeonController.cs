@@ -15,7 +15,6 @@ using StatisticsAnalysisTool.Views;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -659,12 +658,7 @@ public sealed class DungeonController
 
     public async Task AddNewLocalPlayerLootOnCurrentDungeonAsync(int containerSlot, Guid containerGuid, Guid userInteractGuid)
     {
-        if (_trackingController.EntityController.LocalUserData.InteractGuid != userInteractGuid)
-        {
-            return;
-        }
-
-        if (_currentItemContainer?.ContainerGuid != containerGuid)
+        if (!IsLocalPlayerCurrentContainerLoot(containerGuid, userInteractGuid))
         {
             return;
         }
@@ -678,6 +672,56 @@ public sealed class DungeonController
         }
 
         await AddLocalPlayerLootedItemToCurrentDungeonAsync(lootedItem);
+    }
+
+    public async Task AddNewLocalPlayerLootOnCurrentDungeonAsync(IReadOnlyCollection<long> itemObjectIds, Guid containerGuid, Guid userInteractGuid)
+    {
+        if (itemObjectIds?.Count <= 0 || !IsLocalPlayerCurrentContainerLoot(containerGuid, userInteractGuid))
+        {
+            return;
+        }
+
+        var currentContainerItemIds = GetCurrentContainerItemObjectIds();
+        foreach (var itemObjectId in itemObjectIds.Distinct())
+        {
+            if (!currentContainerItemIds.Contains(itemObjectId))
+            {
+                continue;
+            }
+
+            var lootedItem = _discoveredLoot.FirstOrDefault(x => x.ObjectId == itemObjectId);
+            if (lootedItem == null)
+            {
+                continue;
+            }
+
+            await AddLocalPlayerLootedItemToCurrentDungeonAsync(lootedItem);
+        }
+    }
+
+    private bool IsLocalPlayerCurrentContainerLoot(Guid containerGuid, Guid userInteractGuid)
+    {
+        if (_trackingController.EntityController.LocalUserData.InteractGuid != userInteractGuid)
+        {
+            return false;
+        }
+
+        if (_currentItemContainer?.ContainerGuid != containerGuid)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private HashSet<long> GetCurrentContainerItemObjectIds()
+    {
+        if (_currentItemContainer?.SlotItemIds?.Count is null or <= 0)
+        {
+            return [];
+        }
+
+        return _currentItemContainer.SlotItemIds.ToHashSet();
     }
 
     private long GetItemObjectIdFromContainer(int containerSlot)
@@ -830,13 +874,18 @@ public sealed class DungeonController
             }
         }
 
+        _mainWindowViewModel.DungeonBindings.Dungeons.Clear();
         _mainWindowViewModel.DungeonBindings.Dungeons.AddRange(dungeonsToAdd.OrderBy(x => x?.EnterDungeonFirstTime).ToList());
         _mainWindowViewModel.DungeonBindings.InitListCollectionView();
     }
 
     public async Task SaveInFileAsync()
     {
-        DirectoryController.CreateDirectoryWhenNotExists(AppDataPaths.UserDataDirectory);
+        if (!AppDataPaths.TryEnsureUserDataDirectory())
+        {
+            return;
+        }
+
         var toSaveDungeons = _mainWindowViewModel.DungeonBindings.Dungeons.Select(DungeonMapping.Mapping).ToList();
         await FileController.SaveAsync(toSaveDungeons, AppDataPaths.UserDataFile(Settings.Default.DungeonRunsFileName));
         Log.Information("Dungeons saved");

@@ -1,5 +1,6 @@
 using Serilog;
 using StatisticsAnalysisTool.Common;
+using StatisticsAnalysisTool.DamageMeter;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.GameFileData;
 using StatisticsAnalysisTool.Network.Manager;
@@ -18,6 +19,7 @@ namespace StatisticsAnalysisTool.Cluster;
 public sealed class ClusterController(TrackingController trackingController, MainWindowViewModel mainWindowViewModel)
 {
     private const int MaxEnteredCluster = 1000;
+    private string _snapshotLocationBeforeClusterChange = string.Empty;
 
     public static ClusterInfo CurrentCluster { get; } = new();
 
@@ -39,6 +41,13 @@ public sealed class ClusterController(TrackingController trackingController, Mai
 
     public event Action<ClusterInfo> OnChangeCluster;
 
+    public void BeginClusterChange()
+    {
+        trackingController.CombatController.CombatEventTracker.OnClusterChanged();
+        trackingController.OpenWorldController.ResetRuntimeTracking();
+        Log.Debug("Cluster change started; combat mob cache and Open World runtime tracking reset");
+    }
+
     public void ChangeClusterInformation(MapType mapType, Guid? mapGuid, string clusterIndex, string instanceName, string worldMapDataType, byte[] dungeonInformation, string mainClusterIndex)
     {
         CurrentCluster.ClusterInfoFullyAvailable = false;
@@ -47,9 +56,11 @@ public sealed class ClusterController(TrackingController trackingController, Mai
 
     public void SetJoinClusterInformation(string index, string sourceClusterIndex, Guid? mapGuid, MapType mapType)
     {
+        _snapshotLocationBeforeClusterChange = DamageMeterSnapshotLocationResolver.Resolve(CurrentCluster);
         CurrentCluster.SetJoinClusterInfo(index, sourceClusterIndex, mapGuid, mapType);
         CurrentCluster.Entered = DateTime.UtcNow;
         CurrentCluster.ClusterInfoFullyAvailable = true;
+        mainWindowViewModel.MainStatusBindings.SetLocation(GetClusterDisplayName(CurrentCluster));
 
         if (trackingController.IsTrackingAllowedByMainCharacter())
         {
@@ -62,7 +73,10 @@ public sealed class ClusterController(TrackingController trackingController, Mai
     public void SetAndResetValues(ClusterInfo currentCluster)
     {
         trackingController.TradeController.ResetCraftingBuildingInfo();
-        mainWindowViewModel.DamageMeterBindings.GetSnapshot(mainWindowViewModel.DamageMeterBindings.IsSnapshotAfterMapChangeActive);
+        mainWindowViewModel.DamageMeterBindings.GetSnapshot(
+            mainWindowViewModel.DamageMeterBindings.IsSnapshotAfterMapChangeActive,
+            _snapshotLocationBeforeClusterChange,
+            true);
         trackingController.CombatController.ResetDamageMeterByClusterChange();
         trackingController.VaultController.ResetDiscoveredItems();
         trackingController.VaultController.ResetInternalVaultContainer();
@@ -71,6 +85,7 @@ public sealed class ClusterController(TrackingController trackingController, Mai
         trackingController.TreasureController.UpdateLootedChestsDashboardUi();
         trackingController.LootController.ResetLocalPlayerDiscoveredLoot();
         trackingController.LootController.ResetIdentifiedBodies();
+        _ = trackingController.OpenWorldController.SaveOnClusterChangedAsync();
         _ = trackingController.TradeController.RemoveTradesByDaysInSettingsAsync();
         _ = trackingController.GatheringController.SetGatheredResourcesClosedAsync();
         trackingController.PartyController.UpdateIsPlayerInspectedToFalse();
@@ -88,6 +103,21 @@ public sealed class ClusterController(TrackingController trackingController, Mai
         string islandName = !string.IsNullOrEmpty(instanceName) ? $"({instanceName})" : string.Empty;
 
         return $"{currentMapName} {islandName}";
+    }
+
+    public static string GetCurrentClusterDisplayName()
+    {
+        return GetClusterDisplayName(CurrentCluster);
+    }
+
+    public static string GetClusterDisplayName(ClusterInfo clusterInfo)
+    {
+        if (clusterInfo == null)
+        {
+            return string.Empty;
+        }
+
+        return ComposingMapInfoString(clusterInfo.Index, clusterInfo.MapType, clusterInfo.InstanceName).Trim();
     }
 
     #region Cluster history
@@ -187,7 +217,10 @@ public sealed class ClusterController(TrackingController trackingController, Mai
 
     public async Task SaveInFileAsync()
     {
-        DirectoryController.CreateDirectoryWhenNotExists(AppDataPaths.UserDataDirectory);
+        if (!AppDataPaths.TryEnsureUserDataDirectory())
+        {
+            return;
+        }
 
         var clusterHistoryToSave = mainWindowViewModel.EnteredCluster
             .Take(MaxEnteredCluster)

@@ -7,6 +7,7 @@ using StatisticsAnalysisTool.Alert;
 using StatisticsAnalysisTool.Cluster;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
+using StatisticsAnalysisTool.Crafting;
 using StatisticsAnalysisTool.DamageMeter;
 using StatisticsAnalysisTool.Dungeon;
 using StatisticsAnalysisTool.Enumerations;
@@ -18,7 +19,9 @@ using StatisticsAnalysisTool.Models;
 using StatisticsAnalysisTool.Models.BindingModel;
 using StatisticsAnalysisTool.Models.NetworkModel;
 using StatisticsAnalysisTool.Models.TranslationModel;
+using StatisticsAnalysisTool.Network;
 using StatisticsAnalysisTool.Network.Manager;
+using StatisticsAnalysisTool.OpenWorld;
 using StatisticsAnalysisTool.Party;
 using StatisticsAnalysisTool.Properties;
 using StatisticsAnalysisTool.StorageHistory;
@@ -28,7 +31,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -108,6 +110,7 @@ public class MainWindowViewModel : BaseViewModel
     private UserTrackingBindings _userTrackingBindings = new();
     private Visibility _debugModeVisibility = Visibility.Collapsed;
     private TrackingActivityBindings _trackingActivityBindings = new();
+    private MainStatusBindings _mainStatusBindings = new();
     private TradeMonitoringBindings _tradeMonitoringBindings = new();
     private DungeonBindings _dungeonBindings = new();
     private DamageMeterBindings _damageMeterBindings = new();
@@ -115,25 +118,29 @@ public class MainWindowViewModel : BaseViewModel
     private LoggingBindings _loggingBindings = new();
     private PlayerInformationBindings _playerInformationBindings = new();
     private GatheringBindings _gatheringBindings = new();
+    private OpenWorldBindings _openWorldBindings = new();
+    private CraftingBindings _craftingBindings = new();
     private Visibility _dashboardTabVisibility = Visibility.Visible;
     private Visibility _itemSearchTabVisibility = Visibility.Visible;
     private Visibility _loggingTabVisibility = Visibility.Visible;
     private Visibility _dungeonsTabVisibility = Visibility.Visible;
     private Visibility _damageMeterTabVisibility = Visibility.Visible;
     private Visibility _tradeMonitoringTabVisibility = Visibility.Visible;
+    private Visibility _openWorldTabVisibility = Visibility.Visible;
     private Visibility _gatheringTabVisibility = Visibility.Visible;
+    private Visibility _craftingTabVisibility = Visibility.Visible;
     private Visibility _partyTabVisibility = Visibility.Visible;
     private Visibility _storageHistoryTabVisibility = Visibility.Visible;
     private Visibility _mapHistoryTabVisibility = Visibility.Visible;
     private Visibility _playerInformationTabVisibility = Visibility.Visible;
     private Visibility _guildTabVisibility = Visibility.Visible;
+    private bool _isNavigationMenuOpen = true;
     private Visibility _toolTaskFrontViewVisibility = Visibility.Collapsed;
     private Visibility _statsDropDownVisibility = Visibility.Collapsed;
     private double _toolTaskProgressBarValue;
     private string _toolTaskCurrentTaskName;
     private GuildBindings _guildBindings = new();
     private PartyBindings _partyBindings = new();
-    private string _serverTypeText;
     private bool _isDataLoaded;
     private bool _isCloseButtonActive;
     private Visibility _loadIconVisibility = Visibility.Collapsed;
@@ -141,6 +148,7 @@ public class MainWindowViewModel : BaseViewModel
     public MainWindowViewModel()
     {
         UpgradeSettings();
+        RegisterServerDetectionEvents();
         SetUiElements();
         InitDashboardChart();
         Translation = new MainWindowTranslation();
@@ -148,54 +156,92 @@ public class MainWindowViewModel : BaseViewModel
 
     private void InitDashboardChart()
     {
-        DashboardChartRanges = new ObservableCollection<DashboardChartRangeOption>(DashboardChartRangeOption.CreateDefault());
-        SelectedDashboardChartRange = DashboardChartRanges.FirstOrDefault();
+        RefreshDashboardChartTranslations();
+    }
 
-        DashboardChartSeriesFilters =
+    public void RefreshLocalization()
+    {
+        Translation = new MainWindowTranslation();
+        UpdateServerStatus();
+        RefreshDashboardChartTranslations();
+        RefreshItemCategoryTranslations();
+        TradeMonitoringBindings.RefreshLocalization();
+        OpenWorldBindings.UpdateStats();
+        RefreshTrackingActivityText();
+        MainStatusBindings.RefreshLocalization();
+    }
+
+    private void RefreshDashboardChartTranslations()
+    {
+        var selectedDashboardChartRange = SelectedDashboardChartRange;
+        var selectedDashboardChartSeriesFilters = DashboardChartSeriesFilters.ToDictionary(x => x.ValueType, x => x.IsSelected);
+
+        DashboardChartRanges = new ObservableCollection<DashboardChartRangeOption>(DashboardChartRangeOption.CreateDefault());
+        SelectedDashboardChartRange = selectedDashboardChartRange is null
+            ? DashboardChartRanges.FirstOrDefault()
+            : DashboardChartRanges.FirstOrDefault(x => x.BucketCount == selectedDashboardChartRange.BucketCount
+                                                       && x.UseHourlyValues == selectedDashboardChartRange.UseHourlyValues)
+              ?? DashboardChartRanges.FirstOrDefault();
+
+        DashboardChartSeriesFilters = new ObservableCollection<DashboardChartSeriesFilter>(CreateDashboardChartSeriesFilters(selectedDashboardChartSeriesFilters));
+    }
+
+    private static IEnumerable<DashboardChartSeriesFilter> CreateDashboardChartSeriesFilters(IReadOnlyDictionary<ValueType, bool> selectedFilters)
+    {
+        return
         [
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.Fame,
-                Name = DashboardBindings.TranslationFame,
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.Fame)
-            },
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.Silver,
-                Name = DashboardBindings.TranslationSilver,
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.Silver)
-            },
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.ReSpec,
-                Name = DashboardBindings.TranslationReSpec,
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.ReSpec)
-            },
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.FactionFame,
-                Name = $"{DashboardBindings.TranslationFaction} {DashboardBindings.TranslationFame}",
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.FactionFame)
-            },
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.FactionPoints,
-                Name = DashboardBindings.TranslationFactionPoints,
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.FactionPoints)
-            },
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.Might,
-                Name = DashboardBindings.TranslationMight,
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.Might)
-            },
-            new DashboardChartSeriesFilter()
-            {
-                ValueType = ValueType.Favor,
-                Name = DashboardBindings.TranslationFavor,
-                Brush = DashboardChartSeriesFilter.GetBrush(ValueType.Favor)
-            }
+            CreateDashboardChartSeriesFilter(ValueType.Fame, DashboardBindings.TranslationFame, selectedFilters),
+            CreateDashboardChartSeriesFilter(ValueType.Silver, DashboardBindings.TranslationSilver, selectedFilters),
+            CreateDashboardChartSeriesFilter(ValueType.ReSpec, DashboardBindings.TranslationReSpec, selectedFilters),
+            CreateDashboardChartSeriesFilter(ValueType.FactionFame, $"{DashboardBindings.TranslationFaction} {DashboardBindings.TranslationFame}", selectedFilters),
+            CreateDashboardChartSeriesFilter(ValueType.FactionPoints, DashboardBindings.TranslationFactionPoints, selectedFilters),
+            CreateDashboardChartSeriesFilter(ValueType.Might, DashboardBindings.TranslationMight, selectedFilters),
+            CreateDashboardChartSeriesFilter(ValueType.Favor, DashboardBindings.TranslationFavor, selectedFilters)
         ];
+    }
+
+    private static DashboardChartSeriesFilter CreateDashboardChartSeriesFilter(ValueType valueType, string name, IReadOnlyDictionary<ValueType, bool> selectedFilters)
+    {
+        return new DashboardChartSeriesFilter()
+        {
+            ValueType = valueType,
+            Name = name,
+            Brush = DashboardChartSeriesFilter.GetBrush(valueType),
+            IsSelected = !selectedFilters.TryGetValue(valueType, out var isSelected) || isSelected
+        };
+    }
+
+    private void RefreshItemCategoryTranslations()
+    {
+        var selectedCategoryId = SelectedItemShopCategory?.Id;
+        var selectedSubCategory1Id = SelectedItemShopSubCategory1?.Id;
+        var selectedSubCategory2Id = SelectedItemShopSubCategory2?.Id;
+        var selectedSubCategory3Id = SelectedItemShopSubCategory3?.Id;
+
+        LoadCategoriesToDropdown();
+
+        SelectedItemShopCategory = FindCategoryDropdownItem(ItemShopCategories, selectedCategoryId);
+        SelectedItemShopSubCategory1 = FindCategoryDropdownItem(ItemSubCategories1, selectedSubCategory1Id);
+        SelectedItemShopSubCategory2 = FindCategoryDropdownItem(ItemSubCategories2, selectedSubCategory2Id);
+        SelectedItemShopSubCategory3 = FindCategoryDropdownItem(ItemSubCategories3, selectedSubCategory3Id);
+    }
+
+    private static CategoryDropdownItem FindCategoryDropdownItem(IEnumerable<CategoryDropdownItem> items, string id)
+    {
+        return string.IsNullOrWhiteSpace(id)
+            ? null
+            : items.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void RefreshTrackingActivityText()
+    {
+        TrackingActivityBindings.TrackingActiveText = TrackingActivityBindings.TrackingActivityType switch
+        {
+            TrackingIconType.Partially => MainWindowTranslation.TrackingIsPartiallyActive,
+            TrackingIconType.On => MainWindowTranslation.TrackingIsActive,
+            TrackingIconType.Off => MainWindowTranslation.TrackingIsNotActive,
+            _ => TrackingActivityBindings.TrackingActiveText
+        };
     }
 
     public void SetUiElements()
@@ -221,6 +267,7 @@ public class MainWindowViewModel : BaseViewModel
         UserTrackingBindings.AllianceInformationVisibility = Visibility.Hidden;
         UserTrackingBindings.CurrentMapInfoBinding.CurrentMapInformationVisibility = Visibility.Hidden;
 
+        IsNavigationMenuOpen = SettingsController.CurrentSettings.IsNavigationMenuOpen;
         IsTrackingResetByMapChangeActive = SettingsController.CurrentSettings.IsTrackingResetByMapChangeActive;
 
         // Dungeons
@@ -332,13 +379,11 @@ public class MainWindowViewModel : BaseViewModel
         IsItemSearchCheckboxesEnabled = false;
         IsFilterResetEnabled = false;
 
-        UpdateServerTypeLabel();
-
-        await ItemController.SetFavoriteItemsFromLocalFileAsync();
+        UpdateServerStatus();
 
         ItemsView = new ListCollectionView(ItemController.Items);
         InitAlerts();
-        await EstimatedMarketValueController.SetAllEstimatedMarketValuesToItemsAsync();
+        await LoadUserDataForActiveServerAsync();
         LoggingBindings.Init();
 
         LoadIconVisibility = Visibility.Hidden;
@@ -394,15 +439,76 @@ public class MainWindowViewModel : BaseViewModel
 
     #region Ui utility methods
 
-    public void UpdateServerTypeLabel()
+    public void UpdateServerStatus()
     {
-        ServerTypeText = SettingsController.CurrentSettings.ServerLocation switch
+        var currentServerLocation = GetCurrentServerLocation();
+        MainStatusBindings.SetServerLocation(currentServerLocation);
+    }
+
+    public async Task LoadUserDataForActiveServerAsync()
+    {
+        if (!AppDataPaths.IsUserDataAvailable)
         {
-            ServerLocation.Asia => LocalizationController.Translation("ASIA_SERVER"),
-            ServerLocation.America => LocalizationController.Translation("AMERICA_SERVER"),
-            ServerLocation.Europe => LocalizationController.Translation("EUROPE_SERVER"),
-            _ => LocalizationController.Translation("UNKNOWN_SERVER")
-        };
+            Log.Debug("Skipped Albion user data load because no Albion server is active. Server={Server}, Directory={Directory}", AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory);
+            return;
+        }
+
+        Log.Information("Loading Albion user data. Server={Server}, Directory={Directory}", AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory);
+
+        ResetItemUserDataState();
+        await ItemController.SetFavoriteItemsFromLocalFileAsync();
+
+        AlertManager?.StopAllAlerts();
+        InitAlerts();
+
+        if (ServiceLocator.IsServiceInDictionary<TrackingController>())
+        {
+            await ServiceLocator.Resolve<TrackingController>().LoadDataAsync();
+        }
+
+        await EstimatedMarketValueController.SetAllEstimatedMarketValuesToItemsAsync();
+        ItemsView?.Refresh();
+        Log.Information("Albion user data loaded. Server={Server}, Directory={Directory}", AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory);
+    }
+
+    private void ResetItemUserDataState()
+    {
+        foreach (var item in ItemController.Items ?? [])
+        {
+            item.IsFavorite = false;
+            item.IsAlertActive = false;
+        }
+    }
+
+    private void RegisterServerDetectionEvents()
+    {
+        if (!ServiceLocator.IsServiceInDictionary<AlbionServerDetectionService>())
+        {
+            return;
+        }
+
+        ServiceLocator.Resolve<AlbionServerDetectionService>().ServerChanged += AlbionServerDetectionService_ServerChanged;
+    }
+
+    private void AlbionServerDetectionService_ServerChanged(object sender, AlbionServerChangedEventArgs e)
+    {
+        if (Application.Current?.Dispatcher?.CheckAccess() == true)
+        {
+            UpdateServerStatus();
+            return;
+        }
+
+        _ = Application.Current?.Dispatcher?.BeginInvoke(UpdateServerStatus);
+    }
+
+    private static ServerLocation GetCurrentServerLocation()
+    {
+        if (!ServiceLocator.IsServiceInDictionary<AlbionServerDetectionService>())
+        {
+            return ServerLocation.Unknown;
+        }
+
+        return ServiceLocator.Resolve<AlbionServerDetectionService>().CurrentServerLocation;
     }
 
     public static void OpenItemWindow(Item item)
@@ -447,7 +553,35 @@ public class MainWindowViewModel : BaseViewModel
             try
             {
                 var trackingController = ServiceLocator.Resolve<TrackingController>();
-                File.WriteAllText(dialog.FileName, trackingController?.LootController?.GetLootLoggerObjectsAsCsv());
+                ExportFileWriter.WriteText(
+                    dialog.FileName,
+                    trackingController?.LootController?.GetLootLoggerObjectsAsCsv());
+            }
+            catch (Exception e)
+            {
+                Log.Error(e, "{message}", MethodBase.GetCurrentMethod()?.DeclaringType);
+            }
+        }
+    }
+
+    public void ExportLootToJsonFile()
+    {
+        var dialog = new SaveFileDialog
+        {
+            FileName = $"log-{DateTime.UtcNow:yyyy-MM-dd-hh-mm-ss}utc",
+            DefaultExt = ".json",
+            Filter = "JSON documents (.json)|*.json"
+        };
+
+        var result = dialog.ShowDialog();
+        if (result == true)
+        {
+            try
+            {
+                var trackingController = ServiceLocator.Resolve<TrackingController>();
+                ExportFileWriter.WriteText(
+                    dialog.FileName,
+                    trackingController?.LootController?.GetLootLoggerObjectsAsJson());
             }
             catch (Exception e)
             {
@@ -673,6 +807,26 @@ public class MainWindowViewModel : BaseViewModel
         }
     }
 
+    public OpenWorldBindings OpenWorldBindings
+    {
+        get => _openWorldBindings;
+        set
+        {
+            _openWorldBindings = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public CraftingBindings CraftingBindings
+    {
+        get => _craftingBindings;
+        set
+        {
+            _craftingBindings = value;
+            OnPropertyChanged();
+        }
+    }
+
     public UserTrackingBindings UserTrackingBindings
     {
         get => _userTrackingBindings;
@@ -780,7 +934,9 @@ public class MainWindowViewModel : BaseViewModel
         set
         {
             _isTrackingActive = value;
-            var trackingController = ServiceLocator.Resolve<TrackingController>();
+            var trackingController = ServiceLocator.IsServiceInDictionary<TrackingController>()
+                ? ServiceLocator.Resolve<TrackingController>()
+                : null;
 
             switch (_isTrackingActive)
             {
@@ -795,6 +951,7 @@ public class MainWindowViewModel : BaseViewModel
                 case false:
                     TrackingActivityBindings.TrackingActiveText = MainWindowTranslation.TrackingIsNotActive;
                     TrackingActivityBindings.TrackingActivityType = TrackingIconType.Off;
+                    MainStatusBindings.ResetGameSession();
                     break;
             }
 
@@ -808,6 +965,16 @@ public class MainWindowViewModel : BaseViewModel
         set
         {
             _trackingActivityBindings = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public MainStatusBindings MainStatusBindings
+    {
+        get => _mainStatusBindings;
+        set
+        {
+            _mainStatusBindings = value;
             OnPropertyChanged();
         }
     }
@@ -1376,12 +1543,32 @@ public class MainWindowViewModel : BaseViewModel
         }
     }
 
+    public Visibility OpenWorldTabVisibility
+    {
+        get => _openWorldTabVisibility;
+        set
+        {
+            _openWorldTabVisibility = value;
+            OnPropertyChanged();
+        }
+    }
+
     public Visibility GatheringTabVisibility
     {
         get => _gatheringTabVisibility;
         set
         {
             _gatheringTabVisibility = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public Visibility CraftingTabVisibility
+    {
+        get => _craftingTabVisibility;
+        set
+        {
+            _craftingTabVisibility = value;
             OnPropertyChanged();
         }
     }
@@ -1423,6 +1610,31 @@ public class MainWindowViewModel : BaseViewModel
         {
             _playerInformationTabVisibility = value;
             OnPropertyChanged();
+        }
+    }
+
+    public bool IsNavigationMenuOpen
+    {
+        get => _isNavigationMenuOpen;
+        set
+        {
+            if (_isNavigationMenuOpen == value)
+            {
+                return;
+            }
+
+            _isNavigationMenuOpen = value;
+            SettingsController.CurrentSettings.IsNavigationMenuOpen = _isNavigationMenuOpen;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NavigationMenuWidth));
+        }
+    }
+
+    public double NavigationMenuWidth
+    {
+        get
+        {
+            return IsNavigationMenuOpen ? 190 : 64;
         }
     }
 
@@ -1552,16 +1764,6 @@ public class MainWindowViewModel : BaseViewModel
         set
         {
             _informationBarVisibility = value;
-            OnPropertyChanged();
-        }
-    }
-
-    public string ServerTypeText
-    {
-        get => _serverTypeText;
-        set
-        {
-            _serverTypeText = value;
             OnPropertyChanged();
         }
     }

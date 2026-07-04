@@ -11,6 +11,7 @@ using StatisticsAnalysisTool.Localization;
 using StatisticsAnalysisTool.Network;
 using StatisticsAnalysisTool.Network.Manager;
 using StatisticsAnalysisTool.Notification;
+using StatisticsAnalysisTool.Updater;
 using StatisticsAnalysisTool.ViewModels;
 using StatisticsAnalysisTool.Views;
 using System;
@@ -27,6 +28,7 @@ public partial class App
 {
     private MainWindowViewModel _mainWindowViewModel;
     private TrackingController _trackingController;
+    private ServerUserDataCoordinator _serverUserDataCoordinator;
     private bool _isEarlyShutdown;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -66,11 +68,11 @@ public partial class App
                 return;
             }
 
-            if (SettingsController.CurrentSettings.ServerLocation != ServerLocation.America
-                && SettingsController.CurrentSettings.ServerLocation != ServerLocation.Asia
-                && SettingsController.CurrentSettings.ServerLocation != ServerLocation.Europe)
+            if (!ShowFirstStartGuideIfNeeded())
             {
-                Server.SetServerLocationWithDialogAsync();
+                _isEarlyShutdown = true;
+                Current.Shutdown();
+                return;
             }
 
             if (!await GameData.InitializeMainGameDataFilesAsync(SettingsController.CurrentSettings.ServerType))
@@ -85,12 +87,15 @@ public partial class App
             await BackupController.DeleteOldestBackupsIfNeededAsync();
 
             Current.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            AppDataPaths.SetActiveUserDataServer(SettingsController.CurrentSettings.StartupUserDataServerLocation);
 
             RegisterServicesEarly();
             Current.MainWindow = new MainWindow(_mainWindowViewModel);
             RegisterServicesLate();
 
             await _mainWindowViewModel.InitMainWindowDataAsync();
+            await _serverUserDataCoordinator.SyncCurrentServerAsync();
+            await _trackingController.InitTrackingAsync();
             Current.MainWindow.Show();
 
             await AutoUpdateController.StartBackgroundUpdateLoopAsync();
@@ -137,6 +142,27 @@ public partial class App
         SettingsController.CurrentSettings.IsNpcapInfoDialogShownOnStart = false;
     }
 
+    private static bool ShowFirstStartGuideIfNeeded()
+    {
+        if (SettingsController.CurrentSettings.HasCompletedFirstStartGuide)
+        {
+            return true;
+        }
+
+        Log.Information("First start guide opened.");
+        var dialog = new FirstStartGuideWindow();
+        var result = dialog.ShowDialog();
+
+        if (result is true)
+        {
+            Log.Information("First start guide completed.");
+            return true;
+        }
+
+        Log.Information("First start guide closed before completion.");
+        return false;
+    }
+
 
     private static void InitLogger()
     {
@@ -155,6 +181,8 @@ public partial class App
 
     private void RegisterServicesEarly()
     {
+        ServiceLocator.Register<AlbionServerDetectionService>(new AlbionServerDetectionService());
+
         _mainWindowViewModel = new MainWindowViewModel();
         ServiceLocator.Register<MainWindowViewModel>(_mainWindowViewModel);
 
@@ -166,6 +194,12 @@ public partial class App
     {
         _trackingController = new TrackingController(_mainWindowViewModel);
         ServiceLocator.Register<TrackingController>(_trackingController);
+
+        _serverUserDataCoordinator = new ServerUserDataCoordinator(
+            ServiceLocator.Resolve<AlbionServerDetectionService>(),
+            _mainWindowViewModel,
+            _trackingController);
+        ServiceLocator.Register<ServerUserDataCoordinator>(_serverUserDataCoordinator);
     }
 
     private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)

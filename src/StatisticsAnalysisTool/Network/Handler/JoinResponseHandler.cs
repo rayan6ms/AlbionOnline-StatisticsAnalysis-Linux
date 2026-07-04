@@ -1,4 +1,4 @@
-﻿using StatisticsAnalysisTool.Common;
+using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Models.BindingModel;
@@ -19,8 +19,13 @@ public class JoinResponseHandler(TrackingController trackingController) : Respon
 
     protected override async Task OnActionAsync(JoinResponse value)
     {
+        trackingController.CancelLogoutDetection();
+
         SetLocalUserData(value);
         _ = SetApiUserData(value);
+
+        _mainWindowViewModel.MainStatusBindings.SetInGame(true);
+        _mainWindowViewModel.MainStatusBindings.SetCharacter(value.Username);
 
         trackingController.ClusterController.SetJoinClusterInformation(value.MapIndex, value.SourceClusterIndex, value.MapGuid, value.MapType);
 
@@ -71,6 +76,8 @@ public class JoinResponseHandler(TrackingController trackingController) : Respon
             AllianceName = value.AllianceName,
             IsReSpecActive = value.IsReSpecActive
         });
+
+        _mainWindowViewModel.DamageMeterBindings.SetLocalPlayer(value.UserGuid, value.Username);
     }
 
     private async Task SetApiUserData(JoinResponse value)

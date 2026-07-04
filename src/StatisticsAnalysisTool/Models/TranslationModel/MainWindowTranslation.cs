@@ -23,6 +23,7 @@ public class MainWindowTranslation
     public static string Name => LocalizationController.Translation("NAME");
     public static string Type => LocalizationController.Translation("TYPE");
     public static string Note => LocalizationController.Translation("NOTE");
+    public static string Status => LocalizationController.Translation("STATUS");
     public static string ShowOnlyItemsWithAlertOn => LocalizationController.Translation("SHOW_ONLY_ITEMS_WITH_ALERT_ON");
     public static string ShowOnlyFavorites => LocalizationController.Translation("SHOW_ONLY_FAVORITES");
     public static string IsAlertActive => LocalizationController.Translation("IS_ALERT_ACTIVATE");
@@ -81,6 +82,7 @@ public class MainWindowTranslation
     public static string ResetTodaysDungeons => LocalizationController.Translation("RESET_TODAYS_DUNGEONS");
     public static string SeasonPoints => LocalizationController.Translation("SEASON_POINTS");
     public static string ExportLootToFile => LocalizationController.Translation("EXPORT_LOOT_TO_FILE");
+    public static string ExportLootToJsonFile => LocalizationController.Translation("EXPORT_LOOT_TO_JSON_FILE");
     public static string TrackPartyLootOnly => LocalizationController.Translation("TRACK_PARTY_LOOT_ONLY");
     public static string TrackingSilver => LocalizationController.Translation("TRACKING_SILVER");
     public static string TrackingFame => LocalizationController.Translation("TRACKING_FAME");
@@ -88,6 +90,7 @@ public class MainWindowTranslation
     public static string Dungeons => LocalizationController.Translation("DUNGEONS");
     public static string PlayerInformation => LocalizationController.Translation("PLAYER_INFORMATION");
     public static string TradeMonitoring => LocalizationController.Translation("TRADE_MONITORING");
+    public static string OpenWorld => LocalizationController.Translation("OPEN_WORLD");
     public static string Party => LocalizationController.Translation("PARTY");
     public static string StorageHistory => LocalizationController.Translation("STORAGE_HISTORY");
     public static string Logging => LocalizationController.Translation("LOGGING");
@@ -145,6 +148,7 @@ public class MainWindowTranslation
     public static string Or => LocalizationController.Translation("OR");
     public static string SelectDeselectAll => LocalizationController.Translation("SELECT_DESELECT_ALL");
     public static string Gathering => LocalizationController.Translation("GATHERING");
+    public static string Crafting => LocalizationController.Translation("CRAFTING");
     public static string CopyShortDamageMeterToTheClipboard => LocalizationController.Translation("COPY_SHORT_DAMAGE_METER_TO_THE_CLIPBOARD");
     public static string OnlyDamageToPlayersCounts => LocalizationController.Translation("ONLY_DAMAGE_TO_PLAYERS_COUNTS");
     public static string Guild => LocalizationController.Translation("GUILD");

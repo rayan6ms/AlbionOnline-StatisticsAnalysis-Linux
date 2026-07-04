@@ -1,17 +1,17 @@
-﻿using StatisticsAnalysisTool.Common;
+using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Localization;
 using StatisticsAnalysisTool.Network.Manager;
 using System.Reflection;
 using System;
-using System.IO;
 using System.Windows.Input;
 using Microsoft.Win32;
 using Serilog;
 using StatisticsAnalysisTool.Diagnostics;
+using StatisticsAnalysisTool.ViewModels;
 
 namespace StatisticsAnalysisTool.Trade;
 
-public class TradeExportTemplateObject
+public class TradeExportTemplateObject : BaseViewModel
 {
 
     #region Commands
@@ -31,7 +31,9 @@ public class TradeExportTemplateObject
             try
             {
                 var trackingController = ServiceLocator.Resolve<TrackingController>();
-                File.WriteAllText(dialog.FileName, trackingController?.TradeController?.GetTradesAsCsv());
+                ExportFileWriter.WriteText(
+                    dialog.FileName,
+                    trackingController?.TradeController?.GetTradesAsCsv());
             }
             catch (Exception e)
             {
@@ -46,6 +48,12 @@ public class TradeExportTemplateObject
     public ICommand TradeExportCommand => _tradeExportCommand ??= new CommandHandler(TradeExport, true);
 
     #endregion
+
+    public void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(TranslationExport));
+        OnPropertyChanged(nameof(TranslationExportTradesAsCsv));
+    }
 
     public static string TranslationExport => LocalizationController.Translation("EXPORT");
     public static string TranslationExportTradesAsCsv => LocalizationController.Translation("EXPORT_TRADES_AS_CSV");
