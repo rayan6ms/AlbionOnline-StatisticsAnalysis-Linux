@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StatisticsAnalysisTool.LinuxDesktop.ThanksControl">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.ThanksText">
+      <Setter Property="Foreground" Value="#FFF3F6F8" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MaxWidth" Value="700" />
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="TextBlock.ThanksName">
+      <Setter Property="Foreground" Value="#FFFF8082" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="FontSize" Value="16" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <StackPanel Orientation="Vertical">
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Center">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/heart.png"
+                 Height="18"
+                 Width="21" />
+          <TextBlock x:Name="ThanksHeadingText"
+                     Text="{Binding ThankYou}"
+                     FontSize="30"
+                     FontWeight="Light"
+                     Foreground="#FFFF8082"
+                     VerticalAlignment="Center"
+                     Margin="10,0,10,0" />
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/heart.png"
+                 Height="18"
+                 Width="21" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding IntroLead}"
+                   Classes="ThanksText" />
+        <TextBlock Text=" " />
+
+        <ItemsControl ItemsSource="{Binding IntroDetails}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}"
+                         Classes="ThanksText" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text=" " />
+
+        <ItemsControl x:Name="ContributorsItemsControl"
+                      ItemsSource="{Binding Contributors}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Vertical">
+                <TextBlock Text="{Binding Name}"
+                           Classes="ThanksName" />
+                <TextBlock Text="{Binding Message}"
+                           Classes="ThanksText" />
+                <TextBlock Text=" " />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text=" " />
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="ThanksClosingText"
+                     Text="{Binding ClosingMessage}"
+                     Classes="ThanksName" />
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/heart.png"
+                 Height="18"
+                 Width="21"
+                 Margin="10,0,10,0" />
+        </StackPanel>
+
+        <TextBlock x:Name="ThanksFootnoteText"
+                   Text="{Binding Footnote}"
+                   Classes="ThanksText"
+                   Foreground="#FF71808D"
+                   FontSize="10" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
