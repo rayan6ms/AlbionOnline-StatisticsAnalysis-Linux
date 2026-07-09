@@ -13,6 +13,7 @@ using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
+using StatisticsAnalysisTool.ApplicationCore.Dashboard;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.ApplicationCore.Tracking;
@@ -76,8 +77,16 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private readonly LinuxMistsCatalogService _mistsCatalogService = new();
     private readonly LinuxCraftingMetadataService
         _craftingMetadataService = new();
+    private readonly LinuxItemsMetadataService
+        _itemsMetadataService = new();
     private readonly LinuxItemImageService _itemImageService;
     private readonly LinuxDungeonSoundPlayer _dungeonSoundPlayer = new();
+    private readonly LinuxAlertSoundPlayer _alertSoundPlayer = new();
+    private readonly LinuxAutostartService _autostartService = new();
+    private readonly LinuxGameProcessWatcherService _gameProcessWatcher;
+    private readonly bool _startInTrayArg;
+    private readonly GlobalSaveCoordinator _globalSaveCoordinator;
+    private readonly LinuxBackgroundRuntimeService _backgroundRuntime;
     private readonly DashboardSessionService _dashboardSession = new();
     private readonly DungeonFeatureAdapter _dungeonFeature;
     private readonly LoggingFeatureAdapter _loggingFeature;
@@ -98,6 +107,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private readonly string? _mistsCatalogOverride;
     private readonly string? _craftingModifiersCatalogOverride;
     private readonly string? _hideoutPowerLevelsCatalogOverride;
+    private readonly string? _itemsMetadataCatalogOverride;
     private readonly string? _estimatedMarketValuesOverride;
     private readonly string? _damageMeterSnapshotsOverride;
     private readonly string? _dungeonHistoryOverride;
@@ -115,6 +125,11 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private readonly DelegateCommand _toggleNavigationCommand;
     private readonly DelegateCommand _deleteSelectedGatheringCommand;
     private readonly DelegateCommand _selectAllGatheringCommand;
+    private readonly string? _guildStorePathOverride;
+    private readonly string? _mapHistoryStorePathOverride;
+    private readonly string? _storageHistoryStorePathOverride;
+    private readonly string? _craftingStorePathOverride;
+    private readonly string? _blackMarketStorePathOverride;
     private DashboardChestSnapshot _chestSnapshot = DashboardChestSnapshot.Empty;
     private DashboardRepairCostSnapshot _repairCostSnapshot =
         DashboardRepairCostSnapshot.Empty;
@@ -309,6 +324,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             GetOption(args, "--crafting-modifiers-catalog");
         _hideoutPowerLevelsCatalogOverride =
             GetOption(args, "--hideout-catalog");
+        _itemsMetadataCatalogOverride =
+            GetOption(args, "--items-metadata-catalog");
         _gameFolderOverride = GetOption(args, "--game-folder");
         _mainGameFolderPath = settings.MainGameFolderPath;
         var cultureOverride = GetOption(args, "--culture");
@@ -344,44 +361,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         DungeonFixture = GetOption(args, "--dungeon-fixture");
         LoggingFixture = GetOption(args, "--logging-fixture");
         var selectedTab = GetOption(args, "--selected-tab");
-        InitialTabIndex = !string.IsNullOrWhiteSpace(SettingsFixture)
-                          || string.Equals(
-                              selectedTab,
-                              "settings",
-                              StringComparison.OrdinalIgnoreCase)
-            ? 16
-            : HasItemPresentationFixture
-              || string.Equals(
-                  selectedTab,
-                  "item-search",
-                  StringComparison.OrdinalIgnoreCase)
-                ? 1
-            : string.Equals(
-                selectedTab,
-                "gathering",
-                StringComparison.OrdinalIgnoreCase)
-                ? 7
-                : string.Equals(
-                    selectedTab,
-                    "logging",
-                    StringComparison.OrdinalIgnoreCase)
-                    ? 2
-                : string.Equals(
-                    selectedTab,
-                    "dungeons",
-                    StringComparison.OrdinalIgnoreCase)
-                    ? 3
-                : string.Equals(
-                    selectedTab,
-                    "damage-meter",
-                    StringComparison.OrdinalIgnoreCase)
-                    ? 4
-                : string.Equals(
-                    selectedTab,
-                    "trade-monitoring",
-                    StringComparison.OrdinalIgnoreCase)
-                    ? 5
-                    : 0;
+        InitialTabIndex = ResolveInitialTabIndex(
+            SettingsFixture,
+            HasItemPresentationFixture,
+            selectedTab);
         _settingsCultureName = cultureOverride is null
             ? Translations.CultureName
             : settings.CurrentCultureIetfLanguageTag;
@@ -397,6 +380,13 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                         Translations.CultureName
                 },
             SettingsFixture);
+        DonationsPanel = new DonationsPanelViewModel(Translations);
+        ThanksPanel = new ThanksPanelViewModel(Translations);
+        _guildStorePathOverride = GetOption(args, "--guild-history");
+        _mapHistoryStorePathOverride = GetOption(args, "--map-history");
+        _storageHistoryStorePathOverride = GetOption(args, "--storage-history");
+        _craftingStorePathOverride = GetOption(args, "--crafting-store");
+        _blackMarketStorePathOverride = GetOption(args, "--black-market-history");
         CultureInfo.DefaultThreadCurrentCulture = Translations.Culture;
         CultureInfo.DefaultThreadCurrentUICulture = Translations.Culture;
         CultureInfo.CurrentCulture = Translations.Culture;
@@ -414,6 +404,64 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _fixture = DashboardFixtureData.Create(
             GetOption(args, "--dashboard-fixture"),
             ParseFixtureNow(GetOption(args, "--fixture-now")));
+        GuildPanel = new GuildPanelViewModel(
+            Translations,
+            storeFilePath: ResolveGuildStorePath(ActiveDataServer),
+            isTrackingActive: () => IsTrackingLive);
+        MapHistoryPanel = new MapHistoryPanelViewModel(
+            Translations,
+            storeFilePath: ResolveMapHistoryStorePath(ActiveDataServer),
+            resolveWorld: ResolveMapHistoryWorldCluster,
+            isTrackingAllowed: () => IsTrackingLive);
+        StorageHistoryPanel = new StorageHistoryPanelViewModel(
+            Translations,
+            resolveZone: ResolveStorageZoneMetadata,
+            storeFilePath: ResolveStorageHistoryStorePath(ActiveDataServer),
+            resolveItemMetadata: ResolveStorageItemMetadata,
+            resolveMainLocation: index =>
+                _worldCatalog.ResolveDisplayName(index, translate: Translations.Translate),
+            fallbackItemImage: MissingItemImage,
+            isTrackingAllowed: () => IsTrackingLive,
+            resolveItemImageAsync: ResolveDamageMeterItemImageAsync,
+            cancellationToken: _cancellationTokenSource.Token);
+        var playerInfoClient = new StatisticsAnalysisTool.ApplicationCore.GameInfo.AlbionPlayerInformationClient(_httpClient);
+        PlayerInformationPanel = new PlayerInformationPanelViewModel(
+            Translations,
+            playerInfoClient,
+            currentDetectedServer: ActiveDataServer,
+            startupServer: settings.StartupUserDataServerLocation,
+            avatarSource: playerInfoClient,
+            avatarImageResolver: _fixture is null ? FetchRemoteAvatarBitmapAsync : null,
+            cancellationToken: _cancellationTokenSource.Token);
+        DebugConsole = new DebugConsoleViewModel(
+            Translations,
+            settings.DebugConsoleFilter);
+        PartyPanel = new PartyPanelViewModel(
+            Translations,
+            ResolvePartyItemSlot,
+            resolveSpellName: ResolvePartySpellName,
+            fallbackImage: MissingItemImage,
+            resolveItemImageAsync: ResolveDamageMeterItemImageAsync,
+            cancellationToken: _cancellationTokenSource.Token);
+        CraftingPanel = new CraftingPanelViewModel(
+            Translations,
+            savedCraftingStorePath: ResolveCraftingStorePath(ActiveDataServer),
+            blackMarketStorePath: ResolveBlackMarketStorePath(ActiveDataServer),
+            fallbackIcon: MissingItemImage,
+            priceFetcher: _fixture is null ? FetchCraftingMarketPricesAsync : null,
+            lossExplorerStorePath: ResolveLossExplorerStorePath(ActiveDataServer),
+            activeServer: ActiveDataServer,
+            lossExplorerDataSource: _fixture is null
+                ? new AlbionLossExplorerHttpDataSource(
+                    _httpClient,
+                    () => ActiveDataServer,
+                    ResolveAlbionDataProjectBaseUri)
+                : null,
+            itemImageResolver: (item, ct) =>
+                _itemImageService is { } imageService
+                    ? imageService.GetAsync(item, ct)
+                    : Task.FromResult<IImage?>(null),
+            cancellationToken: _cancellationTokenSource.Token);
         GameDataFixture = GetOption(args, "--game-data-fixture");
         ServerFixture = GetOption(args, "--server-fixture");
         _itemImageService = new LinuxItemImageService(
@@ -554,7 +602,27 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             ResolveDamageMeterItemImageAsync,
             ResolveDamageMeterItemIndex,
             _cancellationTokenSource.Token,
-            SaveDamageMeterSettings);
+            SaveDamageMeterSettings,
+            zoneResolver: ResolveDamageMeterZoneContext,
+            mobMetadataResolver: ResolveDamageMeterMobMetadata,
+            spellNameResolver: ResolveDamageMeterSpellName,
+            itemUniqueNameResolver: ResolveDamageMeterItemUniqueName);
+        DashboardPanel = new DashboardPanelViewModel(
+            Translations,
+            onResetOnMapChangeChanged: value => IsMapChangeResetEnabled = value,
+            onLegacyResetRequested: ResetDashboard,
+            startCaptureCommand: StartCaptureCommand,
+            stopCaptureCommand: StopCaptureCommand,
+            openExtendedWindowCommand: new DelegateCommand(() =>
+                OpenExtendedDashboardWindowRequested?.Invoke(this, EventArgs.Empty)));
+        DashboardPanel.SyncResetOnMapChangeFromParent(_isMapChangeResetEnabled);
+        GatheringPanel = new GatheringPanelViewModel(
+            Translations,
+            onGatheringActiveChanged: value => IsGatheringActive = value,
+            itemImageResolver: (item, ct) => _itemImageService.GetAsync(item, ct),
+            fallbackIcon: MissingItemImage,
+            cancellationToken: _cancellationTokenSource.Token);
+        GatheringPanel.SyncGatheringActiveFromParent(_isGatheringActive);
         DungeonsPanel = new DungeonPanelViewModel(
             _dungeonFeature,
             Translations,
@@ -602,15 +670,53 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             _itemImageService.GetCachedImageCount,
             SetItemSearchFavorite,
             SetItemSearchAlert,
-            _cancellationTokenSource.Token);
+            _cancellationTokenSource.Token,
+            activeAlertsStorePath: _fixture is null && AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer)
+                ? LinuxDesktopPaths.GetActiveAlertsPath(ActiveDataServer)
+                : null,
+            priceFetcher: _fixture is null ? FetchCraftingMarketPricesAsync : null,
+            historyFetcher: _fixture is null ? FetchItemDetailsHistoryAsync : null);
         DamageMeterPanel.ApplyInitialView(
             GetOption(args, "--damage-meter-view"));
         DamageMeterFixture = GetOption(args, "--damage-meter-fixture");
         OpenDamageMeterWindowOnStartup = args.Contains(
             "--open-damage-meter-window",
             StringComparer.Ordinal);
+        _startInTrayArg = args.Contains(
+            "--start-in-tray",
+            StringComparer.Ordinal);
         _sessionService = new TrackingSessionService(_ipcClient);
         _sessionService.Updated += OnSessionUpdated;
+        ItemSearchPanel.ItemDetails.AlertTriggered += OnItemDetailsAlertTriggered;
+        PartyPanel.DeathAlertTriggered += OnPartyDeathAlertTriggered;
+        _globalSaveCoordinator = CreateGlobalSaveCoordinator();
+        _gameProcessWatcher = new LinuxGameProcessWatcherService(
+            () => new LinuxGameProcessWatcherOptions(
+                OpenWithGame: _persistedSettings.IsOpenWithGameActive,
+                HideWithGame: _persistedSettings.IsHideWithGameActive,
+                StartTrackingWithGame: _persistedSettings.IsStartTrackingWithGameActive,
+                StopTrackingWithGame: _persistedSettings.IsStopTrackingWithGameActive));
+        _gameProcessWatcher.ShowWindowRequested += OnGameWatcherShowWindowRequested;
+        _gameProcessWatcher.HideWindowRequested += OnGameWatcherHideWindowRequested;
+        _gameProcessWatcher.StartTrackingRequested += OnGameWatcherStartTrackingRequested;
+        _gameProcessWatcher.StopTrackingRequested += OnGameWatcherStopTrackingRequested;
+        _backgroundRuntime = new LinuxBackgroundRuntimeService(
+            globalSave: (nowUtc, ct) => _globalSaveCoordinator.SaveAsync(nowUtc, ct),
+            lossExplorerRefresh: async ct =>
+            {
+                if (AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
+                {
+                    await CraftingPanel.LossExplorer.RefreshAsync(force: false, ct)
+                        .ConfigureAwait(false);
+                }
+            },
+            alertPoll: async ct =>
+            {
+                var triggered = await ItemSearchPanel.ItemDetails
+                    .EvaluateAllActiveAlertsAsync(ct)
+                    .ConfigureAwait(false);
+                return triggered.Count;
+            });
         InitializeFooterUpdateState(GetOption(args, "--footer-fixture"));
         if (_fixture is not null || HasItemPresentationFixture)
         {
@@ -738,6 +844,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public AlbionServerLocation ActiveDataServer =>
         _serverContext.Current.ActiveDataServer;
     public DashboardTranslations Translations { get; }
+    public DashboardPanelViewModel DashboardPanel { get; }
+    public GatheringPanelViewModel GatheringPanel { get; }
+    public event EventHandler? OpenExtendedDashboardWindowRequested;
     public DamageMeterPanelViewModel DamageMeterPanel { get; }
     public DungeonPanelViewModel DungeonsPanel { get; }
     public LoggingPanelViewModel LoggingPanel { get; }
@@ -750,6 +859,15 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public TradeFixtureDialog InitialTradeFixtureDialog =>
         TradeFixturePresentation?.Dialog ?? TradeFixtureDialog.None;
     public LinuxSettingsViewModel SettingsPanel { get; }
+    public DonationsPanelViewModel DonationsPanel { get; }
+    public ThanksPanelViewModel ThanksPanel { get; }
+    public GuildPanelViewModel GuildPanel { get; }
+    public MapHistoryPanelViewModel MapHistoryPanel { get; }
+    public StorageHistoryPanelViewModel StorageHistoryPanel { get; }
+    public PlayerInformationPanelViewModel PlayerInformationPanel { get; }
+    public PartyPanelViewModel PartyPanel { get; }
+    public CraftingPanelViewModel CraftingPanel { get; }
+    public DebugConsoleViewModel DebugConsole { get; }
     public int InitialTabIndex { get; }
     public IReadOnlyDictionary<string, IImage> Navigation => NavigationIcons;
     public string FooterVersionText => _footerVersion.DisplayText;
@@ -857,8 +975,6 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _persistedSettings.IsDamageMeterNaviTabActive;
     public bool IsTradeMonitoringTabVisible =>
         _persistedSettings.IsTradeMonitoringNaviTabActive;
-    public bool IsOpenWorldTabVisible =>
-        _persistedSettings.IsOpenWorldNaviTabActive;
     public bool IsGatheringTabVisible =>
         _persistedSettings.IsGatheringNaviTabActive;
     public bool IsCraftingTabVisible =>
@@ -901,6 +1017,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref _isMapChangeResetEnabled, value))
             {
                 _dashboardSession.ResetOnMapChange = value;
+                DashboardPanel?.SyncResetOnMapChangeFromParent(value);
                 SaveDashboardSettings();
             }
         }
@@ -932,6 +1049,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         {
             if (SetField(ref _isGatheringActive, value))
             {
+                GatheringPanel?.SyncGatheringActiveFromParent(value);
                 SaveDashboardSettings();
             }
         }
@@ -1218,15 +1336,13 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public string InGameStatusText =>
         IsInGame ? Translations.StatusInGame : Translations.StatusLoggedOut;
     public string ServerStatusText => IsServerDetected
-        ? string.Format(
-            Translations.Culture,
-            Translations.StatusServerDetectedFormat,
+        ? Translations.Format(
+            "STATUS_SERVER_DETECTED_FORMAT",
             GetServerDisplayName(DetectedServer))
         : Translations.StatusServerUndetected;
     public string CharacterStatusText => IsCharacterDetected
-        ? string.Format(
-            Translations.Culture,
-            Translations.StatusCharacterDetectedFormat,
+        ? Translations.Format(
+            "STATUS_CHARACTER_DETECTED_FORMAT",
             _snapshot!.CurrentPlayer.CharacterName)
         : Translations.StatusCharacterUndetected;
     public string LocationStatusText => IsLocationDetected
@@ -1327,16 +1443,239 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public string HarvestFinishedActions => Format(_snapshot?.Session?.HarvestFinishedActions);
     public string HarvestStartedActions => Format(_snapshot?.Session?.HarvestStartedActions);
 
+    internal event EventHandler? ShowWindowFromGameWatcherRequested;
+    internal event EventHandler? HideWindowFromGameWatcherRequested;
+
+    internal void StartBackgroundRuntime()
+    {
+        if (_fixture is not null || HasItemPresentationFixture)
+        {
+            return;
+        }
+
+        _backgroundRuntime.Start();
+        _gameProcessWatcher.Start();
+    }
+
+    internal async Task InitializeV10DungeonAndDamageMeterStoresAsync(
+        CancellationToken cancellationToken)
+    {
+        if (_fixture is not null
+            || HasItemPresentationFixture
+            || !AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
+        {
+            return;
+        }
+
+        try
+        {
+            await DungeonsPanel.InitializeV10StoreAsync(
+                    LinuxDesktopPaths.GetCurrentDungeonRunsPath(ActiveDataServer),
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            await DamageMeterPanel.InitializeV10SnapshotHostAsync(
+                    LinuxDesktopPaths.GetDamageMeterSnapshotsDirectory(ActiveDataServer),
+                    legacyFilePath: null,
+                    cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"v10 Dungeon/DamageMeter store initialization failed: {ex}");
+        }
+    }
+
+    private void OnGameWatcherShowWindowRequested(object? sender, EventArgs e)
+    {
+        ShowWindowFromGameWatcherRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnGameWatcherHideWindowRequested(object? sender, EventArgs e)
+    {
+        HideWindowFromGameWatcherRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnGameWatcherStartTrackingRequested(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (StartCaptureCommand.CanExecute(null))
+            {
+                StartCaptureCommand.Execute(null);
+            }
+        });
+    }
+
+    private void OnGameWatcherStopTrackingRequested(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (StopCaptureCommand.CanExecute(null))
+            {
+                StopCaptureCommand.Execute(null);
+            }
+        });
+    }
+
+    internal GlobalSaveCoordinator GlobalSaveCoordinator => _globalSaveCoordinator;
+
+    internal bool IsMinimizeToSystemTrayActive =>
+        _persistedSettings.IsMinimizeToSystemTrayActive;
+
+    internal bool IsStartInSystemTrayActive =>
+        _persistedSettings.IsStartInSystemTrayActive;
+
+    internal bool ShouldStartInSystemTray =>
+        (_persistedSettings.IsStartInSystemTrayActive || _startInTrayArg)
+        && _fixture is null
+        && !HasItemPresentationFixture;
+
+    internal bool OpenDebugConsoleOnStartup =>
+        _persistedSettings.IsOpenDebugConsoleWhenStartingTheToolChecked
+        && _fixture is null
+        && !HasItemPresentationFixture;
+
+    internal bool LaunchConfiguredCompanionApp()
+    {
+        if (_fixture is not null || HasItemPresentationFixture)
+        {
+            return false;
+        }
+
+        return _autostartService.TryLaunchConfiguredCompanionApp(
+            _persistedSettings.AnotherAppToStartPath);
+    }
+
+    private void OnItemDetailsAlertTriggered(
+        CurrentTriggeredAlertEvent<CurrentItemUserDataItem> triggeredEvent)
+    {
+        if (_fixture is not null || !triggeredEvent.PlaySound)
+        {
+            return;
+        }
+
+        var soundPath = LinuxAlertSoundPlayer.ResolveBundledSoundPath(
+            _persistedSettings.SelectedAlertSound,
+            defaultFileName: "alert1.wav");
+        DebugConsole.Append("ALERT", $"Item alert triggered for {triggeredEvent.Item.Metadata.UniqueName} ({triggeredEvent.AlertType})");
+        _alertSoundPlayer.Play(soundPath, _persistedSettings.AlertSoundVolumePercentage);
+    }
+
+    private void OnPartyDeathAlertTriggered(
+        object? sender,
+        IReadOnlyList<string> triggeredPlayers)
+    {
+        if (_fixture is not null || triggeredPlayers.Count == 0)
+        {
+            return;
+        }
+
+        var soundPath = LinuxAlertSoundPlayer.ResolveBundledSoundPath(
+            _persistedSettings.SelectedDeathAlertSound,
+            defaultFileName: "deathalert1.wav");
+        DebugConsole.Append("ALERT", $"Party death alert triggered: {string.Join(", ", triggeredPlayers)}");
+        _alertSoundPlayer.Play(soundPath, _persistedSettings.DeathAlertSoundVolumePercentage);
+    }
+
+    private GlobalSaveCoordinator CreateGlobalSaveCoordinator()
+    {
+        GlobalSaveParticipant Participant(Func<DateTime, CancellationToken, Task> save) =>
+            new(
+                Save: save,
+                Quiesce: _ => Task.CompletedTask,
+                Stop: save);
+
+        var participants = new Dictionary<TrackingSaveFeature, GlobalSaveParticipant>
+        {
+            [TrackingSaveFeature.Vault] = Participant((_, ct) => StorageHistoryPanel.SaveToStoreAsync(ct)),
+            [TrackingSaveFeature.Trade] = Participant((_, ct) => _tradeFeature.SaveAsync(cancellationToken: ct)),
+            [TrackingSaveFeature.Treasure] = Participant((_, _) => Task.CompletedTask),
+            [TrackingSaveFeature.Dashboard] = Participant((_, ct) => DashboardPanel.SaveDurableStateAsync(ct)),
+            [TrackingSaveFeature.Dungeons] = new GlobalSaveParticipant(
+                Save: async (_, ct) =>
+                {
+                    _dungeonFeature.Save();
+                    await DungeonsPanel.SaveV10StoreAsync(ct).ConfigureAwait(false);
+                },
+                Quiesce: _ => Task.CompletedTask,
+                Stop: async (_, ct) =>
+                {
+                    _dungeonFeature.Save();
+                    await DungeonsPanel.StopV10StoreAsync(ct).ConfigureAwait(false);
+                }),
+            [TrackingSaveFeature.Gathering] = Participant((nowUtc, ct) => GatheringPanel.SaveDurableStateAsync(nowUtc, ct)),
+            [TrackingSaveFeature.Guild] = Participant((_, ct) => GuildPanel.SaveToStoreAsync(ct)),
+            [TrackingSaveFeature.Combat] = Participant((_, ct) => DamageMeterPanel.SaveV10SnapshotsAsync(ct)),
+            [TrackingSaveFeature.Market] = Participant((_, ct) => _itemWindowFeature.SaveAsync(cancellationToken: ct)),
+            [TrackingSaveFeature.Crafting] = Participant((_, ct) => CraftingPanel.SaveToStoreAsync(ct)),
+            [TrackingSaveFeature.Cluster] = Participant((_, ct) => MapHistoryPanel.SaveToStoreAsync(ct)),
+            [TrackingSaveFeature.EstimatedMarketValue] = Participant((_, _) => Task.CompletedTask)
+        };
+
+        var services = new GlobalSaveServices(
+            SaveSettings: _ => { SaveDashboardSettings(); return Task.CompletedTask; },
+            IsUserDataAvailable: () => _fixture is null && AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer),
+            SaveFavorites: ct => ItemSearchPanel.ItemDetails.SaveAlertsAsync(ct),
+            NotifySaved: () => { },
+            LogMissingService: ex => System.Diagnostics.Debug.WriteLine($"Global save missing service: {ex.Message}"));
+
+        return new GlobalSaveCoordinator(participants, services);
+    }
+
     public void Dispose()
     {
         _sessionService.Updated -= OnSessionUpdated;
+        ItemSearchPanel.ItemDetails.AlertTriggered -= OnItemDetailsAlertTriggered;
+        PartyPanel.DeathAlertTriggered -= OnPartyDeathAlertTriggered;
+        _gameProcessWatcher.ShowWindowRequested -= OnGameWatcherShowWindowRequested;
+        _gameProcessWatcher.HideWindowRequested -= OnGameWatcherHideWindowRequested;
+        _gameProcessWatcher.StartTrackingRequested -= OnGameWatcherStartTrackingRequested;
+        _gameProcessWatcher.StopTrackingRequested -= OnGameWatcherStopTrackingRequested;
+        _gameProcessWatcher.Dispose();
+        _backgroundRuntime.Dispose();
+        if (_fixture is null && !HasItemPresentationFixture)
+        {
+            try
+            {
+                _globalSaveCoordinator.StopAsync(DateTime.UtcNow).GetAwaiter().GetResult();
+            }
+            catch
+            {
+                // Ignore shutdown global-save errors during dispose.
+            }
+        }
         _cancellationTokenSource.Cancel();
         _itemWindowFeature.SaveAsync().GetAwaiter().GetResult();
         _tradeFeature.SaveAsync().GetAwaiter().GetResult();
         _dungeonFeature.Save();
+        if (_fixture is null || !string.IsNullOrWhiteSpace(_guildStorePathOverride))
+        {
+            GuildPanel.SaveToStoreAsync().GetAwaiter().GetResult();
+        }
+        if (_fixture is null || !string.IsNullOrWhiteSpace(_mapHistoryStorePathOverride))
+        {
+            MapHistoryPanel.SaveToStoreAsync().GetAwaiter().GetResult();
+        }
+        if (_fixture is null || !string.IsNullOrWhiteSpace(_storageHistoryStorePathOverride))
+        {
+            StorageHistoryPanel.SaveToStoreAsync().GetAwaiter().GetResult();
+        }
+        if (_fixture is null
+            || !string.IsNullOrWhiteSpace(_craftingStorePathOverride)
+            || !string.IsNullOrWhiteSpace(_blackMarketStorePathOverride))
+        {
+            CraftingPanel.SaveToStoreAsync().GetAwaiter().GetResult();
+        }
         _dungeonFeature.DungeonClosedSoundRequested -=
             OnDungeonClosedSoundRequested;
         _footerBlinkTimer?.Stop();
+        DashboardPanel.Dispose();
+        GatheringPanel.Dispose();
+        PlayerInformationPanel.Dispose();
         _httpClient.Dispose();
         _itemWindowFeature.Dispose();
         _itemWindowHttpClient.Dispose();
@@ -1362,6 +1701,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _ = ProcessDamageMeterSessionUpdateAsync(
             update,
             _cancellationTokenSource.Token);
+        _ = ProcessDashboardSessionUpdateAsync(
+            update,
+            _cancellationTokenSource.Token);
+        _ = ProcessGatheringSessionUpdateAsync(
+            update,
+            _cancellationTokenSource.Token);
         _ = ProcessTradeSessionUpdateAsync(
             update,
             _cancellationTokenSource.Token);
@@ -1385,6 +1730,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             CaptureCommandText = _supportsLifecycleCommands
                 ? "Capture helper commands are available"
                 : _captureServiceText;
+            DashboardPanel.IsTrackingLive = IsTrackingLive;
+            DashboardPanel.CaptureStatusText = CaptureCommandText;
             if (update.Snapshot is not null)
             {
                 ApplySnapshot(update.Snapshot);
@@ -1408,6 +1755,146 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 : update.Message ?? SnapshotState;
             RaiseAllSnapshotProperties();
         });
+    }
+
+    internal async Task InitializeDashboardHostAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var server = ActiveDataServer;
+            if (!AlbionServerDetectionStateMachine.IsKnown(server))
+            {
+                return;
+            }
+
+            await DashboardPanel.InitializeHostAsync(
+                server,
+                LinuxDesktopPaths.GetDashboardSessionDirectory(server),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Dashboard host initialization failed: {ex}");
+        }
+    }
+
+    private async Task ProcessDashboardSessionUpdateAsync(
+        TrackingSessionUpdate update,
+        CancellationToken cancellationToken)
+    {
+        if (update.Snapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        try
+        {
+            var observedServer = snapshot.DetectedServer
+                                 ?? snapshot.CurrentPlayer?.Server;
+            var server = observedServer is { } detected
+                         && AlbionServerDetectionStateMachine.IsKnown(detected)
+                ? detected
+                : ActiveDataServer;
+            if (!AlbionServerDetectionStateMachine.IsKnown(server))
+            {
+                return;
+            }
+
+            await DashboardPanel.InitializeHostAsync(
+                server,
+                LinuxDesktopPaths.GetDashboardSessionDirectory(server),
+                cancellationToken).ConfigureAwait(false);
+            await DashboardPanel.HandleLiveSnapshotAsync(
+                snapshot,
+                _persistedSettings.MainTrackingCharacterName,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Dashboard session update failed: {ex}");
+        }
+    }
+
+    internal async Task InitializeGatheringHostAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var server = ActiveDataServer;
+            if (!AlbionServerDetectionStateMachine.IsKnown(server))
+            {
+                return;
+            }
+
+            await GatheringPanel.InitializeHostAsync(
+                server,
+                LinuxDesktopPaths.GetGatheringSessionDirectory(server),
+                LinuxDesktopPaths.GetIsolatedServerUserDataRoot(),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Gathering host initialization failed: {ex}");
+        }
+    }
+
+    private async Task ProcessGatheringSessionUpdateAsync(
+        TrackingSessionUpdate update,
+        CancellationToken cancellationToken)
+    {
+        if (update.Snapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        try
+        {
+            var observedServer = snapshot.DetectedServer
+                                 ?? snapshot.CurrentPlayer?.Server;
+            var server = observedServer is { } detected
+                         && AlbionServerDetectionStateMachine.IsKnown(detected)
+                ? detected
+                : ActiveDataServer;
+            if (!AlbionServerDetectionStateMachine.IsKnown(server))
+            {
+                return;
+            }
+
+            await GatheringPanel.InitializeHostAsync(
+                server,
+                LinuxDesktopPaths.GetGatheringSessionDirectory(server),
+                LinuxDesktopPaths.GetIsolatedServerUserDataRoot(),
+                cancellationToken).ConfigureAwait(false);
+            await GatheringPanel.HandleLiveSnapshotAsync(
+                snapshot,
+                _persistedSettings.MainTrackingCharacterName,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Gathering session update failed: {ex}");
+        }
     }
 
     private async Task ProcessDamageMeterSessionUpdateAsync(
@@ -1836,13 +2323,45 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             _ = SwitchItemWindowServerAsync(
                 ActiveDataServer,
                 _cancellationTokenSource.Token);
+            _ = SwitchGuildStoreAsync(
+                ActiveDataServer,
+                _cancellationTokenSource.Token);
+            _ = SwitchMapHistoryStoreAsync(
+                ActiveDataServer,
+                _cancellationTokenSource.Token);
+            _ = SwitchStorageHistoryStoreAsync(
+                ActiveDataServer,
+                _cancellationTokenSource.Token);
+            _ = SwitchCraftingStoresAsync(
+                ActiveDataServer,
+                _cancellationTokenSource.Token);
+            if (_fixture is null)
+            {
+                _ = PlayerInformationPanel.OnDetectedServerChangedAsync(
+                    ActiveDataServer,
+                    cancellationToken: _cancellationTokenSource.Token);
+            }
         }
 
         _snapshot = snapshot;
         _loggingFeature.Apply(snapshot);
         _dashboardSnapshot = _dashboardSession.Apply(snapshot);
         _dungeonSnapshot = _dungeonFeature.Apply(snapshot).Session;
+        DungeonsPanel.ApplyCaptureSnapshot(snapshot);
         DungeonsPanel.Refresh();
+        GuildPanel.ApplyCaptureSnapshot(snapshot);
+        MapHistoryPanel.ApplyCaptureSnapshot(snapshot);
+        StorageHistoryPanel.ApplyCaptureSnapshot(snapshot);
+        PartyPanel.ApplyCaptureSnapshot(snapshot);
+        CraftingPanel.ApplyCaptureSnapshot(snapshot);
+        DamageMeterPanel.ApplyCaptureSnapshot(snapshot);
+        if (_fixture is null
+            && !string.IsNullOrWhiteSpace(snapshot.CurrentPlayer?.CharacterName))
+        {
+            _ = PlayerInformationPanel.LoadLocalPlayerAsync(
+                snapshot.CurrentPlayer.CharacterName,
+                cancellationToken: _cancellationTokenSource.Token);
+        }
         _chestSnapshot = _chestService.Apply(snapshot);
         _historyService.Apply(snapshot);
         _repairCostSnapshot = _repairCostService.Apply(snapshot);
@@ -1936,7 +2455,6 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             ["Dungeons"] = LoadTintedImage($"{root}dark.png", "#677683"),
             ["DamageMeter"] = LoadTintedImage($"{root}bar-chart-rotated.png", "#677683"),
             ["TradeMonitoring"] = LoadTintedImage($"{root}market.png", "#677683"),
-            ["OpenWorld"] = LoadTintedImage($"{root}open-world.png", "#677683"),
             ["Gathering"] = LoadTintedImage($"{root}pickaxe.png", "#677683"),
             ["Crafting"] = LoadTintedImage($"{root}anvil.png", "#677683"),
             ["Party"] = LoadTintedImage($"{root}teamwork.png", "#677683"),
@@ -2309,6 +2827,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _captureSetupMode = NormalizeCaptureSetupMode(
             settings.LinuxCaptureSetupMode);
         _persistedSettings = settings;
+        DebugConsole.FilterText = settings.DebugConsoleFilter ?? string.Empty;
+        DebugConsole.Append("SAVE", "Settings saved.");
+        if (_fixture is null && !HasItemPresentationFixture)
+        {
+            _autostartService.SetEnabled(
+                settings.IsStartWithWindowsActive,
+                startInTray: settings.IsStartInSystemTrayActive);
+        }
         ApplyStartupDataServer(
             settings.StartupUserDataServerLocation);
         _hasSelectedStartupUserDataServer =
@@ -2451,6 +2977,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     snapshotPath,
                     cancellationToken)
                 .ConfigureAwait(false);
+            if (_fixture is null && AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
+            {
+                await DamageMeterPanel.InitializeV10SnapshotHostAsync(
+                        LinuxDesktopPaths.GetDamageMeterSnapshotsDirectory(ActiveDataServer),
+                        legacyFilePath: null,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+            }
             await Dispatcher.UIThread.InvokeAsync(
                 DamageMeterPanel.Refresh);
         }
@@ -2475,6 +3009,13 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     server,
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
+            if (_fixture is null && AlbionServerDetectionStateMachine.IsKnown(server))
+            {
+                ItemSearchPanel.SwitchAlertStore(
+                    LinuxDesktopPaths.GetActiveAlertsPath(server));
+                await ItemSearchPanel.LoadAlertsAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (
             cancellationToken.IsCancellationRequested)
@@ -2541,6 +3082,320 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    internal static int ResolveInitialTabIndex(
+        string? settingsFixture,
+        bool hasItemPresentationFixture,
+        string? selectedTab)
+    {
+        if (!string.IsNullOrWhiteSpace(settingsFixture)
+            || string.Equals(
+                selectedTab,
+                "settings",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return 15;
+        }
+
+        if (hasItemPresentationFixture
+            || string.Equals(
+                selectedTab,
+                "item-search",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        return selectedTab?.Trim().ToLowerInvariant() switch
+        {
+            "logging" => 2,
+            "dungeons" => 3,
+            "damage-meter" => 4,
+            "trade-monitoring" => 5,
+            "gathering" => 6,
+            "crafting" => 7,
+            "party" => 8,
+            "guild" => 9,
+            "storage-history" => 10,
+            "map-history" => 11,
+            "player-information" => 12,
+            "donations" => 13,
+            "thanks" => 14,
+            _ => 0
+        };
+    }
+
+    private string? ResolveGuildStorePath(AlbionServerLocation server)
+    {
+        if (!string.IsNullOrWhiteSpace(_guildStorePathOverride))
+        {
+            return Path.GetFullPath(_guildStorePathOverride);
+        }
+
+        return _fixture is null && AlbionServerDetectionStateMachine.IsKnown(server)
+            ? LinuxDesktopPaths.GetGuildPath(server)
+            : null;
+    }
+
+    private async Task SwitchGuildStoreAsync(
+        AlbionServerLocation server,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await GuildPanel.SaveToStoreAsync(cancellationToken);
+            GuildPanel.SwitchStore(ResolveGuildStorePath(server));
+            await GuildPanel.LoadFromStoreAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private string? ResolveMapHistoryStorePath(AlbionServerLocation server)
+    {
+        if (!string.IsNullOrWhiteSpace(_mapHistoryStorePathOverride))
+        {
+            return Path.GetFullPath(_mapHistoryStorePathOverride);
+        }
+
+        return _fixture is null && AlbionServerDetectionStateMachine.IsKnown(server)
+            ? LinuxDesktopPaths.GetMapHistoryPath(server)
+            : null;
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.MapHistory.CurrentWorldClusterMetadata?
+        ResolveMapHistoryWorldCluster(string index)
+    {
+        if (!_worldCatalog.TryGet(index, out var entry) || entry is null)
+        {
+            return null;
+        }
+
+        return new StatisticsAnalysisTool.ApplicationCore.MapHistory.CurrentWorldClusterMetadata(
+            UniqueName: entry.DisplayName,
+            UniqueNameOrDefault: string.IsNullOrWhiteSpace(entry.DisplayName)
+                ? entry.Index
+                : entry.DisplayName,
+            WorldJsonType: entry.Type,
+            File: entry.File);
+    }
+
+    private async Task SwitchMapHistoryStoreAsync(
+        AlbionServerLocation server,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await MapHistoryPanel.SaveToStoreAsync(cancellationToken);
+            MapHistoryPanel.SwitchStore(ResolveMapHistoryStorePath(server));
+            await MapHistoryPanel.LoadFromStoreAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private string? ResolveStorageHistoryStorePath(AlbionServerLocation server)
+    {
+        if (!string.IsNullOrWhiteSpace(_storageHistoryStorePathOverride))
+        {
+            return Path.GetFullPath(_storageHistoryStorePathOverride);
+        }
+
+        return _fixture is null && AlbionServerDetectionStateMachine.IsKnown(server)
+            ? LinuxDesktopPaths.GetStorageHistoryPath(server)
+            : null;
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.StorageHistory.CurrentStorageZoneMetadata?
+        ResolveStorageZoneMetadata(TrackingZoneIdentity? zone)
+    {
+        if (zone is null)
+        {
+            return null;
+        }
+
+        var clusterName = _worldCatalog.ResolveDisplayName(
+            zone.MapIndex,
+            zone.SourceClusterIndex,
+            Translations.Translate);
+        var mapType = zone.WorldMapDataType.Contains("HIDEOUT", StringComparison.OrdinalIgnoreCase)
+            ? StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Hideout
+            : zone.WorldMapDataType.Contains("ISLAND", StringComparison.OrdinalIgnoreCase)
+                ? StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Island
+                : StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Unknown;
+        return new StatisticsAnalysisTool.ApplicationCore.StorageHistory.CurrentStorageZoneMetadata(
+            clusterName,
+            zone.SourceClusterIndex,
+            mapType);
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.StorageHistory.CurrentVaultItemMetadata?
+        ResolveStorageItemMetadata(int itemIndex)
+    {
+        if (!_itemCatalog.TryGet(itemIndex, out var entry) || entry is null)
+        {
+            return null;
+        }
+
+        var weight = double.TryParse(
+            entry.ItemWindowInformation?.Weight,
+            NumberStyles.Float,
+            CultureInfo.InvariantCulture,
+            out var parsedWeight)
+            ? parsedWeight
+            : 0d;
+        var estimatedValue = AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer)
+            ? _estimatedMarketValueService.GetNearestToAverageInternal(itemIndex, _itemCatalog) / 10_000d
+            : 0d;
+
+        return new StatisticsAnalysisTool.ApplicationCore.StorageHistory.CurrentVaultItemMetadata(
+            LocalizedName: entry.GetLocalizedName(Translations.CultureName),
+            Tier: entry.Tier,
+            Level: entry.EnchantmentLevel,
+            ItemValue: 0d,
+            FullDurability: entry.ItemWindowInformation?.Durability ?? 0d,
+            Weight: weight,
+            EstimatedMarketValue: estimatedValue);
+    }
+
+    private async Task SwitchStorageHistoryStoreAsync(
+        AlbionServerLocation server,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await StorageHistoryPanel.SaveToStoreAsync(cancellationToken);
+            StorageHistoryPanel.SwitchStore(ResolveStorageHistoryStorePath(server));
+            await StorageHistoryPanel.LoadFromStoreAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyItemSlot?
+        ResolvePartyItemSlot(int itemIndex)
+    {
+        if (!_itemCatalog.TryGet(itemIndex, out var entry) || entry is null)
+        {
+            return null;
+        }
+
+        var isWeapon = string.Equals(entry.SlotType, "mainhand", StringComparison.OrdinalIgnoreCase);
+        var isTwoHanded = isWeapon && entry.UniqueName.Contains("_2H_", StringComparison.OrdinalIgnoreCase);
+        return new StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyItemSlot(
+            ItemIndex: entry.Index,
+            UniqueName: entry.UniqueName,
+            Tier: entry.Tier,
+            Level: entry.EnchantmentLevel,
+            IsWeapon: isWeapon,
+            IsTwoHanded: isTwoHanded);
+    }
+
+    private string ResolvePartySpellName(int spellIndex)
+    {
+        var spell = _spellCatalog.GetByIndexOrDefault(spellIndex);
+        return spell is not null && !string.IsNullOrWhiteSpace(spell.UniqueName)
+            ? spell.UniqueName
+            : $"Spell #{spellIndex}";
+    }
+
+    private string? ResolveCraftingStorePath(AlbionServerLocation server)
+    {
+        if (!string.IsNullOrWhiteSpace(_craftingStorePathOverride))
+        {
+            return Path.GetFullPath(_craftingStorePathOverride);
+        }
+
+        return _fixture is null && AlbionServerDetectionStateMachine.IsKnown(server)
+            ? LinuxDesktopPaths.GetCraftingsPath(server)
+            : null;
+    }
+
+    private string? ResolveBlackMarketStorePath(AlbionServerLocation server)
+    {
+        if (!string.IsNullOrWhiteSpace(_blackMarketStorePathOverride))
+        {
+            return Path.GetFullPath(_blackMarketStorePathOverride);
+        }
+
+        return _fixture is null && AlbionServerDetectionStateMachine.IsKnown(server)
+            ? LinuxDesktopPaths.GetBlackMarketHistoryPath(server)
+            : null;
+    }
+
+    private string? ResolveLossExplorerStorePath(AlbionServerLocation server)
+    {
+        return _fixture is null && AlbionServerDetectionStateMachine.IsKnown(server)
+            ? LinuxDesktopPaths.GetLossExplorerPath(server)
+            : null;
+    }
+
+    private async Task SwitchCraftingStoresAsync(
+        AlbionServerLocation server,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await CraftingPanel.SaveToStoreAsync(cancellationToken).ConfigureAwait(false);
+            CraftingPanel.SwitchStores(
+                ResolveCraftingStorePath(server),
+                ResolveBlackMarketStorePath(server),
+                server,
+                ResolveLossExplorerStorePath(server));
+            await CraftingPanel.LoadFromStoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task<IReadOnlyList<ItemWindowMarketPrice>> FetchCraftingMarketPricesAsync(
+        string itemUniqueName,
+        IReadOnlyList<string> locations,
+        CancellationToken cancellationToken)
+    {
+        var baseUri = ResolveAlbionDataProjectBaseUri(ActiveDataServer);
+        using var source = new AlbionDataItemWindowSource(baseUri, httpClient: _httpClient);
+        var result = await source.GetApiPricesAsync(itemUniqueName, locations, cancellationToken)
+            .ConfigureAwait(false);
+        return result.Status == ItemWindowSourceStatus.Success && result.Value is not null
+            ? result.Value
+            : [];
+    }
+
+    private async Task<IReadOnlyList<ItemWindowMarketHistory>> FetchItemDetailsHistoryAsync(
+        string itemUniqueName,
+        IReadOnlyList<string> locations,
+        ItemWindowQuality quality,
+        DateTime startDateUtc,
+        CancellationToken cancellationToken)
+    {
+        var baseUri = ResolveAlbionDataProjectBaseUri(ActiveDataServer);
+        using var source = new AlbionDataItemWindowSource(baseUri, httpClient: _httpClient);
+        var request = new ItemWindowHistoryRequest(
+            itemUniqueName,
+            [],
+            locations,
+            startDateUtc,
+            quality,
+            TimeScaleHours: 24);
+        var result = await source.GetHistoryAsync(request, cancellationToken)
+            .ConfigureAwait(false);
+        return result.Status == ItemWindowSourceStatus.Success && result.Value is not null
+            ? result.Value
+            : [];
+    }
+
+    public Task<bool> LoadDonationsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return DonationsPanel.LoadFromFeedAsync(
+            _httpClient,
+            cancellationToken: cancellationToken);
+    }
+
     private void RaiseNavigationVisibilityProperties()
     {
         OnPropertyChanged(nameof(IsDashboardTabVisible));
@@ -2550,7 +3405,6 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsDungeonsTabVisible));
         OnPropertyChanged(nameof(IsDamageMeterTabVisible));
         OnPropertyChanged(nameof(IsTradeMonitoringTabVisible));
-        OnPropertyChanged(nameof(IsOpenWorldTabVisible));
         OnPropertyChanged(nameof(IsGatheringTabVisible));
         OnPropertyChanged(nameof(IsCraftingTabVisible));
         OnPropertyChanged(nameof(IsPartyTabVisible));
@@ -2638,7 +3492,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                         _craftingModifiersCatalogOverride,
                         _hideoutPowerLevelsCatalogOverride,
                         itemResult.GameFolder ?? gameFolder,
-                        new ScaledProgress(progress, 90, 10),
+                        new ScaledProgress(progress, 88, 6),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            var itemsMetadataResult =
+                await _itemsMetadataService.PrepareAsync(
+                        _itemsMetadataCatalogOverride,
+                        itemResult.GameFolder ?? gameFolder,
+                        new ScaledProgress(progress, 94, 6),
                         cancellationToken)
                     .ConfigureAwait(false);
             var state = CombineGameDataState(
@@ -2658,12 +3519,15 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 state,
                 $"{itemResult.Message} {worldResult.Message} "
                 + $"{combatResult.Message} {mistsResult.Message} "
-                + craftingResult.Message,
+                + $"{craftingResult.Message} {itemsMetadataResult.Message}",
                 itemResult.GameFolder
                 ?? worldResult.GameFolder
                 ?? combatResult.GameFolder
                 ?? mistsResult.GameFolder
-                ?? craftingResult.GameFolder);
+                ?? craftingResult.GameFolder
+                ?? itemsMetadataResult.GameFolder,
+                itemsMetadataResult.Catalog,
+                combatResult.DashboardMobCatalog);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 _itemCatalog = result.ItemCatalog;
@@ -2681,9 +3545,24 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     _itemCatalog,
                     _worldCatalog,
                     Translations.CultureName);
+                DungeonsPanel.SetV10Catalogs(_mobCatalog, _mistsCatalog);
                 DungeonsPanel.Refresh();
                 _craftingModifierCatalog = result.CraftingModifierCatalog;
                 _hideoutPowerLevelCatalog = result.HideoutPowerLevelCatalog;
+                CraftingPanel.SetGameData(
+                    _itemCatalog,
+                    _worldCatalog,
+                    _craftingModifierCatalog,
+                    _hideoutPowerLevelCatalog,
+                    result.ItemsMetadataCatalog?.CraftingMetadata);
+                var dashboardWorldCatalog = new DashboardWorldCatalog(
+                    _worldCatalog.Entries.Select(e => new DashboardWorldEntry(e.Index, e.DisplayName, e.Type)));
+                DashboardPanel.SetCatalogs(
+                    _itemCatalog,
+                    _worldCatalog,
+                    result.DashboardMobCatalog,
+                    dashboardWorldCatalog);
+                GatheringPanel.SetCatalogs(_itemCatalog, _worldCatalog);
                 _gameDataStatus = result.Message;
                 if (_snapshot is not null)
                 {
@@ -2714,6 +3593,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 () =>
                 {
                     ItemSearchPanel.SetCatalog(result.ItemCatalog);
+                    ItemSearchPanel.SetSpellCatalog(result.SpellCatalog);
+                    if (result.ItemsMetadataCatalog is { ItemDetailsMetadata.Count: > 0 } detailsCatalog)
+                    {
+                        ItemSearchPanel.RegisterDetailsMetadata(detailsCatalog.ItemDetailsMetadata);
+                    }
+
                     RefreshItemSearchStates();
                 });
             await _damageMeterFeature.SetMetadataAsync(
@@ -2957,10 +3842,50 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         int itemIndex,
         CancellationToken cancellationToken)
     {
-        return _itemCatalog.TryGet(itemIndex, out var item)
+        return _itemImageService is { } imageService
+               && _itemCatalog.TryGet(itemIndex, out var item)
                && item is not null
-            ? _itemImageService.GetAsync(item, cancellationToken)
+            ? imageService.GetAsync(item, cancellationToken)
             : Task.FromResult<IImage?>(null);
+    }
+
+    private async Task<IImage?> FetchRemoteAvatarBitmapAsync(
+        string imageUrl,
+        CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(
+                    uri,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode
+                || response.Content.Headers.ContentLength is > 4 * 1024 * 1024)
+            {
+                return null;
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (bytes.Length == 0 || bytes.Length > 4 * 1024 * 1024)
+            {
+                return null;
+            }
+
+            using var stream = new MemoryStream(bytes, writable: false);
+            return new Bitmap(stream);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private int? ResolveDamageMeterItemIndex(string uniqueName)
@@ -2968,6 +3893,86 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         return _itemCatalog.TryGet(uniqueName, out var item)
             ? item?.Index
             : null;
+    }
+
+    private string? ResolveDamageMeterItemUniqueName(int itemIndex)
+    {
+        return _itemCatalog.TryGet(itemIndex, out var item)
+            ? item?.UniqueName
+            : null;
+    }
+
+    private string? ResolveDamageMeterSpellName(int spellIndex)
+    {
+        var entry = _spellCatalog.GetByIndexOrDefault(spellIndex);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        var localized = _spellCatalog.ResolveLocalizedName(
+            entry.UniqueName,
+            Translations.Translate);
+        return !string.IsNullOrWhiteSpace(localized) ? localized : entry.UniqueName;
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentCombatMobMetadata?
+        ResolveDamageMeterMobMetadata(int mobIndex, double maxHealth, int mapTier)
+    {
+        var entry = _mobCatalog.GetByInGameIndexOrDefault(mobIndex);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        return new StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentCombatMobMetadata(
+            mobIndex,
+            entry.UniqueName,
+            entry.Faction,
+            maxHealth > 0 ? maxHealth : entry.HitPointsMax,
+            entry.Tier > 0 ? entry.Tier : mapTier,
+            IsProvisional: false);
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentDamageMeterZoneContext
+        ResolveDamageMeterZoneContext(TrackingZoneIdentity? zone)
+    {
+        var clusterKey = zone?.MapIndex ?? string.Empty;
+        var clusterName = _worldCatalog.ResolveDisplayName(
+            zone?.MapIndex,
+            zone?.SourceClusterIndex,
+            Translations.Translate);
+        var mapDataType = zone?.WorldMapDataType ?? string.Empty;
+        var contentType = mapDataType.Contains("CORRUPTED", StringComparison.OrdinalIgnoreCase)
+            ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.CorruptedDungeon
+            : mapDataType.Contains("HELLGATE", StringComparison.OrdinalIgnoreCase)
+                ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.HellGate
+                : mapDataType.Contains("MISTS_DUNGEON", StringComparison.OrdinalIgnoreCase)
+                    ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.MistsDungeon
+                    : mapDataType.Contains("MISTS", StringComparison.OrdinalIgnoreCase)
+                        ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.Mists
+                        : mapDataType.Contains("ARENA", StringComparison.OrdinalIgnoreCase)
+                            ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.Arena
+                            : mapDataType.Contains("EXPEDITION", StringComparison.OrdinalIgnoreCase)
+                                ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.Expedition
+                                : mapDataType.Contains("AVALON", StringComparison.OrdinalIgnoreCase)
+                                    ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.AvalonianRoads
+                                    : mapDataType.Contains("RANDOM_DUNGEON_SOLO", StringComparison.OrdinalIgnoreCase)
+                                        ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.SoloDungeon
+                                        : mapDataType.Contains("RANDOM_DUNGEON", StringComparison.OrdinalIgnoreCase)
+                                            ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.StandardDungeon
+                                            : mapDataType.Contains("OPENWORLD", StringComparison.OrdinalIgnoreCase)
+                                              || mapDataType.Contains("BLACK", StringComparison.OrdinalIgnoreCase)
+                                              || mapDataType.Contains("RED", StringComparison.OrdinalIgnoreCase)
+                                              || mapDataType.Contains("YELLOW", StringComparison.OrdinalIgnoreCase)
+                                              || mapDataType.Contains("SAFEAREA", StringComparison.OrdinalIgnoreCase)
+                                                ? StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.OpenWorld
+                                                : StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentType.Others;
+        return new StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentDamageMeterZoneContext(
+            clusterKey,
+            string.IsNullOrWhiteSpace(clusterName) ? clusterKey : clusterName,
+            contentType,
+            -1);
     }
 
     private string ResolveDungeonMapName(string mapIndex)
@@ -3603,6 +4608,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         _dungeonSnapshot =
             _dungeonFeature.SwitchHistoryStore(next).Session;
+        if (_fixture is null && AlbionServerDetectionStateMachine.IsKnown(server))
+        {
+            _ = DungeonsPanel.InitializeV10StoreAsync(
+                LinuxDesktopPaths.GetCurrentDungeonRunsPath(server),
+                cancellationToken: _cancellationTokenSource.Token);
+        }
     }
 
     private void SwitchLootComparatorStateStore(
