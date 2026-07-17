@@ -1,0 +1,71 @@
+name: Linux Build, Tests & Package Lifecycle
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+  push:
+    branches:
+      - main
+      - "linux-port/**"
+    paths-ignore:
+      - "**/*.md"
+      - "**/*.gitignore"
+      - "**/*.gitattributes"
+      - "**/donations.json"
+
+jobs:
+  linux-verify:
+    if: "!contains(github.event.head_commit.message, '--wip')"
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+          global-json-file: src/global.json
+
+      - name: Install Linux verification tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpcap-dev shellcheck
+
+      - name: Validate Linux shell scripts
+        run: |
+          bash -n scripts/linux-*.sh packaging/linux/bundle/*.sh
+          shellcheck -x -P packaging/linux/bundle \
+            scripts/linux-package-build.sh \
+            scripts/linux-package-lifecycle-test.sh \
+            packaging/linux/bundle/install.sh \
+            packaging/linux/bundle/rollback.sh \
+            packaging/linux/bundle/uninstall.sh
+
+      - name: Restore & cross-build full solution
+        run: |
+          dotnet build src/StatisticsAnalysisTool.sln \
+            --configuration Release \
+            -p:EnableWindowsTargeting=true
+
+      - name: Run portable and LinuxDesktop headless test suite
+        run: |
+          TMPDIR=/tmp dotnet test src/StatisticsAnalysisTool.Network.Tests/StatisticsAnalysisTool.Network.Tests.csproj \
+            --configuration Release \
+            --no-build \
+            -v minimal
+
+      - name: Build self-contained Linux x64 bundle & verify staged lifecycle
+        run: |
+          out_dir="$(mktemp -d /tmp/sat-linux-ci-pkg.XXXXXX)"
+          scripts/linux-package-build.sh --output "$out_dir" --version ci-verify
+          scripts/linux-package-lifecycle-test.sh "$out_dir/albion-statistics-analysis-ci-verify-linux-x64"
+          rm -rf "$out_dir"
