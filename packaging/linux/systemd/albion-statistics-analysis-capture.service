@@ -1,0 +1,34 @@
+[Unit]
+Description=Albion Online Statistics Analysis capture helper
+Documentation=https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe --ipc-service --albion-filter --device any --summary-only --snapshot-json %S/albion-statistics-analysis/latest-snapshot.json --snapshot-interval 1 --ipc-socket %t/albion-statistics-analysis/capture-v2.sock --ipc-interval 1
+Restart=on-failure
+RestartSec=2s
+UMask=0077
+
+# The executable is root-owned and carries only CAP_NET_RAW/CAP_NET_ADMIN.
+# A non-root user service manager cannot apply CapabilityBoundingSet or
+# cgroup-BPF IPAddressDeny firewall rules; the root-owned file capability set
+# and peer-UID socket authentication are the active grant boundaries.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_PACKET AF_INET AF_INET6
+PrivateTmp=true
+ProtectSystem=strict
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+LockPersonality=true
+RemoveIPC=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=default.target

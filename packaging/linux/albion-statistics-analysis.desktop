@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AlbionOnline - StatisticsAnalysisTool
+Comment=Statistics and session analysis for Albion Online
+Exec=/usr/local/bin/albion-statistics-analysis
+Icon=albion-statistics-analysis
+Terminal=false
+Categories=Game;
+StartupNotify=true
