@@ -42,10 +42,7 @@ public static class HttpClientUtils
                 bytesProcessed += bytesRead;
 
                 var percentage = bytesProcessed * 100.0 / totalBytes;
-                if (mainWindowViewModel != null)
-                {
-                    mainWindowViewModel.ToolTaskProgressBarValue = percentage ?? 0;
-                }
+                mainWindowViewModel?.ToolTaskProgressBarValue = percentage ?? 0;
             }
 
             if (mainWindowViewModel != null)
@@ -87,13 +84,14 @@ public static class HttpClientUtils
             }
         }
 
-        // Try without Proxy
-        using var handlerWithoutProxy = new HttpClientHandler
+        // Try with the Windows system proxy configuration.
+        using var handlerWithSystemProxy = new HttpClientHandler
         {
-            UseProxy = false
+            UseProxy = true,
+            DefaultProxyCredentials = CredentialCache.DefaultCredentials
         };
 
-        var result = await TryAccessUrl(url, handlerWithoutProxy);
+        var result = await TryAccessUrl(url, handlerWithSystemProxy);
         return (false, result);
     }
 

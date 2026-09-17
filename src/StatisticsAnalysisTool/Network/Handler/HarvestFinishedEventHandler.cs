@@ -4,17 +4,10 @@ using System.Threading.Tasks;
 
 namespace StatisticsAnalysisTool.Network.Handler;
 
-public class HarvestFinishedEventHandler : EventPacketHandler<HarvestFinishedEvent>
+public class HarvestFinishedEventHandler(TrackingController trackingController) : EventPacketHandler<HarvestFinishedEvent>((int) EventCodes.HarvestFinished)
 {
-    private readonly TrackingController _trackingController;
-
-    public HarvestFinishedEventHandler(TrackingController trackingController) : base((int) EventCodes.HarvestFinished)
+    protected override Task OnActionAsync(HarvestFinishedEvent value)
     {
-        _trackingController = trackingController;
-    }
-
-    protected override async Task OnActionAsync(HarvestFinishedEvent value)
-    {
-        await _trackingController.GatheringController.AddOrUpdateAsync(value.HarvestFinishedObject);
+        return trackingController.GatheringController.AddOrUpdateAsync(value.HarvestFinishedObject);
     }
 }
