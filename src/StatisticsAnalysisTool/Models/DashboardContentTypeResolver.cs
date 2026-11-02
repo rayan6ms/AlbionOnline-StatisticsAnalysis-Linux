@@ -31,24 +31,8 @@ public static class DashboardContentTypeResolver
         DungeonMode dungeonMode,
         ClusterMode clusterMode)
     {
-        return mapType switch
-        {
-            MapType.RandomDungeon when dungeonMode == DungeonMode.Solo => DashboardContentType.SoloDungeon,
-            MapType.RandomDungeon when dungeonMode == DungeonMode.Standard => DashboardContentType.StandardDungeon,
-            MapType.RandomDungeon when dungeonMode == DungeonMode.Avalon => DashboardContentType.AvalonDungeon,
-            MapType.HellGate => DashboardContentType.HellGate,
-            MapType.CorruptedDungeon => DashboardContentType.CorruptedDungeon,
-            MapType.Expedition => DashboardContentType.Expedition,
-            MapType.Mists => DashboardContentType.Mists,
-            MapType.MistsDungeon => DashboardContentType.MistsDungeon,
-            MapType.AbyssalDepths => DashboardContentType.AbyssalDepths,
-            MapType.DragonArea => DashboardContentType.AncientLands,
-            MapType.StaticDungeon => DashboardContentType.StaticDungeon,
-            MapType.Unknown when clusterMode == ClusterMode.AvalonTunnel => DashboardContentType.AvalonianRoads,
-            MapType.Unknown when IsOpenWorldCluster(clusterMode) => DashboardContentType.OpenWorld,
-            MapType.Arena => DashboardContentType.Arena,
-            _ => DashboardContentType.Others
-        };
+        return (DashboardContentType) StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardContentClassifier.Resolve(
+            (int) mapType, (int) dungeonMode, (int) clusterMode);
     }
 
     public static string GetTranslationKey(DashboardContentType contentType)
@@ -93,13 +77,5 @@ public static class DashboardContentTypeResolver
             DashboardContentType.Arena => "SolidColorBrush.Content.Arena",
             _ => "SolidColorBrush.Content.Others"
         };
-    }
-
-    private static bool IsOpenWorldCluster(ClusterMode clusterMode)
-    {
-        return clusterMode is ClusterMode.SafeArea
-            or ClusterMode.Yellow
-            or ClusterMode.Red
-            or ClusterMode.Black;
     }
 }

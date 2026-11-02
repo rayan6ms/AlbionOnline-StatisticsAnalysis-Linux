@@ -1,4 +1,6 @@
 using StatisticsAnalysisTool.Enumerations;
+using StatisticsAnalysisTool.Common;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
 using StatisticsAnalysisTool.Network.Manager;
 using StatisticsAnalysisTool.ViewModels;
 using System;
@@ -14,6 +16,7 @@ public class LiveStatsTracker
 {
     private readonly MainWindowViewModel _mainWindowViewModel;
     private readonly TrackingController _trackingController;
+    private readonly DashboardSessionService _dashboardSession = new();
     private readonly DispatcherTimer _dispatcherTimer = new();
 
     private sealed class SlidingWindow
@@ -81,20 +84,8 @@ public class LiveStatsTracker
         }
     }
 
-    private readonly SlidingWindow _fameWin = new();
-    private readonly SlidingWindow _respecWin = new();
-    private readonly SlidingWindow _silverWin = new();
-    private readonly SlidingWindow _mightWin = new();
-    private readonly SlidingWindow _favorWin = new();
-    private readonly SlidingWindow _respecCostWin = new();
     private readonly SlidingWindow _factionPointsWin = new();
 
-    private double _totalGainedFameInSession;
-    private double _totalGainedReSpecInSession;
-    private double _totalGainedSilverInSession;
-    private double _totalGainedMightInSession;
-    private double _totalGainedFavorInSession;
-    private double _totalPaidSilverForReSpecInSession;
     private double _totalGainedFactionPointsInSession;
 
     private CityFaction _currentCityFaction = CityFaction.Unknown;
@@ -103,7 +94,8 @@ public class LiveStatsTracker
     {
         _trackingController = trackingController;
         _mainWindowViewModel = mainWindowViewModel;
-        _dispatcherTimer.Interval = TimeSpan.FromSeconds(2);
+
+        _dispatcherTimer.Interval = StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardRefreshPolicy.SessionTimeInterval;
         _dispatcherTimer.Tick += UpdateUi;
     }
 
@@ -114,44 +106,41 @@ public class LiveStatsTracker
             return;
         }
 
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
 
         switch (valueType)
         {
             case ValueType.Fame:
-                _totalGainedFameInSession += value;
-                _fameWin.Add(value, now);
+                _dashboardSession.RecordValue(DashboardSessionMetric.Fame, value, now);
                 break;
 
             case ValueType.ReSpec:
-                _totalGainedReSpecInSession += value;
-                _respecWin.Add(value, now);
+                _dashboardSession.RecordValue(DashboardSessionMetric.ReSpec, value, now);
                 break;
 
             case ValueType.Silver:
-                _totalGainedSilverInSession += value;
-                _silverWin.Add(value, now);
+                _dashboardSession.RecordValue(DashboardSessionMetric.Silver, value, now);
                 break;
 
             case ValueType.FactionPoints:
                 _totalGainedFactionPointsInSession += value;
-                _factionPointsWin.Add(value, now);
+                _factionPointsWin.Add(value, now.UtcDateTime);
                 _currentCityFaction = cityFaction;
                 break;
 
             case ValueType.Might:
-                _totalGainedMightInSession += value;
-                _mightWin.Add(value, now);
+                _dashboardSession.RecordValue(DashboardSessionMetric.Might, value, now);
                 break;
 
             case ValueType.Favor:
-                _totalGainedFavorInSession += value;
-                _favorWin.Add(value, now);
+                _dashboardSession.RecordValue(DashboardSessionMetric.Favor, value, now);
                 break;
 
             case ValueType.PaidSilverForReSpec:
-                _totalPaidSilverForReSpecInSession += value;
-                _respecCostWin.Add(value, now);
+                _dashboardSession.RecordValue(
+                    DashboardSessionMetric.PaidSilverForReSpec,
+                    value,
+                    now);
                 break;
         }
 
@@ -176,20 +165,11 @@ public class LiveStatsTracker
 
     public void Reset()
     {
-        _fameWin.Clear();
-        _respecWin.Clear();
-        _silverWin.Clear();
-        _mightWin.Clear();
-        _favorWin.Clear();
-        _respecCostWin.Clear();
+        var now = DateTimeOffset.UtcNow;
+        _dashboardSession.Reset(now);
+
         _factionPointsWin.Clear();
 
-        _totalGainedFameInSession = 0;
-        _totalGainedReSpecInSession = 0;
-        _totalGainedSilverInSession = 0;
-        _totalGainedMightInSession = 0;
-        _totalGainedFavorInSession = 0;
-        _totalPaidSilverForReSpecInSession = 0;
         _totalGainedFactionPointsInSession = 0;
         _currentCityFaction = CityFaction.Unknown;
 
@@ -208,32 +188,29 @@ public class LiveStatsTracker
 
     private void UpdateUi(object sender, EventArgs e)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
+        var dashboard = _dashboardSession.Refresh(now);
 
         // Session totals
-        _mainWindowViewModel.DashboardBindings.TotalGainedFameInSession = _totalGainedFameInSession;
-        _mainWindowViewModel.DashboardBindings.TotalGainedReSpecPointsInSession = _totalGainedReSpecInSession;
-        _mainWindowViewModel.DashboardBindings.TotalGainedSilverInSession = _totalGainedSilverInSession;
-        _mainWindowViewModel.DashboardBindings.TotalGainedMightInSession = _totalGainedMightInSession;
-        _mainWindowViewModel.DashboardBindings.TotalGainedFavorInSession = _totalGainedFavorInSession;
-        _mainWindowViewModel.DashboardBindings.TotalSilverCostForReSpecInSession = _totalPaidSilverForReSpecInSession;
+        _mainWindowViewModel.DashboardBindings.TotalGainedFameInSession = dashboard.Fame.Total;
+        _mainWindowViewModel.DashboardBindings.TotalGainedReSpecPointsInSession = dashboard.ReSpec.Total;
+        _mainWindowViewModel.DashboardBindings.TotalGainedSilverInSession = dashboard.Silver.Total;
+        _mainWindowViewModel.DashboardBindings.TotalGainedMightInSession = dashboard.Might.Total;
+        _mainWindowViewModel.DashboardBindings.TotalGainedFavorInSession = dashboard.Favor.Total;
+        _mainWindowViewModel.DashboardBindings.TotalSilverCostForReSpecInSession =
+            dashboard.PaidSilverForReSpec.Total;
 
         // Sliding Window
-        var (fameSum, fameSec) = _fameWin.Snapshot(now);
-        var (respecSum, respecSec) = _respecWin.Snapshot(now);
-        var (silverSum, silverSec) = _silverWin.Snapshot(now);
-        var (mightSum, mightSec) = _mightWin.Snapshot(now);
-        var (favorSum, favorSec) = _favorWin.Snapshot(now);
-        var (respecCostSum, respecCostSec) = _respecCostWin.Snapshot(now);
-        var (factionSum, factionSec) = _factionPointsWin.Snapshot(now);
+        var (factionSum, factionSec) = _factionPointsWin.Snapshot(now.UtcDateTime);
 
         // Per hour
-        _mainWindowViewModel.DashboardBindings.FamePerHour = fameSum * 3600.0 / fameSec;
-        _mainWindowViewModel.DashboardBindings.ReSpecPointsPerHour = respecSum * 3600.0 / respecSec;
-        _mainWindowViewModel.DashboardBindings.SilverPerHour = silverSum * 3600.0 / silverSec;
-        _mainWindowViewModel.DashboardBindings.MightPerHour = mightSum * 3600.0 / mightSec;
-        _mainWindowViewModel.DashboardBindings.FavorPerHour = favorSum * 3600.0 / favorSec;
-        _mainWindowViewModel.DashboardBindings.SilverCostForReSpecHour = respecCostSum * 3600.0 / respecCostSec;
+        _mainWindowViewModel.DashboardBindings.FamePerHour = dashboard.Fame.PerHour;
+        _mainWindowViewModel.DashboardBindings.ReSpecPointsPerHour = dashboard.ReSpec.PerHour;
+        _mainWindowViewModel.DashboardBindings.SilverPerHour = dashboard.Silver.PerHour;
+        _mainWindowViewModel.DashboardBindings.MightPerHour = dashboard.Might.PerHour;
+        _mainWindowViewModel.DashboardBindings.FavorPerHour = dashboard.Favor.PerHour;
+        _mainWindowViewModel.DashboardBindings.SilverCostForReSpecHour =
+            dashboard.PaidSilverForReSpec.PerHour;
 
         var factionPointStat = _mainWindowViewModel.FactionPointStats.FirstOrDefault();
         if (factionPointStat != null)
@@ -243,6 +220,6 @@ public class LiveStatsTracker
             factionPointStat.Value = _totalGainedFactionPointsInSession;
         }
 
-        _trackingController.StatisticController.UpdateDashboardSessionTime(now);
+        _trackingController.StatisticController.UpdateDashboardSessionTime(now.UtcDateTime);
     }
 }

@@ -2,176 +2,92 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Localization;
+using PortableEntry = StatisticsAnalysisTool.ApplicationCore.Trade.TradeItemRankingEntry;
+using PortableRecord = StatisticsAnalysisTool.ApplicationCore.Trade.TradeItemRankingRecord;
+using PortableResult = StatisticsAnalysisTool.ApplicationCore.Trade.TradeItemRankingResult;
+using PortableService = StatisticsAnalysisTool.ApplicationCore.Trade.TradeItemRankingService;
+using PortableValues = StatisticsAnalysisTool.ApplicationCore.Trade.TradeProfitRecord;
 
 namespace StatisticsAnalysisTool.Trade;
 
 public sealed class TradeItemRankingService
 {
-    private readonly TradeAnalyticsValueService _tradeAnalyticsValueService = new();
-
-    public TradeItemRankingResult BuildRankings(IEnumerable<Trade> trades, int maxEntries)
+    private enum HighlightDisplayKind
     {
-        var tradeEntries = new List<TradeItemRankingEntry>();
-        var aggregatedItemRankings = new Dictionary<string, TradeItemRankingAccumulator>(StringComparer.OrdinalIgnoreCase);
+        NetProfit,
+        Roi,
+        SoldQuantity,
+        BoughtQuantity
+    }
 
-        foreach (var trade in trades ?? [])
-        {
-            if (trade == null)
-            {
-                continue;
-            }
+    private readonly TradeAnalyticsValueService _valueService = new();
+    private readonly PortableService _portableService = new();
 
-            AggregateTrade(aggregatedItemRankings, trade);
-
-            if (TryCreateSingleTradeEntry(trade, out var tradeEntry))
-            {
-                tradeEntries.Add(tradeEntry);
-            }
-        }
-
-        var itemRankings = aggregatedItemRankings
-            .Values
-            .Select(CreateEntryBase)
+    public TradeItemRankingResult BuildRankings(
+        IEnumerable<Trade> trades,
+        int maxEntries)
+    {
+        var records = (trades ?? [])
+            .Where(trade => trade is not null)
+            .Select(ToPortableRecord)
             .ToList();
+        var result = _portableService.BuildRankings(records, maxEntries);
 
+        return ToWindowsResult(result);
+    }
+
+    private PortableRecord ToPortableRecord(Trade trade)
+    {
+        var itemKey = ResolveItemKey(trade);
+        var metadata = ResolveItemMetadata(trade, itemKey);
+        var breakdown = _valueService.GetBreakdown(trade);
+
+        return new PortableRecord(
+            itemKey,
+            metadata.ItemName,
+            metadata.TierLevelDisplay,
+            new PortableValues(
+                trade.Timestamp,
+                breakdown.Sold,
+                breakdown.Bought,
+                breakdown.Tax,
+                breakdown.SoldQuantity,
+                breakdown.BoughtQuantity));
+    }
+
+    private static TradeItemRankingResult ToWindowsResult(
+        PortableResult result)
+    {
         return new TradeItemRankingResult
         {
-            TopItemsByProfit = BuildRanking(
-                tradeEntries
-                    .Where(x => x.NetProfit > 0d)
-                    .OrderByDescending(x => x.NetProfit)
-                    .ThenByDescending(x => x.SoldQuantity)
-                    .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase),
-                maxEntries,
-                entry => entry.NetProfit,
-                entry => entry.NetProfitDisplay),
-            TopItemsByLoss = BuildRanking(
-                tradeEntries
-                    .Where(x => x.NetProfit < 0d)
-                    .OrderBy(x => x.NetProfit)
-                    .ThenByDescending(x => x.BoughtQuantity)
-                    .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase),
-                maxEntries,
-                entry => entry.NetProfit,
-                entry => entry.NetProfitDisplay),
-            TopItemsByRoi = BuildRanking(
-                itemRankings
-                    .Where(x => x.BoughtQuantity > 0 && x.InvestedCapital > 0d)
-                    .OrderByDescending(x => x.Roi)
-                    .ThenByDescending(x => x.NetProfit)
-                    .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase),
-                maxEntries,
-                entry => entry.Roi,
-                CreateRoiHighlightDisplay),
-            TopSoldItemsByVolume = BuildRanking(
-                itemRankings
-                    .Where(x => x.SoldQuantity > 0)
-                    .OrderByDescending(x => x.SoldQuantity)
-                    .ThenByDescending(x => x.NetProfit)
-                    .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase),
-                maxEntries,
-                entry => entry.SoldQuantity,
-                entry => entry.SoldQuantityDisplay),
-            TopBoughtItemsByVolume = BuildRanking(
-                itemRankings
-                    .Where(x => x.BoughtQuantity > 0)
-                    .OrderByDescending(x => x.BoughtQuantity)
-                    .ThenByDescending(x => x.NetProfit)
-                    .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase),
-                maxEntries,
-                entry => entry.BoughtQuantity,
-                entry => entry.BoughtQuantityDisplay)
+            TopItemsByProfit = MapEntries(
+                result.TopItemsByProfit,
+                HighlightDisplayKind.NetProfit),
+            TopItemsByLoss = MapEntries(
+                result.TopItemsByLoss,
+                HighlightDisplayKind.NetProfit),
+            TopItemsByRoi = MapEntries(
+                result.TopItemsByRoi,
+                HighlightDisplayKind.Roi),
+            TopSoldItemsByVolume = MapEntries(
+                result.TopSoldItemsByVolume,
+                HighlightDisplayKind.SoldQuantity),
+            TopBoughtItemsByVolume = MapEntries(
+                result.TopBoughtItemsByVolume,
+                HighlightDisplayKind.BoughtQuantity)
         };
     }
 
-    private Dictionary<string, TradeItemRankingAccumulator> AggregateTrade(Dictionary<string, TradeItemRankingAccumulator> rankings, Trade trade)
-    {
-        var itemKey = ResolveItemKey(trade);
-        if (string.IsNullOrWhiteSpace(itemKey))
-        {
-            return rankings;
-        }
-
-        var tradeItemMetadata = ResolveItemMetadata(trade, itemKey);
-
-        if (!rankings.TryGetValue(itemKey, out var accumulator))
-        {
-            accumulator = new TradeItemRankingAccumulator(
-                tradeItemMetadata.ItemUniqueName,
-                tradeItemMetadata.ItemName,
-                tradeItemMetadata.TierLevelDisplay);
-            rankings[itemKey] = accumulator;
-        }
-
-        var tradeBreakdown = _tradeAnalyticsValueService.GetBreakdown(trade);
-        accumulator.Sold += tradeBreakdown.Sold;
-        accumulator.Bought += tradeBreakdown.Bought;
-        accumulator.Tax += tradeBreakdown.Tax;
-        accumulator.SoldQuantity += tradeBreakdown.SoldQuantity;
-        accumulator.BoughtQuantity += tradeBreakdown.BoughtQuantity;
-        accumulator.TradeCount++;
-
-        if (string.IsNullOrWhiteSpace(accumulator.ItemName))
-        {
-            accumulator.ItemName = tradeItemMetadata.ItemName;
-        }
-
-        if (string.IsNullOrWhiteSpace(accumulator.TierLevelDisplay))
-        {
-            accumulator.TierLevelDisplay = tradeItemMetadata.TierLevelDisplay;
-        }
-
-        if (string.IsNullOrWhiteSpace(accumulator.ItemUniqueName))
-        {
-            accumulator.ItemUniqueName = tradeItemMetadata.ItemUniqueName;
-        }
-
-        return rankings;
-    }
-
-    private bool TryCreateSingleTradeEntry(Trade trade, out TradeItemRankingEntry entry)
-    {
-        var itemKey = ResolveItemKey(trade);
-        if (string.IsNullOrWhiteSpace(itemKey))
-        {
-            entry = new TradeItemRankingEntry();
-            return false;
-        }
-
-        var tradeItemMetadata = ResolveItemMetadata(trade, itemKey);
-        var tradeBreakdown = _tradeAnalyticsValueService.GetBreakdown(trade);
-        var netProfit = tradeBreakdown.Sold - tradeBreakdown.Bought - tradeBreakdown.Tax;
-        var investedCapital = tradeBreakdown.Bought + tradeBreakdown.Tax;
-        var roi = investedCapital > 0d ? netProfit / investedCapital * 100d : 0d;
-
-        entry = new TradeItemRankingEntry
-        {
-            ItemUniqueName = tradeItemMetadata.ItemUniqueName,
-            ItemName = tradeItemMetadata.ItemName,
-            TierLevelDisplay = tradeItemMetadata.TierLevelDisplay,
-            NetProfit = netProfit,
-            Roi = roi,
-            InvestedCapital = investedCapital,
-            SoldQuantity = tradeBreakdown.SoldQuantity,
-            BoughtQuantity = tradeBreakdown.BoughtQuantity,
-            TradeCount = 1
-        };
-
-        return true;
-    }
-
-    private static IReadOnlyList<TradeItemRankingEntry> BuildRanking(
-        IEnumerable<TradeItemRankingEntry> entries,
-        int maxEntries,
-        Func<TradeItemRankingEntry, double> highlightNumericValueSelector,
-        Func<TradeItemRankingEntry, string> highlightValueDisplaySelector)
+    private static IReadOnlyList<TradeItemRankingEntry> MapEntries(
+        IEnumerable<PortableEntry> entries,
+        HighlightDisplayKind displayKind)
     {
         return entries
-            .Take(Math.Max(1, maxEntries))
-            .Select((entry, index) => new TradeItemRankingEntry
+            .Select(entry => new TradeItemRankingEntry
             {
-                Rank = index + 1,
+                Rank = entry.Rank,
                 ItemUniqueName = entry.ItemUniqueName,
                 ItemName = entry.ItemName,
                 TierLevelDisplay = entry.TierLevelDisplay,
@@ -181,37 +97,50 @@ public sealed class TradeItemRankingService
                 SoldQuantity = entry.SoldQuantity,
                 BoughtQuantity = entry.BoughtQuantity,
                 TradeCount = entry.TradeCount,
-                HighlightValue = highlightNumericValueSelector(entry),
-                HighlightValueDisplay = highlightValueDisplaySelector(entry)
+                HighlightValue = entry.HighlightValue,
+                HighlightValueDisplay = CreateHighlightDisplay(
+                    entry,
+                    displayKind)
             })
             .ToList();
     }
 
-    private static TradeItemRankingEntry CreateEntryBase(TradeItemRankingAccumulator accumulator)
+    private static string CreateHighlightDisplay(
+        PortableEntry entry,
+        HighlightDisplayKind displayKind)
     {
-        var netProfit = accumulator.Sold - accumulator.Bought - accumulator.Tax;
-        var investedCapital = accumulator.Bought + accumulator.Tax;
-        var roi = investedCapital > 0d ? netProfit / investedCapital * 100d : 0d;
-
-        return new TradeItemRankingEntry
+        return displayKind switch
         {
-            ItemUniqueName = accumulator.ItemUniqueName,
-            ItemName = accumulator.ItemName,
-            TierLevelDisplay = accumulator.TierLevelDisplay,
-            NetProfit = netProfit,
-            Roi = roi,
-            InvestedCapital = investedCapital,
-            SoldQuantity = accumulator.SoldQuantity,
-            BoughtQuantity = accumulator.BoughtQuantity,
-            TradeCount = accumulator.TradeCount
+            HighlightDisplayKind.NetProfit =>
+                entry.NetProfit.ToChartTooltipNumberString(),
+            HighlightDisplayKind.Roi => CreateRoiHighlightDisplay(entry),
+            HighlightDisplayKind.SoldQuantity =>
+                entry.SoldQuantity.ToString("N0", CultureInfo.CurrentCulture),
+            HighlightDisplayKind.BoughtQuantity =>
+                entry.BoughtQuantity.ToString("N0", CultureInfo.CurrentCulture),
+            _ => string.Empty
         };
     }
 
-    private static string CreateRoiHighlightDisplay(TradeItemRankingEntry entry)
+    private static string CreateRoiHighlightDisplay(PortableEntry entry)
     {
-        var soldText = LocalizationController.Translation("SOLD").ToLower(CultureInfo.CurrentCulture);
-        var boughtText = LocalizationController.Translation("BOUGHT").ToLower(CultureInfo.CurrentCulture);
-        return $"{entry.RoiDisplay} ({entry.SoldQuantityDisplay} {soldText} | {entry.BoughtQuantityDisplay} {boughtText})";
+        var soldText = LocalizationController
+            .Translation("SOLD")
+            .ToLower(CultureInfo.CurrentCulture);
+        var boughtText = LocalizationController
+            .Translation("BOUGHT")
+            .ToLower(CultureInfo.CurrentCulture);
+        var roiDisplay =
+            $"{entry.Roi.ToString("N2", CultureInfo.CurrentCulture)} %";
+        var soldQuantityDisplay = entry.SoldQuantity.ToString(
+            "N0",
+            CultureInfo.CurrentCulture);
+        var boughtQuantityDisplay = entry.BoughtQuantity.ToString(
+            "N0",
+            CultureInfo.CurrentCulture);
+
+        return $"{roiDisplay} ({soldQuantityDisplay} {soldText} | "
+               + $"{boughtQuantityDisplay} {boughtText})";
     }
 
     private static string ResolveItemKey(Trade trade)
@@ -222,40 +151,22 @@ public sealed class TradeItemRankingService
                ?? string.Empty;
     }
 
-    private static TradeItemMetadata ResolveItemMetadata(Trade trade, string itemKey)
+    private static TradeItemMetadata ResolveItemMetadata(
+        Trade trade,
+        string itemKey)
     {
         if (trade.Item != null)
         {
             return new TradeItemMetadata(
-                trade.Item.UniqueName,
                 trade.Item.LocalizedName,
                 trade.Item.TierLevelString);
         }
 
         var itemName = string.IsNullOrWhiteSpace(trade.DisplayItemName) ? itemKey : trade.DisplayItemName;
-        return new TradeItemMetadata(itemKey, itemName, string.Empty);
+        return new TradeItemMetadata(itemName, string.Empty);
     }
 
-    private sealed class TradeItemRankingAccumulator(string itemUniqueName, string itemName, string tierLevelDisplay)
-    {
-        public string ItemUniqueName { get; set; } = itemUniqueName;
-
-        public string ItemName { get; set; } = itemName;
-
-        public string TierLevelDisplay { get; set; } = tierLevelDisplay;
-
-        public double Sold { get; set; }
-
-        public double Bought { get; set; }
-
-        public double Tax { get; set; }
-
-        public long SoldQuantity { get; set; }
-
-        public long BoughtQuantity { get; set; }
-
-        public int TradeCount { get; set; }
-    }
-
-    private readonly record struct TradeItemMetadata(string ItemUniqueName, string ItemName, string TierLevelDisplay);
+    private readonly record struct TradeItemMetadata(
+        string ItemName,
+        string TierLevelDisplay);
 }

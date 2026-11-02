@@ -1,3 +1,4 @@
+using PortableGathering = StatisticsAnalysisTool.ApplicationCore.Gathering;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -386,30 +387,21 @@ public class GatheringBindings : BaseViewModel
 
     private async Task UpdateGatheringOverviewAsync()
     {
-        var totalValue = _statisticsCache.TotalValue;
-        var totalAmount = _statisticsCache.TotalResources;
-        var resourceSummaries = _statisticsCache.CreateResourceSummaries();
-        var topGatheredResources = resourceSummaries
-            .OrderByDescending(x => x.TotalAmount)
-            .ThenByDescending(x => x.TotalValue)
-            .Take(5)
-            .Select((summary, index) => CreateRankedResourceSummary(summary, index + 1))
-            .ToList();
-        var mostGatheredResource = resourceSummaries
-            .OrderByDescending(x => x.TotalAmount)
-            .ThenByDescending(x => x.TotalValue)
-            .FirstOrDefault();
-        var bestResource = resourceSummaries
-            .OrderByDescending(x => x.TotalValue)
-            .ThenByDescending(x => x.TotalAmount)
-            .FirstOrDefault();
-        var mapSummaries = _statisticsCache.CreateMapSummaries();
-        var bestMap = mapSummaries.FirstOrDefault();
-        var resourceTypeSummaries = CreateResourceTypeSummaries(
-            _statisticsCache.CreateResourceTypeTotals(),
-            totalValue);
-        var locationSummaries = CreateLocationSummaries(mapSummaries);
-        var recentGatherings = _statisticsCache.GetRecentGatherings(5);
+        var overview = _statisticsCache.CreateOverview();
+        var topGatheredResources = overview.TopGatheredResources.Select(GatheringStatisticsCache.ToWindows).ToList();
+        var mostGatheredResource = GatheringStatisticsCache.ToWindows(overview.MostGatheredResourceDetails);
+        var bestResource = GatheringStatisticsCache.ToWindows(overview.BestResource);
+        var bestMap = GatheringStatisticsCache.ToWindows(overview.BestGatheringMap);
+        var resourceTypeSummaries = overview.ResourceTypeSummaries.Select(summary => new GatheringResourceTypeSummary
+        {
+            ResourceType = (GatheringResourceType)summary.ResourceType,
+            Name = GetResourceTypeName((GatheringResourceType)summary.ResourceType),
+            Amount = summary.Amount, Value = summary.Value, SharePercentage = summary.SharePercentage,
+            Brush = GatheringChartSeriesFilter.GetBrush((GatheringResourceType)summary.ResourceType)
+        }).ToList();
+        var locationSummaries = overview.LocationSummaries.Select(summary =>
+            CopyMapSummary(GatheringStatisticsCache.ToWindows(summary), GetLocationBrush(summary.PaletteIndex))).ToList();
+        var recentGatherings = overview.RecentGatherings;
         var resourceValueByTypeSeries = CreatePieSeries(resourceTypeSummaries
             .Where(x => x.Value > 0)
             .Select(x => (x.Name, (double) x.Value, x.Brush)));
@@ -419,10 +411,10 @@ public class GatheringBindings : BaseViewModel
 
         await Application.Current.Dispatcher.InvokeAsync(() =>
         {
-            GatheringStats.UniqueResourceTypes = resourceSummaries.Count;
-            GatheringStats.AverageResourceValue = totalAmount > 0 ? (double) totalValue / totalAmount : 0;
-            GatheringStats.BestSingleGatheringValue = _statisticsCache.BestSingleGatheringValue;
-            GatheringStats.GatheringDurationSeconds = _statisticsCache.GatheringDurationSeconds;
+            GatheringStats.UniqueResourceTypes = overview.UniqueResourceTypes;
+            GatheringStats.AverageResourceValue = overview.AverageResourceValue;
+            GatheringStats.BestSingleGatheringValue = overview.BestSingleGatheringValue;
+            GatheringStats.GatheringDurationSeconds = overview.GatheringDurationSeconds;
             GatheringStats.BestResource = bestResource;
             GatheringStats.MostGatheredResourceDetails = mostGatheredResource;
             GatheringStats.BestGatheringMap = bestMap;
@@ -459,74 +451,9 @@ public class GatheringBindings : BaseViewModel
         long TotalValue,
         double ValuePerHour);
 
-    private static GatheringResourceSummary CreateRankedResourceSummary(GatheringResourceSummary summary, int rank)
-    {
-        return new GatheringResourceSummary
-        {
-            Rank = rank,
-            UniqueName = summary.UniqueName,
-            Item = summary.Item,
-            TimesGathered = summary.TimesGathered,
-            TotalAmount = summary.TotalAmount,
-            TotalValue = summary.TotalValue,
-            AverageValuePerGather = summary.AverageValuePerGather,
-            GatheringDurationSeconds = summary.GatheringDurationSeconds,
-            TopLocation = summary.TopLocation
-        };
-    }
-
-    private static List<GatheringResourceTypeSummary> CreateResourceTypeSummaries(
-        IReadOnlyCollection<GatheringStatisticsCache.ResourceTypeTotals> resourceTypeTotals,
-        long totalValue)
-    {
-        var totalsByResourceType = resourceTypeTotals.ToDictionary(x => x.ResourceType);
-
-        return ResourceTypes
-            .Where(totalsByResourceType.ContainsKey)
-            .Select(resourceType =>
-            {
-                var totals = totalsByResourceType[resourceType];
-                return new GatheringResourceTypeSummary
-                {
-                    ResourceType = resourceType,
-                    Name = GetResourceTypeName(resourceType),
-                    Amount = totals.TotalAmount,
-                    Value = totals.TotalValue,
-                    SharePercentage = totalValue > 0 ? (double) totals.TotalValue / totalValue * 100 : 0,
-                    Brush = GatheringChartSeriesFilter.GetBrush(resourceType)
-                };
-            })
-            .OrderByDescending(x => x.Value)
-            .ToList();
-    }
-
     private static string GetResourceTypeName(GatheringResourceType resourceType)
     {
         return LocalizationController.Translation(resourceType.ToString().ToUpperInvariant());
-    }
-
-    private static List<GatheringMapSummary> CreateLocationSummaries(IReadOnlyList<GatheringMapSummary> mapSummaries)
-    {
-        var result = mapSummaries
-            .Take(5)
-            .Select((summary, index) => CopyMapSummary(summary, GetLocationBrush(index)))
-            .ToList();
-        var remainingMaps = mapSummaries.Skip(5).ToList();
-
-        if (remainingMaps.Count > 0)
-        {
-            result.Add(new GatheringMapSummary
-            {
-                Name = LocalizationController.Translation("OTHER_MAPS"),
-                TimesGathered = remainingMaps.Sum(x => x.TimesGathered),
-                TotalValue = remainingMaps.Sum(x => x.TotalValue),
-                ResourceTypeCount = remainingMaps.Sum(x => x.ResourceTypeCount),
-                GatheringDurationSeconds = remainingMaps.Sum(x => x.GatheringDurationSeconds),
-                Brush = GetLocationBrush(5)
-            });
-        }
-
-        return result;
     }
 
     private static GatheringMapSummary CopyMapSummary(GatheringMapSummary summary, Brush brush)
@@ -708,66 +635,18 @@ public class GatheringBindings : BaseViewModel
 
     private static List<ChartBucket> CreateChartBuckets(GatheringTimeRangeOption selectedTimeRange)
     {
-        var timeRange = GetTimeRange(selectedTimeRange);
-        if (timeRange.BucketCount <= 0)
-        {
-            return [];
-        }
-
-        var buckets = new List<ChartBucket>(timeRange.BucketCount);
-        for (var i = 0; i < timeRange.BucketCount; i++)
-        {
-            var start = AddBuckets(timeRange.Start, i, timeRange.Unit);
-            buckets.Add(new ChartBucket(start, GetBucketLabel(start, timeRange.Unit)));
-        }
-
-        return buckets;
-    }
-
-    private static string GetBucketLabel(DateTime start, GatheringTimeRangeUnit unit)
-    {
-        return unit switch
-        {
-            GatheringTimeRangeUnit.Minute => start.ToString("HH:mm", CultureInfo.CurrentCulture),
-            GatheringTimeRangeUnit.Hour => start.ToString("dd.MM HH:mm", CultureInfo.CurrentCulture),
-            GatheringTimeRangeUnit.Day => start.ToString("d", CultureInfo.CurrentCulture),
-            _ => start.ToString("d", CultureInfo.CurrentCulture)
-        };
-    }
-
-    private static DateTime AlignTimestampToBucketStart(DateTime timestamp, GatheringTimeRangeUnit unit)
-    {
-        return unit switch
-        {
-            GatheringTimeRangeUnit.Minute => new DateTime(timestamp.Year, timestamp.Month, timestamp.Day, timestamp.Hour, timestamp.Minute, 0),
-            GatheringTimeRangeUnit.Hour => new DateTime(timestamp.Year, timestamp.Month, timestamp.Day, timestamp.Hour, 0, 0),
-            GatheringTimeRangeUnit.Day => timestamp.Date,
-            _ => timestamp.Date
-        };
+        var range = GetTimeRange(selectedTimeRange);
+        return PortableGathering.GatheringTimeBuckets.Create(new PortableGathering.GatheringTimeRange(range.Start, range.End,
+            range.BucketCount, (PortableGathering.GatheringTimeRangeUnit)range.Unit), CultureInfo.CurrentCulture)
+            .Select(bucket => new ChartBucket(bucket.Start, bucket.Label)).ToList();
     }
 
     private static GatheringTimeRange GetTimeRange(GatheringTimeRangeOption selectedTimeRange)
     {
-        if (selectedTimeRange == null || selectedTimeRange.BucketCount <= 0)
-        {
-            return GatheringTimeRange.Empty;
-        }
-
-        var currentBucketStart = AlignTimestampToBucketStart(DateTime.Now, selectedTimeRange.Unit);
-        var start = AddBuckets(currentBucketStart, -(selectedTimeRange.BucketCount - 1), selectedTimeRange.Unit);
-        var end = AddBuckets(currentBucketStart, 1, selectedTimeRange.Unit);
-        return new GatheringTimeRange(start, end, selectedTimeRange.BucketCount, selectedTimeRange.Unit);
-    }
-
-    private static DateTime AddBuckets(DateTime bucketStart, int bucketCount, GatheringTimeRangeUnit unit)
-    {
-        return unit switch
-        {
-            GatheringTimeRangeUnit.Minute => bucketStart.AddMinutes(bucketCount),
-            GatheringTimeRangeUnit.Hour => bucketStart.AddHours(bucketCount),
-            GatheringTimeRangeUnit.Day => bucketStart.AddDays(bucketCount),
-            _ => bucketStart.AddDays(bucketCount)
-        };
+        var option = selectedTimeRange is null ? null : new PortableGathering.GatheringTimeRangeOption(
+            selectedTimeRange.BucketCount, (PortableGathering.GatheringTimeRangeUnit)selectedTimeRange.Unit);
+        var range = PortableGathering.GatheringTimeBuckets.GetRange(option, DateTime.Now);
+        return new GatheringTimeRange(range.Start, range.End, range.BucketCount, (GatheringTimeRangeUnit)range.Unit);
     }
 
     private static SolidColorPaint GetResourceTypeBrush(GatheringResourceType resourceType, bool transparent)
@@ -987,9 +866,7 @@ public class GatheringBindings : BaseViewModel
 
     private static string CreateSessionFilterName(DateTime startedAtUtc, string characterName, bool isActive)
     {
-        var activeMarker = isActive ? "* " : string.Empty;
-        var displayCharacterName = string.IsNullOrWhiteSpace(characterName) ? "?" : characterName;
-        return $"{activeMarker}{startedAtUtc.ToLocalTime():g} | {displayCharacterName}";
+        return PortableGathering.GatheringTimeBuckets.SessionLabel(startedAtUtc.ToLocalTime(), characterName, isActive, CultureInfo.CurrentCulture);
     }
 
     #endregion

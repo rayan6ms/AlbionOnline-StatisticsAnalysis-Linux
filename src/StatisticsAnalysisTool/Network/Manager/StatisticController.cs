@@ -1,3 +1,4 @@
+using StatisticsAnalysisTool.Network.Tracking;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -32,7 +33,7 @@ namespace StatisticsAnalysisTool.Network.Manager;
 
 public class StatisticController
 {
-    private static readonly TimeSpan DashboardChartRefreshDelay = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan DashboardChartRefreshDelay = StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardRefreshPolicy.Delay;
     private static readonly TimeSpan CombatLootAssociationWindow = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan PendingPlayerKillLifetime = TimeSpan.FromSeconds(30);
     private const int DashboardContentRankingLimit = 8;
@@ -144,13 +145,6 @@ public class StatisticController
             return;
         }
 
-        var resultItemCounts = improvedItemCounts
-            .Where(itemCount => itemCount.Key != ItemQuality.Unknown && itemCount.Value > 0)
-            .ToArray();
-        var attemptedItemCounts = sourceItemCounts
-            .Where(itemCount => itemCount.Key is >= ItemQuality.Normal and < ItemQuality.Masterpiece
-                                && itemCount.Value > 0)
-            .ToArray();
         var nowUtc = DateTime.UtcNow;
         var mapType = ClusterController.CurrentCluster.MapType;
         var dungeonMode = ResolveDungeonMode(mapType);
@@ -167,52 +161,15 @@ public class StatisticController
                 return;
             }
 
-            var entries = new List<StatisticEntry>(resultItemCounts.Length + attemptedItemCounts.Length + 1)
-            {
-                new()
+            var entries = TrackingDashboardEconomy.QualityReroll(costs,
+                improvedItemCounts.ToDictionary(x => (int) x.Key, x => x.Value),
+                sourceItemCounts.ToDictionary(x => (int) x.Key, x => x.Value))
+                .Select(row => new StatisticEntry
                 {
-                    SessionId = session.Id,
-                    OccurredAtUtc = nowUtc,
-                    ValueType = ValueType.ItemQualityRerollCosts,
-                    Value = costs,
-                    MapType = mapType,
-                    DungeonMode = dungeonMode,
-                    ClusterMode = clusterMode,
-                    ItemQuality = ItemQuality.Unknown
-                }
-            };
-
-            foreach (var itemCount in resultItemCounts)
-            {
-                entries.Add(new StatisticEntry
-                {
-                    SessionId = session.Id,
-                    OccurredAtUtc = nowUtc,
-                    ValueType = ValueType.ItemQualityRerollResult,
-                    Value = 0,
-                    MapType = mapType,
-                    DungeonMode = dungeonMode,
-                    ClusterMode = clusterMode,
-                    ItemQuality = itemCount.Key,
-                    ItemQuantity = itemCount.Value
+                    SessionId = session.Id, OccurredAtUtc = nowUtc, ValueType = (ValueType) row.ValueType,
+                    Value = row.Value, MapType = mapType, DungeonMode = dungeonMode, ClusterMode = clusterMode,
+                    ItemQuality = (ItemQuality) row.ItemQuality, ItemQuantity = row.ItemQuantity
                 });
-            }
-
-            foreach (var itemCount in attemptedItemCounts)
-            {
-                entries.Add(new StatisticEntry
-                {
-                    SessionId = session.Id,
-                    OccurredAtUtc = nowUtc,
-                    ValueType = ValueType.ItemQualityRerollAttempt,
-                    Value = 0,
-                    MapType = mapType,
-                    DungeonMode = dungeonMode,
-                    ClusterMode = clusterMode,
-                    ItemQuality = itemCount.Key,
-                    ItemQuantity = itemCount.Value
-                });
-            }
 
             foreach (var entry in entries)
             {
@@ -252,47 +209,13 @@ public class StatisticController
                 return;
             }
 
-            var entries = new List<StatisticEntry>
-            {
-                new()
+            var entries = TrackingDashboardEconomy.AwakenedWeapon(costs, traitUpgraded, traitUpgradeProcced)
+                .Select(row => new StatisticEntry
                 {
-                    SessionId = session.Id,
-                    OccurredAtUtc = nowUtc,
-                    ValueType = ValueType.AwakenedWeaponCosts,
-                    Value = costs,
-                    MapType = mapType,
-                    DungeonMode = dungeonMode,
-                    ClusterMode = clusterMode
-                }
-            };
-
-            if (traitUpgraded)
-            {
-                entries.Add(new StatisticEntry
-                {
-                    SessionId = session.Id,
-                    OccurredAtUtc = nowUtc,
-                    ValueType = ValueType.AwakenedWeaponTraitUpgrade,
-                    MapType = mapType,
-                    DungeonMode = dungeonMode,
-                    ClusterMode = clusterMode,
-                    ItemQuantity = 1
+                    SessionId = session.Id, OccurredAtUtc = nowUtc, ValueType = (ValueType) row.ValueType,
+                    Value = row.Value, MapType = mapType, DungeonMode = dungeonMode, ClusterMode = clusterMode,
+                    ItemQuantity = row.ItemQuantity
                 });
-            }
-
-            if (traitUpgradeProcced)
-            {
-                entries.Add(new StatisticEntry
-                {
-                    SessionId = session.Id,
-                    OccurredAtUtc = nowUtc,
-                    ValueType = ValueType.AwakenedWeaponTraitUpgradeProc,
-                    MapType = mapType,
-                    DungeonMode = dungeonMode,
-                    ClusterMode = clusterMode,
-                    ItemQuantity = 1
-                });
-            }
 
             foreach (var entry in entries)
             {
@@ -309,9 +232,7 @@ public class StatisticController
 
     public void AddLootValue(int itemIndex, int quantity, double unitValue)
     {
-        if (itemIndex <= 0
-            || quantity <= 0
-            || !double.IsFinite(unitValue))
+        if (!StatisticsAnalysisTool.Network.Tracking.DashboardLootRules.TryTotal(itemIndex, quantity, unitValue, out var totalValue))
         {
             return;
         }
@@ -328,7 +249,6 @@ public class StatisticController
         var lootAreaClusterType = string.IsNullOrWhiteSpace(lootAreaIndex)
             ? ClusterType.Unknown
             : WorldData.GetClusterTypeByIndex(lootAreaIndex);
-        var totalValue = Math.Max(0, unitValue) * quantity;
 
         lock (_syncRoot)
         {
@@ -506,16 +426,13 @@ public class StatisticController
                 return;
             }
 
+            var shared = StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardMobsEntryProvider.Entry(mobUniqueName, nowUtc,
+                new((int)mapType, (int)dungeonMode, (int)ClusterController.CurrentCluster.ClusterMode));
             var statisticEntry = new StatisticEntry
             {
-                SessionId = session.Id,
-                OccurredAtUtc = nowUtc,
-                ValueType = ValueType.MobKill,
-                Value = 1,
-                MapType = mapType,
-                DungeonMode = dungeonMode,
-                ClusterMode = ClusterController.CurrentCluster.ClusterMode,
-                MobUniqueName = mobUniqueName
+                SessionId = session.Id, OccurredAtUtc = shared.OccurredAtUtc, ValueType = (ValueType)shared.ValueType,
+                Value = shared.Value, MapType = (MapType)shared.MapType, DungeonMode = (DungeonMode)shared.DungeonMode,
+                ClusterMode = (ClusterMode)shared.ClusterMode, MobUniqueName = shared.MobUniqueName
             };
 
             _dashboardStatistics.Add(statisticEntry);
@@ -589,16 +506,14 @@ public class StatisticController
         CharacterEquipment equipment)
     {
         var itemIndexes = equipment?.GetEquippedItemIndexes().ToList() ?? [];
-        var estimatedEquipmentValue = itemIndexes
-            .Select(itemIndex => ItemController.GetItemByIndex(itemIndex))
-            .Where(item => item != null)
-            .Sum(item => Math.Max(item.AverageEstMarketValue, 0L));
+        var shared = StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardCombatEntries.Snapshot(
+            playerName, itemIndexes, itemIndex => ItemController.GetItemByIndex(itemIndex)?.AverageEstMarketValue ?? 0);
 
         return new CombatPlayerSnapshot
         {
-            Name = playerName ?? string.Empty,
-            EquipmentItemIndexes = itemIndexes,
-            EstimatedEquipmentValue = estimatedEquipmentValue
+            Name = shared.Name,
+            EquipmentItemIndexes = shared.EquipmentItemIndexes.ToList(),
+            EstimatedEquipmentValue = shared.EstimatedEquipmentValue
         };
     }
 
@@ -1424,19 +1339,13 @@ public class StatisticController
             ? entry.CombatVictim?.EstimatedEquipmentValue ?? 0
             : entry.CombatLootValue;
 
-        return double.IsFinite(estimatedValue) ? Math.Max(estimatedValue, 0) : 0;
+        return DashboardCombatRules.EstimatedValue(estimatedValue);
     }
 
     private static string ResolveCombatResultName(ValueType valueType)
     {
-        return valueType switch
-        {
-            ValueType.PlayerKill => TranslateCombatText("KILL", "T\u00F6tung", "Kill"),
-            ValueType.PlayerDeath => TranslateCombatText("DEATH", "Tod", "Death"),
-            ValueType.PlayerKnockout => TranslateCombatText("KNOCKOUT", "Knockout", "Knockout"),
-            ValueType.PlayerKnockedOut => TranslateCombatText("KNOCKED_OUT", "Ausgeknockt", "Knocked out"),
-            _ => string.Empty
-        };
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardCombatText.Result(
+            (int)valueType, CultureInfo.CurrentCulture, LocalizationController.Translation);
     }
 
     private static string ResolveCombatAreaName(StatisticEntry entry)
@@ -1449,56 +1358,9 @@ public class StatisticController
 
     private static string FormatRelativeTime(DateTime occurredAtUtc)
     {
-        var elapsed = DateTime.UtcNow - occurredAtUtc;
-        if (elapsed < TimeSpan.FromMinutes(1))
-        {
-            return TranslateCombatText("JUST_NOW", "Gerade eben", "Just now");
-        }
-
-        if (elapsed < TimeSpan.FromHours(1))
-        {
-            return TranslateRelativeTime("MINUTES_AGO", Math.Max(1, (int) elapsed.TotalMinutes), "vor {value} Min.", "{value} min ago");
-        }
-
-        if (elapsed < TimeSpan.FromDays(1))
-        {
-            return TranslateRelativeTime("HOURS_AGO", Math.Max(1, (int) elapsed.TotalHours), "vor {value} Std.", "{value} h ago");
-        }
-
-        return TranslateRelativeTime("DAYS_AGO", Math.Max(1, (int) elapsed.TotalDays), "vor {value} T.", "{value} d ago");
-    }
-
-    private static string TranslateRelativeTime(
-        string translationKey,
-        int value,
-        string germanText,
-        string englishText)
-    {
-        var formattedValue = value.ToString(CultureInfo.CurrentCulture);
-        var translation = LocalizationController.Translation(
-            translationKey,
-            ["value"],
-            [formattedValue]);
-        if (!string.Equals(translation, translationKey, StringComparison.Ordinal))
-        {
-            return translation;
-        }
-
-        return TranslateCombatText(translationKey, germanText, englishText)
-            .Replace("{value}", formattedValue, StringComparison.Ordinal);
-    }
-
-    private static string TranslateCombatText(string translationKey, string germanText, string englishText)
-    {
-        var translation = LocalizationController.Translation(translationKey);
-        if (!string.Equals(translation, translationKey, StringComparison.Ordinal))
-        {
-            return translation;
-        }
-
-        return CultureInfo.CurrentCulture.TwoLetterISOLanguageName.Equals("de", StringComparison.OrdinalIgnoreCase)
-            ? germanText
-            : englishText;
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardCombatText.Relative(
+            occurredAtUtc, DateTime.UtcNow, CultureInfo.CurrentCulture, LocalizationController.Translation,
+            (key, formatted) => LocalizationController.Translation(key, ["value"], [formatted]));
     }
 
     private void UpdateDashboardLootStatistics(
@@ -1961,70 +1823,28 @@ public class StatisticController
         DateTime periodEndUtc,
         DateTime nowUtc)
     {
-        return sessions.Sum(session =>
-        {
-            var sessionEndUtc = session.EndedAtUtc ?? nowUtc;
-            var overlapStartUtc = session.StartedAtUtc > periodStartUtc ? session.StartedAtUtc : periodStartUtc;
-            var overlapEndUtc = sessionEndUtc < periodEndUtc ? sessionEndUtc : periodEndUtc;
-            return overlapEndUtc > overlapStartUtc
-                ? (overlapEndUtc - overlapStartUtc).TotalSeconds
-                : 0;
-        });
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardTimeBuckets.SumDuration(
+            sessions.Select(session => new StatisticsAnalysisTool.ApplicationCore.Tracking.CharacterTrackingSession(
+                session.Id, session.StartedAtUtc, session.CharacterName,
+                (StatisticsAnalysisTool.Network.Tracking.AlbionServerLocation) session.ServerLocation, session.EndedAtUtc)),
+            periodStartUtc, periodEndUtc, nowUtc);
     }
 
     private static DateTime AlignToBucketStart(DateTime localDateTime, DashboardChartRangeUnit unit)
     {
-        return unit switch
-        {
-            DashboardChartRangeUnit.Minute => new DateTime(localDateTime.Year, localDateTime.Month, localDateTime.Day, localDateTime.Hour, localDateTime.Minute, 0),
-            DashboardChartRangeUnit.Hour => new DateTime(localDateTime.Year, localDateTime.Month, localDateTime.Day, localDateTime.Hour, 0, 0),
-            DashboardChartRangeUnit.Day => localDateTime.Date,
-            _ => localDateTime.Date
-        };
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardTimeBuckets.Align(localDateTime,
+            (StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardChartRangeUnit) unit);
     }
 
     private static DateTime AddBuckets(DateTime bucketStart, int bucketCount, DashboardChartRangeUnit unit)
     {
-        return unit switch
-        {
-            DashboardChartRangeUnit.Minute => bucketStart.AddMinutes(bucketCount),
-            DashboardChartRangeUnit.Hour => bucketStart.AddHours(bucketCount),
-            DashboardChartRangeUnit.Day => bucketStart.AddDays(bucketCount),
-            _ => bucketStart.AddDays(bucketCount)
-        };
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardTimeBuckets.Add(bucketStart, bucketCount,
+            (StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardChartRangeUnit) unit);
     }
 
     private static DashboardUpdateScope ResolveDashboardUpdateScope(ValueType valueType)
     {
-        return valueType switch
-        {
-            ValueType.Fame or ValueType.Silver => DashboardUpdateScope.Chart
-                                                 | DashboardUpdateScope.Summary
-                                                 | DashboardUpdateScope.ContentRankings,
-            ValueType.ReSpec => DashboardUpdateScope.Chart
-                                | DashboardUpdateScope.Summary
-                                | DashboardUpdateScope.Economy,
-            ValueType.FactionStanding
-                or ValueType.FactionPoints
-                or ValueType.Might
-                or ValueType.Favor => DashboardUpdateScope.Chart | DashboardUpdateScope.Summary,
-            ValueType.PaidSilverForReSpec
-                or ValueType.RepairCosts
-                or ValueType.ItemQualityRerollCosts
-                or ValueType.ItemQualityRerollResult
-                or ValueType.ItemQualityRerollAttempt
-                or ValueType.AwakenedWeaponCosts
-                or ValueType.AwakenedWeaponTraitUpgrade
-                or ValueType.AwakenedWeaponTraitUpgradeProc => DashboardUpdateScope.Economy,
-            ValueType.LootValue => DashboardUpdateScope.Loot,
-            ValueType.PlayerKill
-                or ValueType.PlayerDeath
-                or ValueType.PlayerKnockout
-                or ValueType.PlayerKnockedOut => DashboardUpdateScope.Combat,
-            ValueType.MobKill => DashboardUpdateScope.Mobs,
-            ValueType.LootedChest => DashboardUpdateScope.LootedChests,
-            _ => DashboardUpdateScope.None
-        };
+        return (DashboardUpdateScope) StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardRefreshPolicy.Scope((int) valueType);
     }
 
     private void MarkDashboardDirty(DashboardUpdateScope updateScopes)
@@ -2058,64 +1878,26 @@ public class StatisticController
 
     public DungeonMode ResolveDungeonMode(MapType mapType)
     {
-        if (mapType != MapType.RandomDungeon)
-        {
-            return mapType switch
-            {
-                MapType.HellGate => DungeonMode.HellGate,
-                MapType.CorruptedDungeon => DungeonMode.Corrupted,
-                MapType.Expedition => DungeonMode.Expedition,
-                MapType.Mists => DungeonMode.Mists,
-                MapType.MistsDungeon => DungeonMode.MistsDungeon,
-                MapType.AbyssalDepths => DungeonMode.AbyssalDepths,
-                MapType.DragonArea => DungeonMode.DragonArea,
-                _ => DungeonMode.Unknown
-            };
-        }
-
-        var currentDungeonMode = _trackingController.DungeonController.GetCurrentDungeonMode();
-        if (currentDungeonMode is DungeonMode.Solo or DungeonMode.Standard or DungeonMode.Avalon)
-        {
-            return currentDungeonMode;
-        }
-
-        var detectedDungeonMode = DungeonData.GetDungeonMode(
-            ClusterController.CurrentCluster.SourceClusterIndex,
-            ClusterController.CurrentCluster.Index,
-            ClusterController.CurrentCluster.UniqueName,
-            ClusterController.CurrentCluster.UniqueClusterName);
-
-        return detectedDungeonMode is DungeonMode.Solo or DungeonMode.Standard or DungeonMode.Avalon
-            ? detectedDungeonMode
-            : DungeonMode.Unknown;
+        return (DungeonMode) StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardEntryContextResolver.ResolveDungeonMode(
+            (int) mapType,
+            () => (int) _trackingController.DungeonController.GetCurrentDungeonMode(),
+            () => (int) DungeonData.GetDungeonMode(
+                ClusterController.CurrentCluster.SourceClusterIndex,
+                ClusterController.CurrentCluster.Index,
+                ClusterController.CurrentCluster.UniqueName,
+                ClusterController.CurrentCluster.UniqueClusterName));
     }
 
     private static string ResolveLootAreaIndex(MapType mapType, DungeonMode dungeonMode)
     {
-        if (IsStandaloneLootArea(dungeonMode))
-        {
-            return string.Empty;
-        }
-
         var currentCluster = ClusterController.CurrentCluster;
-        if (mapType == MapType.RandomDungeon
-            && !string.IsNullOrWhiteSpace(currentCluster.SourceClusterIndex))
-        {
-            return currentCluster.SourceClusterIndex;
-        }
-
-        return currentCluster.Index ?? string.Empty;
+        return StatisticsAnalysisTool.Network.Tracking.DashboardLootRules.AreaIndex(
+            (int)mapType, (int)dungeonMode, currentCluster.Index, currentCluster.SourceClusterIndex);
     }
 
     private static bool IsStandaloneLootArea(DungeonMode dungeonMode)
     {
-        return dungeonMode is DungeonMode.HellGate
-            or DungeonMode.Corrupted
-            or DungeonMode.Expedition
-            or DungeonMode.Mists
-            or DungeonMode.MistsDungeon
-            or DungeonMode.AbyssalDepths
-            or DungeonMode.DragonArea;
+        return StatisticsAnalysisTool.Network.Tracking.DashboardLootRules.IsStandaloneArea((int)dungeonMode);
     }
 
     private static List<ChartBucket> CreateChartBuckets(DashboardChartRangeOption selectedRange)
@@ -2339,9 +2121,9 @@ public class StatisticController
 
     private static string CreateSessionFilterName(StatisticSession session)
     {
-        var activeMarker = session.EndedAtUtc.HasValue ? string.Empty : "* ";
-        var characterName = string.IsNullOrWhiteSpace(session.CharacterName) ? "?" : session.CharacterName;
-        return $"{activeMarker}{session.StartedAtUtc.ToLocalTime():g} | {characterName} | {session.ServerLocation}";
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardTimeBuckets.SessionLabel(
+            session.StartedAtUtc.ToLocalTime(), session.CharacterName, !session.EndedAtUtc.HasValue,
+            session.ServerLocation.ToString(), CultureInfo.CurrentCulture);
     }
 
     #endregion

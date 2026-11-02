@@ -4,13 +4,12 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using StatisticsAnalysisTool.Diagnostics;
+using StatisticsAnalysisTool.Network.Tracking;
 
 namespace StatisticsAnalysisTool.Network.Events;
 
 public class TakeSilverEvent
 {
-    private const double PremiumBonusMultiplier = 1.5;
-
     public long? ObjectId;
     public FixPoint AlliancePenalty;
     public FixPoint ClusterTax;
@@ -101,28 +100,15 @@ public class TakeSilverEvent
 
     private void RecalculateDerivedValues()
     {
-        var totalTaxInternal = ClusterTax.InternalValue + GuildTax.InternalValue + AlliancePenalty.InternalValue;
-        var yieldAfterTaxInternal = Math.Max(0, YieldPreTax.InternalValue - totalTaxInternal);
-        YieldAfterTax = FixPoint.FromInternalValue(yieldAfterTaxInternal);
-
-        if (YieldPreTax.InternalValue <= 0)
-        {
-            ClusterYieldPreTax = default;
-            ClusterYieldAfterTax = default;
-            PremiumAfterTax = default;
-            return;
-        }
-
-        var premiumMultiplier = IsPremiumBonus ? PremiumBonusMultiplier : 1;
-        var clusterMultiplier = Math.Max(1, Multiplier.DoubleValue);
-        var yieldBeforePremium = YieldPreTax.DoubleValue / premiumMultiplier;
-        var baseYield = yieldBeforePremium / clusterMultiplier;
-        var clusterYieldPreTax = Math.Max(0, yieldBeforePremium - baseYield);
-        var premiumYieldPreTax = Math.Max(0, YieldPreTax.DoubleValue - yieldBeforePremium);
-        var yieldAfterTaxFactor = YieldAfterTax.DoubleValue / YieldPreTax.DoubleValue;
-
-        ClusterYieldPreTax = FixPoint.FromFloatingPointValue(clusterYieldPreTax);
-        ClusterYieldAfterTax = FixPoint.FromFloatingPointValue(clusterYieldPreTax * yieldAfterTaxFactor);
-        PremiumAfterTax = FixPoint.FromFloatingPointValue(premiumYieldPreTax * yieldAfterTaxFactor);
+        var result = SilverYieldCalculator.Calculate(
+            YieldPreTax.InternalValue,
+            new SilverTaxAmounts(ClusterTax.InternalValue,
+                GuildTax.InternalValue, AlliancePenalty.InternalValue),
+            IsPremiumBonus,
+            Multiplier.InternalValue);
+        YieldAfterTax = FixPoint.FromInternalValue(result.YieldAfterTaxInternal);
+        ClusterYieldPreTax = FixPoint.FromInternalValue(result.ClusterYieldPreTaxInternal);
+        ClusterYieldAfterTax = FixPoint.FromInternalValue(result.ClusterYieldAfterTaxInternal);
+        PremiumAfterTax = FixPoint.FromInternalValue(result.PremiumAfterTaxInternal);
     }
 }

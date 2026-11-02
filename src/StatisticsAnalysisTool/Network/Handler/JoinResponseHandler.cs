@@ -120,7 +120,8 @@ public class JoinResponseHandler(TrackingController trackingController) : Respon
 
     private void SetCharacterTrackedVisibility(string name)
     {
-        if (string.IsNullOrEmpty(SettingsController.CurrentSettings.MainTrackingCharacterName) || name == SettingsController.CurrentSettings.MainTrackingCharacterName)
+        if (StatisticsAnalysisTool.Network.Tracking.CharacterTrackingRules.IsJoinCharacterTracked(
+            name, SettingsController.CurrentSettings.MainTrackingCharacterName))
         {
             _mainWindowViewModel.TrackingActivityBindings.CharacterIsNotTrackedInfoVisibility = Visibility.Collapsed;
         }

@@ -7,7 +7,7 @@ internal class ItemData : IDisposable
 {
     public static async Task CreateItemDataAsync(string mainGameFolder, LocalizationData localizationData, string outputFolderPath, string outputFileNameWithExtension = "indexedItems.json")
     {
-        var itemBinPath = Path.Combine(mainGameFolder, ".\\Albion-Online_Data\\StreamingAssets\\GameData\\items.bin");
+        var itemBinPath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolder), "items.bin");
         var itemDataByteArray = await BinaryDecrypter.DecryptAndDecompressAsync(itemBinPath);
 
         ExtractFromByteArray(itemDataByteArray.ToArray(), GetExportStream(outputFolderPath, outputFileNameWithExtension), localizationData);
@@ -62,7 +62,28 @@ internal class ItemData : IDisposable
                     Index = index.ToString(),
                     UniqueName = uniqueName + enchantment,
                     LocalizationDescriptionVariable = description != null ? description.Value : LocalizationData.ItemPrefix + uniqueName + LocalizationData.DescPostfix,
-                    LocalizationNameVariable = localizationNameVariable
+                    LocalizationNameVariable = localizationNameVariable,
+                    Tier = node.Attributes["tier"]?.Value,
+                    EnchantmentLevel = enchantmentLevel?.Value ?? "0",
+                    UiSprite = node.Attributes["uisprite"]?.Value,
+                    ShopCategory = node.Attributes["shopcategory"]?.Value,
+                    ShopSubCategory2 =
+                        node.Attributes["shopsubcategory2"]?.Value,
+                    ShopSubCategory1 =
+                        node.Attributes["shopsubcategory1"]?.Value,
+                    ShopSubCategory3 =
+                        node.Attributes["shopsubcategory3"]?.Value,
+                    SlotType = node.Attributes["slottype"]?.Value,
+                    ResourceType = node.Attributes["resourcetype"]?.Value,
+                    ItemType = node.Name,
+                    InformationSchemaVersion = 1,
+                    FameValue = node.Name == "simpleitem" ? node.Attributes["famevalue"]?.Value : null,
+                    Weight = node.Attributes["weight"]?.Value,
+                    Durability = ParseDouble(node.Attributes["durability"]?.Value),
+                    CanBeOvercharged = ParseBoolean(
+                        node.Attributes["canbeovercharged"]?.Value),
+                    ShowInMarketplace = ParseBoolean(
+                        node.Attributes["showinmarketplace"]?.Value)
                 };
 
                 SetLocalization(localizationData, container);
@@ -99,7 +120,32 @@ internal class ItemData : IDisposable
                         LocalizationDescriptionVariable = description != null
                             ? description.Value
                             : LocalizationData.ItemPrefix + uniqueName + LocalizationData.DescPostfix,
-                        LocalizationNameVariable = name != null ? name.Value : LocalizationData.ItemPrefix + uniqueName
+                        LocalizationNameVariable = name != null ? name.Value : LocalizationData.ItemPrefix + uniqueName,
+                        Tier = node.Attributes["tier"]?.Value,
+                        EnchantmentLevel =
+                            childNode.Attributes["enchantmentlevel"]?.Value,
+                        UiSprite = node.Attributes["uisprite"]?.Value,
+                        ShopCategory =
+                            node.Attributes["shopcategory"]?.Value,
+                        ShopSubCategory2 =
+                            node.Attributes["shopsubcategory2"]?.Value,
+                        ShopSubCategory1 =
+                            node.Attributes["shopsubcategory1"]?.Value,
+                        ShopSubCategory3 =
+                            node.Attributes["shopsubcategory3"]?.Value,
+                        SlotType = node.Attributes["slottype"]?.Value,
+                        ResourceType =
+                            node.Attributes["resourcetype"]?.Value,
+                        ItemType = node.Name,
+                        InformationSchemaVersion = 1,
+                        FameValue = node.Name == "simpleitem" ? node.Attributes["famevalue"]?.Value : null,
+                        Weight = node.Attributes["weight"]?.Value,
+                        Durability = ParseDouble(
+                            node.Attributes["durability"]?.Value),
+                        CanBeOvercharged = ParseBoolean(
+                            node.Attributes["canbeovercharged"]?.Value),
+                        ShowInMarketplace = ParseBoolean(
+                            node.Attributes["showinmarketplace"]?.Value)
                     };
                     SetLocalization(localizationData, container);
                     ExtractorUtilities.WriteItem(outputStream, container);
@@ -117,7 +163,8 @@ internal class ItemData : IDisposable
                 Index = index.ToString(),
                 UniqueName = itemContainer.UniqueName + "_EMPTY",
                 LocalizationDescriptionVariable = LocalizationData.ItemPrefix + itemContainer.UniqueName + "_EMPTY" + LocalizationData.DescPostfix,
-                LocalizationNameVariable = LocalizationData.ItemPrefix + itemContainer.UniqueName + "_EMPTY"
+                LocalizationNameVariable = LocalizationData.ItemPrefix + itemContainer.UniqueName + "_EMPTY",
+                ItemType = "journalitem"
             };
 
             SetLocalization(localizationData, container);
@@ -129,7 +176,8 @@ internal class ItemData : IDisposable
                 Index = index.ToString(),
                 UniqueName = itemContainer.UniqueName + "_FULL",
                 LocalizationDescriptionVariable = LocalizationData.ItemPrefix + itemContainer.UniqueName + "_FULL" + LocalizationData.DescPostfix,
-                LocalizationNameVariable = LocalizationData.ItemPrefix + itemContainer.UniqueName + "_FULL"
+                LocalizationNameVariable = LocalizationData.ItemPrefix + itemContainer.UniqueName + "_FULL",
+                ItemType = "journalitem"
             };
 
             SetLocalization(localizationData, container);
@@ -139,6 +187,22 @@ internal class ItemData : IDisposable
 
         ExtractorUtilities.WriteString(outputStream, Environment.NewLine + "]");
         outputStream.Close();
+    }
+
+    private static double ParseDouble(string? value)
+    {
+        return double.TryParse(
+            value,
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed)
+            ? parsed
+            : 0;
+    }
+
+    private static bool ParseBoolean(string? value)
+    {
+        return bool.TryParse(value, out var parsed) && parsed;
     }
 
     private static void SetLocalization(LocalizationData data, ItemContainer item)

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using NUnit.Framework;
+using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.GameFileData;
 using StatisticsAnalysisTool.GameFileData.Models;
@@ -234,7 +235,17 @@ public class MobsDataTests
 
     private static void SetMobs(IEnumerable<MobJsonObject> mobs)
     {
-        var fieldInfo = typeof(MobsData).GetField("_mobs", BindingFlags.NonPublic | BindingFlags.Static);
-        fieldInfo!.SetValue(null, mobs);
+        var catalog = new MobCatalog(mobs.Select(mob =>
+            new MobCatalogEntry(
+                mob.UniqueName ?? string.Empty,
+                mob.Tier,
+                mob.HitPointsMax,
+                mob.NameLocatag ?? string.Empty,
+                mob.Avatar ?? string.Empty,
+                mob.Faction ?? string.Empty)));
+        var fieldInfo = typeof(MobsData).GetField(
+            "_catalog",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        fieldInfo!.SetValue(null, catalog);
     }
 }

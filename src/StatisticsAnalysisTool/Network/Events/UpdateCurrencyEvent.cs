@@ -59,15 +59,6 @@ public class UpdateCurrencyEvent
 
     public static CityFaction GetCityCurrencyType(byte id)
     {
-        return id switch
-        {
-            6 => CityFaction.Caerleon,
-            5 => CityFaction.Thetford,
-            4 => CityFaction.Bridgewatch,
-            3 => CityFaction.FortSterling,
-            2 => CityFaction.Martlock,
-            1 => CityFaction.Lymhurst,
-            _ => CityFaction.Unknown
-        };
+        return (CityFaction) StatisticsAnalysisTool.Network.Tracking.TrackingFactionMapping.Currency(id);
     }
 }

@@ -1,9 +1,8 @@
+using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Dungeon.Models;
 using StatisticsAnalysisTool.GameFileData;
 using StatisticsAnalysisTool.Properties;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -13,18 +12,17 @@ namespace StatisticsAnalysisTool.Dungeon;
 
 public sealed class MistsData
 {
-    private static IEnumerable<MistsJsonObject> _mists;
+    private static MistsCatalog _catalog = MistsCatalog.Empty;
 
     public static int GetTier(string worldMapDataType)
     {
-        var mistData = Get(worldMapDataType);
-        return int.TryParse(mistData.ClusterTier, NumberStyles.Any, CultureInfo.DefaultThreadCurrentCulture, out int result) ? result : 0;
+        return _catalog.GetTier(worldMapDataType);
     }
 
     public static MistsJsonObject Get(string worldMapDataType)
     {
-        var mistData = _mists.FirstOrDefault(x => x.Id == worldMapDataType);
-        return mistData ?? new MistsJsonObject();
+        return ToWindowsModel(
+            _catalog.GetByIdOrDefault(worldMapDataType));
     }
 
     public static async Task<bool> LoadDataAsync()
@@ -38,7 +36,32 @@ public sealed class MistsData
                 ReadCommentHandling = JsonCommentHandling.Skip
             }).ConfigureAwait(false);
 
-        _mists = mists;
+        _catalog = new MistsCatalog(
+            mists.Select(ToCatalogEntry));
         return mists.Count >= 0;
+    }
+
+    private static MistsCatalogEntry ToCatalogEntry(
+        MistsJsonObject mist)
+    {
+        return new MistsCatalogEntry(
+            mist?.Id ?? string.Empty,
+            mist?.TemplatePool ?? string.Empty,
+            mist?.ClusterTier ?? string.Empty,
+            mist?.SubBiome ?? string.Empty);
+    }
+
+    private static MistsJsonObject ToWindowsModel(
+        MistsCatalogEntry entry)
+    {
+        return entry is null
+            ? new MistsJsonObject()
+            : new MistsJsonObject
+            {
+                Id = entry.Id,
+                TemplatePool = entry.TemplatePool,
+                ClusterTier = entry.ClusterTier,
+                SubBiome = entry.SubBiome
+            };
     }
 }

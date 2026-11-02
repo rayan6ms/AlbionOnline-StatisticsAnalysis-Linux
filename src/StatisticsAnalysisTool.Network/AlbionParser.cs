@@ -7,6 +7,11 @@ internal sealed class AlbionParser : PhotonParser
 {
     private readonly HandlersCollection _handlers = new();
 
+    public void AddObserver<TPacket>(Action<TPacket> observer)
+    {
+        _handlers.AddObserver(observer);
+    }
+
     public void AddHandler<TPacket>(PacketHandler<TPacket> handler)
     {
         _handlers.Add(handler);

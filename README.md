@@ -1,3 +1,13 @@
+> **Unofficial Linux Port (GPLv3 Community Fork)**
+>
+> This repository is an **unofficial, community-maintained Linux port** of
+> [Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis)
+> (upstream `v10.0.6`), licensed under **GNU GPLv3** (`LICENSE`).
+>
+> - **All credit for the original application, design, protocol research, and Windows implementation belongs to [Triky313](https://github.com/Triky313) and the upstream contributors.** All in-app credits, Thanks, and Donation links remain pointed directly to Triky313.
+> - **Please do NOT report Linux issues or ask for Linux support on Triky313's repository or Discord.** Report any Linux bugs or packaging issues on this fork's issue tracker instead.
+> - **Linux installation & build instructions:** see [docs/linux-installation.md](docs/linux-installation.md).
+
 AlbionOnline - Statistics Analysis
 ===================
 [![GitHub release (with filter)](https://img.shields.io/github/v/release/Triky313/AlbionOnline-StatisticsAnalysis?style=for-the-badge&labelColor=1E2126&color=0C637F)](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases)

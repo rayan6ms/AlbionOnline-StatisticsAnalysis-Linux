@@ -2,21 +2,14 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 
 namespace StatisticsAnalysisTool.Common.Converters;
 
 public static class Converter
 {
-    private const int DefaultGoldPrice = 3000;
-
-    private const double MinReceivedGold = 800;
-    private const double MaxReceivedGold = 19000;
-
-    private const double MinGoldPriceInCent = 4.95;
-    private const double MaxGoldPriceInCent = 99.95;
-
-    private const double MinOneGoldInCent = MinGoldPriceInCent / MinReceivedGold;
-    private const double MaxOneGoldInCent = MaxGoldPriceInCent / MaxReceivedGold;
+    private const int DefaultGoldPrice =
+        ItemWindowRealMoneyService.DefaultGoldPrice;
 
     private static DateTime _lastGoldUpdate = DateTime.MinValue;
     private static int _currentGoldPrice = DefaultGoldPrice;
@@ -32,12 +25,9 @@ public static class Converter
 
         _ = GetCurrentGoldPriceAsync();
 
-        var itemPriceInGold = itemSilverPrice / (ulong) _currentGoldPrice;
-
-        var maxPrice = MinOneGoldInCent * itemPriceInGold;
-        var minPrice = MaxOneGoldInCent * itemPriceInGold;
-
-        return $"{minPrice:0.00} - {maxPrice:0.00} $";
+        return ItemWindowRealMoneyService.Format(
+            itemSilverPrice,
+            _currentGoldPrice);
     }
 
     private static async Task GetCurrentGoldPriceAsync()

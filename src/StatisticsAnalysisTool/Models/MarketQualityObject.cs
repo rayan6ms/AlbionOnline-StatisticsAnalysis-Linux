@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
 using StatisticsAnalysisTool.Diagnostics;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 
 namespace StatisticsAnalysisTool.Models;
 
@@ -309,7 +310,8 @@ public class MarketQualityObject : BaseViewModel
     {
         try
         {
-            Clipboard.SetText(param as string ?? string.Empty);
+            Clipboard.SetText(ItemWindowClipboardService
+                .CreateIntent(param).Text);
         }
         catch (Exception ex)
         {

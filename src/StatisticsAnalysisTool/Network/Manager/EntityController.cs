@@ -770,12 +770,14 @@ public class EntityController
 
     private static FixPoint CalculateTax(FixPoint yieldPreTax, double taxInPercent)
     {
-        return FixPoint.FromFloatingPointValue(yieldPreTax.DoubleValue / 100 * taxInPercent);
+        return FixPoint.FromInternalValue(Network.Tracking.SilverYieldCalculator.CalculateTax(
+            yieldPreTax.InternalValue, taxInPercent));
     }
 
     private static double CalculateTaxPercentage(FixPoint yieldPreTax, FixPoint tax)
     {
-        return yieldPreTax.InternalValue > 0 ? 100 / yieldPreTax.DoubleValue * tax.DoubleValue : 0;
+        return Network.Tracking.SilverYieldCalculator.CalculateTaxPercentage(
+            yieldPreTax.InternalValue, tax.InternalValue);
     }
 
     public bool ExistLocalEntity()

@@ -9,11 +9,6 @@ internal class BinaryDumper
     public static async Task ExtractAsJsonAsync(string mainGameFolder, string outputFolderPath, string[] binFileNamesToExtract)
     {
         var allFiles = GetBinFilePaths(mainGameFolder, binFileNamesToExtract);
-        var outFiles = (string[]) allFiles.Clone();
-        for (var i = 0; i < outFiles.Length; i++)
-        {
-            outFiles[i] = outFiles[i].Remove(0, outFiles[i].LastIndexOf("GameData\\", StringComparison.Ordinal) + "GameData\\".Length);
-        }
 
         foreach (string binFilePath in allFiles)
         {
@@ -24,11 +19,6 @@ internal class BinaryDumper
     public static async Task ExtractAsXmlAsync(string mainGameFolder, string outputFolderPath, string[] binFileNamesToExtract)
     {
         var allFiles = GetBinFilePaths(mainGameFolder, binFileNamesToExtract);
-        var outFiles = (string[]) allFiles.Clone();
-        for (var i = 0; i < outFiles.Length; i++)
-        {
-            outFiles[i] = outFiles[i].Remove(0, outFiles[i].LastIndexOf("GameData\\", StringComparison.Ordinal) + "GameData\\".Length);
-        }
 
         foreach (string binFilePath in allFiles)
         {
@@ -38,7 +28,20 @@ internal class BinaryDumper
 
     private static string[] GetBinFilePaths(string mainGameFolder, IEnumerable<string> binFileNamesToExtract)
     {
-        return binFileNamesToExtract.Select(fileName => Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolder), $"{fileName}.bin"))
+        return binFileNamesToExtract.Select(fileName =>
+            {
+                var relativePath = fileName
+                    .Split(
+                        ['\\', '/'],
+                        StringSplitOptions.RemoveEmptyEntries)
+                    .ToArray();
+                relativePath[^1] = $"{relativePath[^1]}.bin";
+                return Path.Combine(
+                    [
+                        ExtractorUtilities.GetBinFilePath(mainGameFolder),
+                        .. relativePath
+                    ]);
+            })
             .ToArray();
     }
 

@@ -1,9 +1,9 @@
+using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.Crafting;
 using StatisticsAnalysisTool.GameFileData.Models;
 using StatisticsAnalysisTool.Localization;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -16,6 +16,8 @@ public static class HideoutData
     public const string ModifiedFileName = "hideouts-modified.json";
 
     public static List<HideoutPowerLevelObject> PowerLevels { get; private set; } = [];
+    private static HideoutPowerLevelCatalog _catalog =
+        HideoutPowerLevelCatalog.Empty;
 
     public static async Task<bool> LoadDataAsync()
     {
@@ -29,6 +31,7 @@ public static class HideoutData
         ).ConfigureAwait(false);
 
         PowerLevels = data;
+        _catalog = CreateCatalog(data);
         return data.Count >= 0;
     }
 
@@ -44,10 +47,17 @@ public static class HideoutData
         }
         ;
 
-        options.AddRange(PowerLevels
-            .Select(CreateOption)
-            .Where(x => x.Level is >= 1 and <= 9)
-            .OrderBy(x => x.Level));
+        options.AddRange(_catalog.CraftingPowerLevels
+            .Select(powerLevel => new CraftingHideoutBonusOption
+            {
+                Name = LocalizationController.Translation("LEVEL")
+                       + " " + powerLevel.ParsedLevel,
+                Level = powerLevel.ParsedLevel,
+                GeneralistBonusPercent =
+                    powerLevel.GeneralistBonusPercent,
+                SpecialistBonusPercent =
+                    powerLevel.SpecialistBonusPercent
+            }));
 
         return options.ToArray();
     }
@@ -55,45 +65,27 @@ public static class HideoutData
     internal static IDisposable UsePowerLevelsForTests(List<HideoutPowerLevelObject> powerLevels)
     {
         var previousPowerLevels = PowerLevels;
+        var previousCatalog = _catalog;
         PowerLevels = powerLevels ?? [];
-        return new HideoutDataScope(previousPowerLevels);
+        _catalog = CreateCatalog(PowerLevels);
+        return new HideoutDataScope(
+            previousPowerLevels,
+            previousCatalog);
     }
 
-    private static CraftingHideoutBonusOption CreateOption(HideoutPowerLevelObject powerLevel)
+    private static HideoutPowerLevelCatalog CreateCatalog(
+        IEnumerable<HideoutPowerLevelObject> levels)
     {
-        var level = ParseInt(powerLevel.Level);
-
-        return new CraftingHideoutBonusOption
-        {
-            Name = LocalizationController.Translation("LEVEL") + " " + level,
-            Level = level,
-            GeneralistBonusPercent = ParsePercent(powerLevel.GeneralistCraftingBonus),
-            SpecialistBonusPercent = ParsePercent(powerLevel.SpecialistCraftingBonus)
-        }
-        ;
+        return new HideoutPowerLevelCatalog(levels.Select(level =>
+            new HideoutPowerLevel(
+                level.Level ?? string.Empty,
+                level.GeneralistCraftingBonus ?? string.Empty,
+                level.SpecialistCraftingBonus ?? string.Empty)));
     }
 
-    private static int ParseInt(string value)
-    {
-        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
-        {
-            return 0;
-        }
-
-        return result;
-    }
-
-    private static decimal ParsePercent(string value)
-    {
-        if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var result))
-        {
-            return 0m;
-        }
-
-        return result * 100m;
-    }
-
-    private sealed class HideoutDataScope(List<HideoutPowerLevelObject> previousPowerLevels) : IDisposable
+    private sealed class HideoutDataScope(
+        List<HideoutPowerLevelObject> previousPowerLevels,
+        HideoutPowerLevelCatalog previousCatalog) : IDisposable
     {
         private bool _isDisposed;
 
@@ -105,6 +97,7 @@ public static class HideoutData
             }
 
             PowerLevels = previousPowerLevels;
+            _catalog = previousCatalog;
             _isDisposed = true;
         }
     }

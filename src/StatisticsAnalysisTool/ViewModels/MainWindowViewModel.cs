@@ -4,6 +4,8 @@ using LiveChartsCore.SkiaSharpView;
 using Microsoft.Win32;
 using Serilog;
 using StatisticsAnalysisTool.Alert;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Cluster;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
@@ -375,56 +377,30 @@ public class MainWindowViewModel : BaseViewModel
         double progressStart = 0,
         double progressEnd = 100)
     {
-        if (!AppDataPaths.IsUserDataAvailable)
-        {
-            Log.Debug("Skipped Albion user data load because no Albion server is active. Server={Server}, Directory={Directory}", AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory);
-            return;
-        }
-
-        Log.Information("Loading Albion user data. Server={Server}, Directory={Directory}", AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory);
-
-        const int totalTaskCount = 16;
-        double GetProgress(int completedTaskCount) => progressStart + completedTaskCount / (double) totalTaskCount * (progressEnd - progressStart);
-
-        ResetItemUserDataState();
-        reportProgress?.Invoke(GetProgress(0), Settings.Default.FavoriteItemsFileName);
-        await ItemController.SetFavoriteItemsFromLocalFileAsync();
-
-        AlertManager.StopAllAlerts();
-        reportProgress?.Invoke(GetProgress(1), Settings.Default.ActiveAlertsFileName);
-        await AlertManager.LoadFromFileAsync();
-
-        var trackingProgressStart = GetProgress(2);
-        var trackingProgressEnd = GetProgress(15);
-        if (ServiceLocator.IsServiceInDictionary<TrackingController>())
-        {
-            await ServiceLocator.Resolve<TrackingController>().LoadDataAsync(reportProgress, trackingProgressStart, trackingProgressEnd);
-        }
-
-        reportProgress?.Invoke(trackingProgressEnd, Settings.Default.EstimatedMarketValueFileName);
-        await EstimatedMarketValueController.SetAllEstimatedMarketValuesToItemsAsync();
-        ItemsView?.Refresh();
-        LoggingBindings.RefreshLootComparatorSaves();
-        Log.Information("Albion user data loaded. Server={Server}, Directory={Directory}", AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory);
-        reportProgress?.Invoke(progressEnd, Settings.Default.EstimatedMarketValueFileName);
+        await UserDataLoadSequence.LoadAsync(new(
+            () => AppDataPaths.IsUserDataAvailable,
+            () => Log.Debug("Skipped Albion user data load because no Albion server is active. Server={Server}, Directory={Directory}",
+                AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory),
+            () => Log.Information("Loading Albion user data. Server={Server}, Directory={Directory}",
+                AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory),
+            ResetItemUserDataState,
+            () => ItemController.SetFavoriteItemsFromLocalFileAsync(),
+            () => AlertManager.StopAllAlerts(),
+            () => AlertManager.LoadFromFileAsync(),
+            () => ServiceLocator.IsServiceInDictionary<TrackingController>(),
+            (report, start, end) => ServiceLocator.Resolve<TrackingController>().LoadDataAsync(report, start, end),
+            () => EstimatedMarketValueController.SetAllEstimatedMarketValuesToItemsAsync(),
+            () => ItemsView?.Refresh(),
+            () => LoggingBindings.RefreshLootComparatorSaves(),
+            () => Log.Information("Albion user data loaded. Server={Server}, Directory={Directory}",
+                AppDataPaths.ActiveUserDataServerLocation, AppDataPaths.UserDataDirectory)),
+            new(() => Settings.Default.FavoriteItemsFileName, () => Settings.Default.ActiveAlertsFileName, () => Settings.Default.EstimatedMarketValueFileName),
+            reportProgress, progressStart, progressEnd);
     }
 
     private void ResetItemUserDataState()
     {
-        foreach (var item in ItemController.Items ?? [])
-        {
-            item.IsFavorite = false;
-            item.IsAlertActive = false;
-            item.IsPriceAlertActive = false;
-            item.IsAvailabilityAlertActive = false;
-            item.IsBlackMarketBuyOrderAlertActive = false;
-            item.IsAlertSoundEnabled = true;
-            item.AlertModeMinSellPriceIsUndercutPrice = 0;
-            item.PriceAlertMaximumPriceAgeMinutes = AlertOptions.DefaultMaximumPriceAgeMinutes;
-            item.AvailabilityAlertMaximumPriceAgeMinutes = AlertOptions.DefaultMaximumPriceAgeMinutes;
-            item.BlackMarketBuyOrderAlertThreshold = 0;
-            item.BlackMarketAlertMaximumPriceAgeMinutes = AlertOptions.DefaultMaximumPriceAgeMinutes;
-        }
+        ItemUserDataRules.Reset(ItemController.Items, AlertOptions.DefaultMaximumPriceAgeMinutes);
     }
 
     private void RegisterServerDetectionEvents()

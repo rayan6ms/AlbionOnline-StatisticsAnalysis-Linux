@@ -1,4 +1,6 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
+using StatisticsAnalysisTool.Network.Tracking;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Models;
 using System;
@@ -127,7 +129,7 @@ public sealed class StatisticSessionStorage
             throw new ArgumentNullException(nameof(session));
         }
 
-        return $"statistics-{session.Id:N}-{session.StartedAtUtc:yyyyMMdd-HHmmss}.json";
+        return DashboardSessionRecordCodec.GetFileName(session.Id, session.StartedAtUtc);
     }
 
     private static void DeleteObsoleteStatisticsFile()
@@ -159,9 +161,8 @@ public sealed class StatisticSessionStorage
     private static bool IsValidSessionFile(StatisticSessionFile sessionFile)
     {
         return sessionFile?.Session != null
-               && sessionFile.Session.Id != Guid.Empty
-               && sessionFile.Session.StartedAtUtc != default
-               && sessionFile.Session.ServerLocation is ServerLocation.America or ServerLocation.Asia or ServerLocation.Europe
+               && DashboardSessionRecordCodec.IsValidIdentity(sessionFile.Session.Id,
+                   sessionFile.Session.StartedAtUtc, (AlbionServerLocation) sessionFile.Session.ServerLocation)
                && sessionFile.Entries != null
                && sessionFile.Entries.All(x => x != null && x.SessionId == sessionFile.Session.Id);
     }

@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Properties;
 using System;
@@ -75,71 +76,33 @@ public static class EstimatedMarketValueController
 
     public static async Task SetAllEstimatedMarketValuesToItemsAsync()
     {
-        await foreach (var estMarketValue in _estimatedMarketValueObjects.ToAsyncEnumerable())
-        {
-            ItemController.SetEstimatedMarketValue(estMarketValue.UniqueItemName, estMarketValue.EstimatedMarketValues);
-        }
+        await EstimatedMarketValueLoadSequence.BackfillAsync(_estimatedMarketValueObjects,
+            value => ItemController.SetEstimatedMarketValue(value.UniqueItemName, value.EstimatedMarketValues));
     }
 
     public static EstQualityValue CalculateNearestToAverage(List<EstQualityValue> estQualityValue)
     {
-        if (estQualityValue == null)
-        {
-            return new EstQualityValue();
-        }
-
-        switch (estQualityValue.Count)
-        {
-            case < 1:
-                return new EstQualityValue();
-            case < 3:
-                return estQualityValue.OrderBy(x => x.MarketValue.IntegerValue).First();
-        }
-
-        var sortedList = estQualityValue.OrderBy(x => x.MarketValue.IntegerValue).ToList();
-        sortedList.RemoveAt(0);
-        sortedList.RemoveAt(sortedList.Count - 1);
-
-        double average = sortedList.Average(x => x.MarketValue.IntegerValue);
-
-        EstQualityValue nearestValue = null;
-        double smallestDifference = double.MaxValue;
-
-        foreach (EstQualityValue value in sortedList)
-        {
-            double difference = Math.Abs(value.MarketValue.IntegerValue - average);
-
-            if (difference < smallestDifference)
-            {
-                smallestDifference = difference;
-                nearestValue = value;
-            }
-        }
-
-        return nearestValue;
+        return EstimatedMarketValueSelection.CalculateNearestToAverage(estQualityValue,
+            value => value.MarketValue.IntegerValue, () => new EstQualityValue());
     }
 
     #region Load / Save local file data
 
     public static async Task LoadFromFileAsync()
     {
-        var estimatedMarketValueDtos = await FileController.LoadAsync<List<EstimatedMarketValueDto>>(
-            AppDataPaths.UserDataFile(Settings.Default.EstimatedMarketValueFileName));
-
-        var estimatedMarketValueObjects = estimatedMarketValueDtos.Where(x => x.EstimatedMarketValueDtos != null).Select(EstimatesMarketValueMapping.Mapping).ToList();
-        _estimatedMarketValueObjects = new ObservableCollection<EstimatedMarketValueObject>(estimatedMarketValueObjects);
+        await EstimatedMarketValueLoadSequence.LoadAsync(
+            () => FileController.LoadAsync<List<EstimatedMarketValueDto>>(
+                AppDataPaths.UserDataFile(Settings.Default.EstimatedMarketValueFileName)),
+            row => row.EstimatedMarketValueDtos != null, EstimatesMarketValueMapping.Mapping,
+            values => _estimatedMarketValueObjects = values);
     }
 
     public static async Task SaveInFileAsync()
     {
-        if (!AppDataPaths.TryEnsureUserDataDirectory())
-        {
-            return;
-        }
-
-        await FileController.SaveAsync(_estimatedMarketValueObjects.ToList().Select(EstimatesMarketValueMapping.Mapping),
-            AppDataPaths.UserDataFile(Settings.Default.EstimatedMarketValueFileName));
-        Log.Information("Estimated market values saved");
+        await EstimatedMarketValueSaveSequence.SaveAsync(AppDataPaths.TryEnsureUserDataDirectory,
+            () => _estimatedMarketValueObjects, EstimatesMarketValueMapping.Mapping,
+            () => AppDataPaths.UserDataFile(Settings.Default.EstimatedMarketValueFileName),
+            (values, path) => FileController.SaveAsync(values, path), () => Log.Information("Estimated market values saved"));
     }
 
     #endregion

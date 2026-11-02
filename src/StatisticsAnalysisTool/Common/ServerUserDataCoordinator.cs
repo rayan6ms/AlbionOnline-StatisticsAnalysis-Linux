@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Network;
 using StatisticsAnalysisTool.Network.Manager;
@@ -8,6 +9,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using PortableServer = StatisticsAnalysisTool.Network.Tracking.AlbionServerLocation;
 
 namespace StatisticsAnalysisTool.Common;
 
@@ -65,34 +67,21 @@ public sealed class ServerUserDataCoordinator
 
         try
         {
-            if (!IsKnownServerLocation(currentServerLocation))
-            {
-                Log.Debug(
-                    "Keeping the active user data server while Albion server detection is unavailable. Active={ActiveServer}",
-                    AppDataPaths.ActiveUserDataServerLocation);
-                return;
-            }
-
-            if (previousServerLocation is ServerLocation.America or ServerLocation.Asia or ServerLocation.Europe
-                && previousServerLocation != currentServerLocation)
-            {
-                AppDataPaths.SetActiveUserDataServer(previousServerLocation);
-                Log.Information("Saving Albion user data before server switch. Server={Server}, Directory={Directory}", previousServerLocation, AppDataPaths.UserDataDirectory);
-                await CriticalData.SaveUserDataAsync().ConfigureAwait(false);
-            }
-
-            AppDataPaths.SetActiveUserDataServer(currentServerLocation);
-
-            Directory.CreateDirectory(AppDataPaths.UserDataDirectory);
-            if (forceLoadCurrentServer || previousServerLocation != currentServerLocation)
-            {
-                await LoadCurrentServerUserDataAsync().ConfigureAwait(false);
-            }
-
-            if (resetPartyAfterConfirmedServerDetection)
-            {
-                await ResetPartyAfterConfirmedServerDetectionAsync(currentServerLocation).ConfigureAwait(false);
-            }
+            await ServerUserDataSwitchSequence.ApplyAsync(
+                new((PortableServer)(int)previousServerLocation,
+                    (PortableServer)(int)currentServerLocation,
+                    forceLoadCurrentServer, resetPartyAfterConfirmedServerDetection),
+                new(
+                    server => AppDataPaths.SetActiveUserDataServer((ServerLocation)(int)server),
+                    _ => Directory.CreateDirectory(AppDataPaths.UserDataDirectory),
+                    _ => CriticalData.SaveUserDataAsync(),
+                    _ => LoadCurrentServerUserDataAsync(),
+                    server => ResetPartyAfterConfirmedServerDetectionAsync((ServerLocation)(int)server),
+                    () => Log.Debug(
+                        "Keeping the active user data server while Albion server detection is unavailable. Active={ActiveServer}",
+                        AppDataPaths.ActiveUserDataServerLocation),
+                    server => Log.Information("Saving Albion user data before server switch. Server={Server}, Directory={Directory}",
+                        (ServerLocation)(int)server, AppDataPaths.UserDataDirectory))).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -131,11 +120,12 @@ public sealed class ServerUserDataCoordinator
 
     private static bool IsKnownServerLocation(ServerLocation serverLocation)
     {
-        return serverLocation is ServerLocation.America or ServerLocation.Asia or ServerLocation.Europe;
+        return ServerUserDataSwitchSequence.IsKnown((PortableServer)(int)serverLocation);
     }
 
     internal static bool IsServerSwitch(ServerLocation previousServerLocation, ServerLocation currentServerLocation)
     {
-        return IsKnownServerLocation(previousServerLocation) && IsKnownServerLocation(currentServerLocation) && previousServerLocation != currentServerLocation;
+        return ServerUserDataSwitchSequence.IsSwitch((PortableServer)(int)previousServerLocation,
+            (PortableServer)(int)currentServerLocation);
     }
 }

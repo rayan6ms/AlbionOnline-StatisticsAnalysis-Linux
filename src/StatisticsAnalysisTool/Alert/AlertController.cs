@@ -1,4 +1,6 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Items;
+using AlertSaveObject = StatisticsAnalysisTool.ApplicationCore.Items.CurrentAlertSaveObject;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Diagnostics;
@@ -20,7 +22,7 @@ namespace StatisticsAnalysisTool.Alert;
 
 public sealed class AlertController
 {
-    private const int MaximumSimultaneousAlerts = 10;
+    private const int MaximumSimultaneousAlerts = CurrentAlertUserDataSequence.MaximumSimultaneousAlerts;
     private readonly Dictionary<string, Alert> _alerts = new(StringComparer.Ordinal);
     private readonly ICollectionView _itemsView;
 
@@ -299,116 +301,16 @@ public sealed class AlertController
 
     public void StopAllAlerts()
     {
-        foreach (var alert in _alerts.Values.ToArray())
-        {
-            alert.SetPriceAlert(
-                false,
-                alert.PriceThreshold,
-                alert.PriceMaximumAgeMinutes);
-            alert.SetAvailabilityAlert(
-                false,
-                alert.AvailabilityMaximumAgeMinutes);
-            alert.SetBlackMarketBuyOrderAlert(
-                false,
-                alert.BlackMarketBuyOrderThreshold,
-                alert.BlackMarketMaximumAgeMinutes);
-            alert.Stop();
-            alert.Item.IsPriceAlertActive = false;
-            alert.Item.IsAvailabilityAlertActive = false;
-            alert.Item.IsBlackMarketBuyOrderAlertActive = false;
-            alert.Item.IsAlertActive = false;
-            RaiseAlertStateChanged(alert.Item.UniqueName);
-        }
-
-        _alerts.Clear();
+        CurrentAlertUserDataSequence.StopAll<Item, Alert>(_alerts, item => item.UniqueName, RaiseAlertStateChanged);
     }
 
     public async Task LoadFromFileAsync()
     {
-        var alertSaveObjects = await FileController.LoadAsync<List<AlertSaveObject>>(
-            AppDataPaths.UserDataFile(Settings.Default.ActiveAlertsFileName));
-
-        if (alertSaveObjects == null)
-        {
-            return;
-        }
-
-        foreach (var savedAlert in alertSaveObjects)
-        {
-            var isPriceAlertActive = savedAlert.IsPriceAlertActive
-                ?? savedAlert.MinSellUndercutPrice > 0;
-            var isBlackMarketAlertActive = savedAlert.IsBlackMarketBuyOrderAlertActive
-                && savedAlert.BlackMarketMinimumBuyOrderPrice > 0;
-
-            if (!isPriceAlertActive
-                && !savedAlert.IsAvailabilityAlertActive
-                && !isBlackMarketAlertActive)
-            {
-                continue;
-            }
-
-            var item = GetTrackedItem(savedAlert.UniqueName);
-            if (item == null || !HasCapacity)
-            {
-                continue;
-            }
-
-            if (isBlackMarketAlertActive && !BlackMarketItemEligibility.IsEligible(item))
-            {
-                isBlackMarketAlertActive = false;
-            }
-
-            if (!isPriceAlertActive
-                && !savedAlert.IsAvailabilityAlertActive
-                && !isBlackMarketAlertActive)
-            {
-                continue;
-            }
-
-            var legacyMaximumPriceAgeMinutes = GetSavedMaximumPriceAge(
-                savedAlert.MaximumPriceAgeMinutes,
-                AlertOptions.DefaultMaximumPriceAgeMinutes);
-            var priceMaximumAgeMinutes = GetSavedMaximumPriceAge(
-                savedAlert.PriceMaximumPriceAgeMinutes,
-                legacyMaximumPriceAgeMinutes);
-            var availabilityMaximumAgeMinutes = GetSavedMaximumPriceAge(
-                savedAlert.AvailabilityMaximumPriceAgeMinutes,
-                legacyMaximumPriceAgeMinutes);
-            var blackMarketMaximumAgeMinutes = GetSavedMaximumPriceAge(
-                savedAlert.BlackMarketMaximumPriceAgeMinutes,
-                AlertOptions.DefaultMaximumPriceAgeMinutes);
-            var playSound = savedAlert.PlaySound ?? true;
-
-            item.AlertModeMinSellPriceIsUndercutPrice = savedAlert.MinSellUndercutPrice;
-            item.PriceAlertMaximumPriceAgeMinutes = priceMaximumAgeMinutes;
-            item.AvailabilityAlertMaximumPriceAgeMinutes = availabilityMaximumAgeMinutes;
-            item.BlackMarketBuyOrderAlertThreshold = savedAlert.BlackMarketMinimumBuyOrderPrice;
-            item.BlackMarketAlertMaximumPriceAgeMinutes = blackMarketMaximumAgeMinutes;
-            item.IsPriceAlertActive = isPriceAlertActive;
-            item.IsAvailabilityAlertActive = savedAlert.IsAvailabilityAlertActive;
-            item.IsBlackMarketBuyOrderAlertActive = isBlackMarketAlertActive;
-            item.IsAlertSoundEnabled = playSound;
-            item.IsAlertActive = true;
-
-            var alert = new Alert(this, item);
-            alert.SetPriceAlert(
-                isPriceAlertActive,
-                savedAlert.MinSellUndercutPrice,
-                priceMaximumAgeMinutes);
-            alert.SetAvailabilityAlert(
-                savedAlert.IsAvailabilityAlertActive,
-                availabilityMaximumAgeMinutes);
-            alert.SetBlackMarketBuyOrderAlert(
-                isBlackMarketAlertActive,
-                savedAlert.BlackMarketMinimumBuyOrderPrice,
-                blackMarketMaximumAgeMinutes);
-            alert.SetPlaySound(playSound);
-            _alerts.Add(item.UniqueName, alert);
-            alert.Start();
-            RaiseAlertStateChanged(item.UniqueName);
-        }
-
-        Application.Current?.Dispatcher?.Invoke(_itemsView.Refresh);
+        await CurrentAlertUserDataSequence.LoadAsync(
+            () => FileController.LoadAsync<List<AlertSaveObject>>(AppDataPaths.UserDataFile(Settings.Default.ActiveAlertsFileName)),
+            _alerts, GetTrackedItem, BlackMarketItemEligibility.IsEligible, item => item.UniqueName,
+            item => new Alert(this, item), RaiseAlertStateChanged,
+            () => Application.Current?.Dispatcher?.Invoke(_itemsView.Refresh), AlertOptions.DefaultMaximumPriceAgeMinutes);
     }
 
     private bool HasCapacity => _alerts.Count < MaximumSimultaneousAlerts;
@@ -441,13 +343,6 @@ public sealed class AlertController
             ItemAlertType.BlackMarketBuyOrder => alert.IsBlackMarketBuyOrderAlertActive,
             _ => false
         };
-    }
-
-    private static uint GetSavedMaximumPriceAge(uint? savedValue, uint fallbackValue)
-    {
-        return savedValue is > 0
-            ? savedValue.Value
-            : fallbackValue;
     }
 
     private static void SetMaximumPriceAge(uint maximumPriceAgeMinutes, Action<uint> setValue)
@@ -516,28 +411,4 @@ public sealed class AlertController
         }
     }
 
-    private struct AlertSaveObject
-    {
-        public string UniqueName { get; init; }
-
-        public ulong MinSellUndercutPrice { get; init; }
-
-        public uint? MaximumPriceAgeMinutes { get; init; }
-
-        public uint? PriceMaximumPriceAgeMinutes { get; init; }
-
-        public uint? AvailabilityMaximumPriceAgeMinutes { get; init; }
-
-        public bool? IsPriceAlertActive { get; init; }
-
-        public bool IsAvailabilityAlertActive { get; init; }
-
-        public ulong BlackMarketMinimumBuyOrderPrice { get; init; }
-
-        public uint? BlackMarketMaximumPriceAgeMinutes { get; init; }
-
-        public bool IsBlackMarketBuyOrderAlertActive { get; init; }
-
-        public bool? PlaySound { get; init; }
-    }
 }

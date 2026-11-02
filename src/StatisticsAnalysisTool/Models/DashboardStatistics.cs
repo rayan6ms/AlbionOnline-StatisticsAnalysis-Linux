@@ -1,4 +1,6 @@
 using StatisticsAnalysisTool.Enumerations;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
+using StatisticsAnalysisTool.Network.Tracking;
 using StatisticsAnalysisTool.Properties;
 using System;
 using System.Collections.Generic;
@@ -36,24 +38,24 @@ public class DashboardStatistics
         lock (_syncRoot)
         {
             var activeSession = Sessions.LastOrDefault(x => !x.EndedAtUtc.HasValue);
-            if (activeSession != null
-                && string.Equals(activeSession.CharacterName, characterName ?? string.Empty, StringComparison.Ordinal)
-                && activeSession.ServerLocation == serverLocation)
+            var transition = CharacterSessionLifecycle.StartDashboard(
+                ToPortable(activeSession), characterName, (AlbionServerLocation) serverLocation, startedAtUtc);
+            if (!transition.Changed)
             {
                 return activeSession;
             }
 
             if (activeSession != null)
             {
-                activeSession.EndedAtUtc = startedAtUtc;
+                activeSession.EndedAtUtc = transition.Previous.EndedAtUtc;
             }
 
             var session = new StatisticSession
             {
-                Id = Guid.NewGuid(),
-                StartedAtUtc = startedAtUtc,
-                CharacterName = characterName ?? string.Empty,
-                ServerLocation = serverLocation
+                Id = transition.Current.Id,
+                StartedAtUtc = transition.Current.StartedAtUtc,
+                CharacterName = transition.Current.CharacterName,
+                ServerLocation = (ServerLocation) transition.Current.Server
             };
 
             Sessions.Add(session);
@@ -80,9 +82,7 @@ public class DashboardStatistics
                 return false;
             }
 
-            activeSession.EndedAtUtc = endedAtUtc < activeSession.StartedAtUtc
-                ? activeSession.StartedAtUtc
-                : endedAtUtc;
+            activeSession.EndedAtUtc = CharacterSessionLifecycle.End(ToPortable(activeSession), endedAtUtc).EndedAtUtc;
             return true;
         }
     }
@@ -107,10 +107,7 @@ public class DashboardStatistics
         double value,
         DateTime earliestOccurredAtUtc)
     {
-        if (sessionId == Guid.Empty
-            || string.IsNullOrWhiteSpace(opponentName)
-            || !double.IsFinite(value)
-            || value <= 0)
+        if (!StatisticsAnalysisTool.Network.Tracking.DashboardCombatRules.CanAssociateLoot(sessionId, opponentName, value))
         {
             return false;
         }
@@ -118,10 +115,9 @@ public class DashboardStatistics
         lock (_syncRoot)
         {
             var killEntry = Entries
-                .Where(entry => entry.SessionId == sessionId
-                                && entry.ValueType == ValueType.PlayerKill
-                                && entry.OccurredAtUtc >= earliestOccurredAtUtc
-                                && string.Equals(entry.CombatOpponentName, opponentName, StringComparison.OrdinalIgnoreCase))
+                .Where(entry => StatisticsAnalysisTool.Network.Tracking.DashboardCombatRules.IsLootTarget(
+                    entry.SessionId, (int)entry.ValueType, entry.OccurredAtUtc, entry.CombatOpponentName,
+                    sessionId, opponentName, earliestOccurredAtUtc))
                 .OrderByDescending(entry => entry.OccurredAtUtc)
                 .FirstOrDefault();
             if (killEntry == null)
@@ -211,17 +207,18 @@ public class DashboardStatistics
     {
         foreach (var session in Sessions.Where(x => !x.EndedAtUtc.HasValue))
         {
-            var lastEntryUtc = Entries
+            var entryTimesUtc = Entries
                 .Where(x => x.SessionId == session.Id)
-                .Select(x => x.OccurredAtUtc)
-                .DefaultIfEmpty(session.StartedAtUtc)
-                .Max();
+                .Select(x => x.OccurredAtUtc);
 
-            session.EndedAtUtc = lastEntryUtc < session.StartedAtUtc
-                ? session.StartedAtUtc
-                : lastEntryUtc;
+            session.EndedAtUtc = CharacterSessionLifecycle.RecoverDashboard(ToPortable(session), entryTimesUtc).EndedAtUtc;
         }
     }
+
+    private static CharacterTrackingSession ToPortable(StatisticSession session)
+        => session == null ? null : new(
+            session.Id, session.StartedAtUtc, session.CharacterName,
+            (AlbionServerLocation) session.ServerLocation, session.EndedAtUtc);
 
     private void RemoveExpiredDataIfRequiredInternal(DateTime nowUtc)
     {
@@ -235,8 +232,7 @@ public class DashboardStatistics
 
     private void RemoveExpiredDataInternal(DateTime nowUtc)
     {
-        var retentionDays = Math.Max(1, Math.Abs(Settings.Default.KeepDashboardStatisticsForDays));
-        var cutoffUtc = nowUtc.Date.AddDays(-retentionDays);
+        var cutoffUtc = CharacterSessionRetention.DashboardCutoff(nowUtc, Settings.Default.KeepDashboardStatisticsForDays);
         Entries.RemoveAll(x => x.OccurredAtUtc < cutoffUtc);
 
         var retainedSessionIds = Entries.Select(x => x.SessionId).ToHashSet();

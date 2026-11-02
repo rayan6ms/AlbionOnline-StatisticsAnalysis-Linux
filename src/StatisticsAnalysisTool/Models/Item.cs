@@ -1,4 +1,5 @@
 using StatisticsAnalysisTool.Alert;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.EstimatedMarketValue;
@@ -13,7 +14,7 @@ using System.Windows.Media.Imaging;
 
 namespace StatisticsAnalysisTool.Models;
 
-public class Item : BaseViewModel
+public class Item : BaseViewModel, IItemUserDataState
 {
     public string LocalizationNameVariable { get; set; }
     public string LocalizationDescriptionVariable { get; set; }
@@ -63,10 +64,7 @@ public class Item : BaseViewModel
         set
         {
             field = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(AverageEstMarketValue));
-            OnPropertyChanged(nameof(LastEstimatedUpdateTimeString));
-            OnPropertyChanged(nameof(EstimatedMarketValueStatus));
+            EstimatedMarketValueNotifications.Raise(name => OnPropertyChanged(name));
         }
     }
 

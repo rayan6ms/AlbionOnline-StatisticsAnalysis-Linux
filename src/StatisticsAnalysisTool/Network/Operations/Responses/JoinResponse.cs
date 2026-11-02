@@ -4,6 +4,7 @@ using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Diagnostics;
 using StatisticsAnalysisTool.GameFileData;
 using StatisticsAnalysisTool.Models.NetworkModel;
+using StatisticsAnalysisTool.Network.Tracking;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,9 +14,6 @@ namespace StatisticsAnalysisTool.Network.Operations.Responses;
 
 public class JoinResponse
 {
-    private const byte PrimaryParentClusterParameterIndex = 65;
-    private const byte SecondaryParentClusterParameterIndex = 66;
-
     public long? UserObjectId;
     public Guid? UserGuid { get; }
     public string Username { get; }
@@ -125,8 +123,11 @@ public class JoinResponse
                 SourceExitPosition = ParseWorldPosition(positionObj);
             }
 
-            SourceClusterIndex = ResolveSourceClusterIndex(parameters, MapType);
-            HomeClusterIndex = GetClusterIndex(parameters, 67);
+            SourceClusterIndex = JoinClusterResolver.ResolveSourceClusterIndex(
+                JoinClusterResolver.GetClusterIndex(parameters, 65),
+                JoinClusterResolver.GetClusterIndex(parameters, 66),
+                MapType == MapType.StaticDungeon);
+            HomeClusterIndex = JoinClusterResolver.GetClusterIndex(parameters, 67);
             DebugConsole.WriteInfo(MethodBase.GetCurrentMethod()?.DeclaringType, $"SourceClusterIndex: {SourceClusterIndex} | HomeClusterIndex: {HomeClusterIndex}", "#0279be");
 
             // Temporarily removed until value is found
@@ -146,20 +147,6 @@ public class JoinResponse
         {
             Log.Error(e, "{message}", MethodBase.GetCurrentMethod()?.DeclaringType);
         }
-    }
-
-    private static string ResolveSourceClusterIndex(IReadOnlyDictionary<byte, object> parameters, MapType mapType)
-    {
-        var preferredParameterIndex = mapType == MapType.StaticDungeon ? SecondaryParentClusterParameterIndex : PrimaryParentClusterParameterIndex;
-        var fallbackParameterIndex = mapType == MapType.StaticDungeon ? PrimaryParentClusterParameterIndex : SecondaryParentClusterParameterIndex;
-
-        var sourceClusterIndex = GetClusterIndex(parameters, preferredParameterIndex);
-        return string.IsNullOrWhiteSpace(sourceClusterIndex) ? GetClusterIndex(parameters, fallbackParameterIndex) : sourceClusterIndex;
-    }
-
-    private static string GetClusterIndex(IReadOnlyDictionary<byte, object> parameters, byte parameterIndex)
-    {
-        return parameters.TryGetValue(parameterIndex, out var value) ? value?.ToString() ?? string.Empty : string.Empty;
     }
 
     private static WorldPosition? ParseWorldPosition(object value)

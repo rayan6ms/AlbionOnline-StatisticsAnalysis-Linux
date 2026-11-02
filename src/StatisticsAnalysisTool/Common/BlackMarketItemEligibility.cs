@@ -1,3 +1,4 @@
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Models;
 using StatisticsAnalysisTool.Models.ItemsJsonModel;
@@ -10,14 +11,17 @@ public static class BlackMarketItemEligibility
     {
         return item?.FullItemInformation switch
         {
-            Weapon weapon => weapon.SlotTypeEnum == SlotType.MainHand && weapon.CanHarvest == null,
-            TransformationWeapon transformationWeapon => transformationWeapon.SlotTypeEnum == SlotType.MainHand,
-            EquipmentItem equipmentItem => equipmentItem.SlotTypeEnum is SlotType.OffHand
+            Weapon weapon => CurrentBlackMarketEligibility.IsEligible(new(CurrentBlackMarketItemKind.Weapon,
+                weapon.SlotTypeEnum == SlotType.MainHand, false, weapon.CanHarvest != null)),
+            TransformationWeapon transformationWeapon => CurrentBlackMarketEligibility.IsEligible(new(CurrentBlackMarketItemKind.TransformationWeapon,
+                transformationWeapon.SlotTypeEnum == SlotType.MainHand, false, false)),
+            EquipmentItem equipmentItem => CurrentBlackMarketEligibility.IsEligible(new(CurrentBlackMarketItemKind.Equipment, false,
+                equipmentItem.SlotTypeEnum is SlotType.OffHand
                 or SlotType.Armor
                 or SlotType.Head
                 or SlotType.Shoes
                 or SlotType.Cape
-                or SlotType.Bag,
+                or SlotType.Bag, false)),
             _ => false
         };
     }

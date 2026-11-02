@@ -1,4 +1,6 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.GameData;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Common.Converters;
 using StatisticsAnalysisTool.Diagnostics;
 using StatisticsAnalysisTool.Enumerations;
@@ -39,6 +41,209 @@ public static class ItemController
     private static Dictionary<string, ItemJsonObject> _itemInfoByUniqueName = new(StringComparer.Ordinal);
 
     #region General
+
+    public static ItemCatalog CreatePortableCatalog()
+    {
+        return new ItemCatalog(Items
+            .Where(item =>
+                item is { Index: > 0 }
+                && !string.IsNullOrWhiteSpace(item.UniqueName))
+            .Select(item => new ItemCatalogEntry(
+                item.Index,
+                item.UniqueName,
+                GetPortableLocalizedNames(item.LocalizedNames),
+                item.Tier,
+                item.Level,
+                GetUiSprite(item.FullItemInformation),
+                item.FullItemInformation?.ShopSubCategory2
+                    ?? string.Empty,
+                GetResourceType(item.FullItemInformation))
+            {
+                ShopCategory =
+                    item.FullItemInformation?.ShopCategory
+                    ?? string.Empty,
+                ShopSubCategory1 =
+                    item.FullItemInformation?.ShopSubCategory1
+                    ?? string.Empty,
+                ShopSubCategory3 =
+                    item.FullItemInformation?.ShopSubCategory3
+                    ?? string.Empty,
+                SlotType = GetPortableSlotType(
+                    item.FullItemInformation),
+                ItemType = GetPortableItemType(
+                    item.FullItemInformation?.ItemType
+                    ?? ItemType.Unknown),
+                ItemWindowInformation = GetPortableItemWindowInformation(
+                    item.FullItemInformation)
+            }));
+    }
+
+    private static ItemCatalogType GetPortableItemType(ItemType itemType)
+    {
+        return itemType switch
+        {
+            ItemType.Weapon => ItemCatalogType.Weapon,
+            ItemType.Equipment => ItemCatalogType.Equipment,
+            ItemType.Simple => ItemCatalogType.Simple,
+            ItemType.Consumable => ItemCatalogType.Consumable,
+            ItemType.ConsumableFromInventory =>
+                ItemCatalogType.ConsumableFromInventory,
+            ItemType.Farmable => ItemCatalogType.Farmable,
+            ItemType.Journal => ItemCatalogType.Journal,
+            ItemType.LabourerContract => ItemCatalogType.LabourerContract,
+            ItemType.Furniture => ItemCatalogType.Furniture,
+            ItemType.Hideout => ItemCatalogType.Hideout,
+            ItemType.Mount => ItemCatalogType.Mount,
+            ItemType.MountSkin => ItemCatalogType.MountSkin,
+            ItemType.CrystalLeague => ItemCatalogType.CrystalLeague,
+            ItemType.killTrophy => ItemCatalogType.KillTrophy,
+            ItemType.TrackingItem => ItemCatalogType.TrackingItem,
+            ItemType.TransformationWeapon =>
+                ItemCatalogType.TransformationWeapon,
+            _ => ItemCatalogType.Unknown
+        };
+    }
+
+    private static IReadOnlyDictionary<string, string> GetPortableLocalizedNames(
+        LocalizedNames localizedNames)
+    {
+        if (localizedNames is null)
+        {
+            return new Dictionary<string, string>();
+        }
+
+        var values = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase);
+        Add("EN-US", localizedNames.EnUs);
+        Add("DE-DE", localizedNames.DeDe);
+        Add("KO-KR", localizedNames.KoKr);
+        Add("RU-RU", localizedNames.RuRu);
+        Add("PL-PL", localizedNames.PlPl);
+        Add("PT-BR", localizedNames.PtBr);
+        Add("FR-FR", localizedNames.FrFr);
+        Add("ES-ES", localizedNames.EsEs);
+        Add("ZH-CN", localizedNames.ZhCn);
+        Add("IT-IT", localizedNames.ItIt);
+        Add("JA-JP", localizedNames.JaJp);
+        Add("ZH-TW", localizedNames.ZhTw);
+        Add("ID-ID", localizedNames.IdId);
+        return values;
+
+        void Add(string cultureName, string value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                values[cultureName] = value;
+            }
+        }
+    }
+
+    private static string GetUiSprite(ItemJsonObject item)
+    {
+        return item switch
+        {
+            Weapon value => value.UiSprite,
+            EquipmentItem value => value.UiSprite,
+            ConsumableItem value => value.UiSprite,
+            _ => string.Empty
+        } ?? string.Empty;
+    }
+
+    private static string GetResourceType(ItemJsonObject item)
+    {
+        return item is ConsumableItem value
+            ? value.ResourceType ?? string.Empty
+            : string.Empty;
+    }
+
+    private static string GetPortableSlotType(ItemJsonObject item)
+    {
+        return item switch
+        {
+            Weapon value => value.SlotType,
+            EquipmentItem value => value.Slottype,
+            TransformationWeapon value => value.SlotType,
+            ConsumableItem value => value.SlotType,
+            Mount value => value.SlotType,
+            _ => string.Empty
+        } ?? string.Empty;
+    }
+
+    public static ItemWindowInformationProjection
+        CreatePortableItemWindowInformation(Item item)
+    {
+        var information = item?.FullItemInformation;
+        return ItemWindowInformationService.Create(
+            GetPortableItemType(information?.ItemType ?? ItemType.Unknown),
+            GetPortableItemWindowInformation(information));
+    }
+
+    private static ItemWindowInformationMetadata
+        GetPortableItemWindowInformation(ItemJsonObject item)
+    {
+        return item switch
+        {
+            Weapon value => CreateInformation(
+                value,
+                value.Weight,
+                value.Durability,
+                value.CanBeOvercharged,
+                value.ShowInMarketPlace),
+            TransformationWeapon value => CreateInformation(
+                value,
+                value.Weight,
+                value.Durability,
+                value.CanBeOvercharged),
+            HideoutItem value => CreateInformation(value, value.Weight),
+            FarmableItem value => CreateInformation(
+                value,
+                value.Weight,
+                showInMarketplace: value.ShowInMarketPlace),
+            SimpleItem value => CreateInformation(value, value.Weight),
+            ConsumableItem value => CreateInformation(value, value.Weight),
+            ConsumableFromInventoryItem value => CreateInformation(
+                value,
+                value.Weight),
+            EquipmentItem value => CreateInformation(
+                value,
+                value.Weight,
+                value.Durability,
+                value.CanBeOvercharged,
+                value.ShowInMarketPlace),
+            Mount value => CreateInformation(
+                value,
+                value.Weight,
+                value.Durability,
+                showInMarketplace: value.ShowInMarketPlace),
+            FurnitureItem value => CreateInformation(
+                value,
+                value.Weight,
+                value.Durability,
+                showInMarketplace: value.ShowInMarketPlace),
+            JournalItem value => CreateInformation(value, value.Weight),
+            LabourerContract value => CreateInformation(value, value.Weight),
+            CrystalLeagueItem value => CreateInformation(value, value.Weight),
+            TrackingItem value => CreateInformation(value, value.Weight),
+            KillTrophyItem value => CreateInformation(value, value.Weight),
+            _ => null
+        };
+    }
+
+    private static ItemWindowInformationMetadata CreateInformation(
+        ItemJsonObject item,
+        string weight,
+        double durability = 0,
+        bool canBeOvercharged = false,
+        bool showInMarketplace = false)
+    {
+        return new ItemWindowInformationMetadata(
+            item.ShopCategory,
+            item.ShopSubCategory1,
+            weight,
+            durability,
+            canBeOvercharged,
+            showInMarketplace);
+    }
 
     public static string GetCleanUniqueName(string uniqueName)
     {
@@ -414,21 +619,9 @@ public static class ItemController
 
     public static async Task SetFavoriteItemsFromLocalFileAsync()
     {
-        foreach (var item in Items ?? [])
-        {
-            item.IsFavorite = false;
-        }
-
-        var favoriteItemList = await FileController.LoadAsync<List<string>>(AppDataPaths.UserDataFile(Settings.Default.FavoriteItemsFileName));
-        if (favoriteItemList != null)
-        {
-            foreach (Item item in favoriteItemList
-                         .Select(GetItemByUniqueName)
-                         .Where(item => item != null))
-            {
-                item.IsFavorite = true;
-            }
-        }
+        await ItemFavoritesLoadSequence.LoadAsync(Items,
+            () => FileController.LoadAsync<List<string>>(AppDataPaths.UserDataFile(Settings.Default.FavoriteItemsFileName)),
+            name => GetItemByUniqueName(name));
     }
 
     public static void SaveFavoriteItemsToLocalFile()

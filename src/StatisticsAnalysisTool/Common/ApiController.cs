@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Diagnostics;
 using StatisticsAnalysisTool.Enumerations;
@@ -453,76 +454,37 @@ public static class ApiController
 
     private static List<MarketHistoriesResponse> MergeCityAndPortalCity(List<MarketHistoriesResponse> values)
     {
-        foreach (MarketHistoriesResponse item in values.Where(item => item.IsSmugglersNetworkLocation()))
-        {
-            item.Location = "Smuggler's Den";
-        }
-
-        var fortSterlingMarketResponses = values.Where(x => x.Location.GetMarketLocationByLocationNameOrId() is MarketLocation.FortSterlingMarket or MarketLocation.FortSterlingPortal).ToList();
-        SetMarketHistoriesResponseByQuality(fortSterlingMarketResponses, values, MarketLocation.FortSterlingMarket);
-
-        var martlockMarketResponses = values.Where(x => x.Location.GetMarketLocationByLocationNameOrId() is MarketLocation.MartlockMarket or MarketLocation.MartlockPortal).ToList();
-        SetMarketHistoriesResponseByQuality(martlockMarketResponses, values, MarketLocation.MartlockMarket);
-
-        var lymhurstMarketResponses = values.Where(x => x.Location.GetMarketLocationByLocationNameOrId() is MarketLocation.LymhurstMarket or MarketLocation.LymhurstPortal).ToList();
-        SetMarketHistoriesResponseByQuality(lymhurstMarketResponses, values, MarketLocation.LymhurstMarket);
-
-        var thetfordMarketResponses = values.Where(x => x.Location.GetMarketLocationByLocationNameOrId() is MarketLocation.ThetfordMarket or MarketLocation.ThetfordPortal).ToList();
-        SetMarketHistoriesResponseByQuality(thetfordMarketResponses, values, MarketLocation.ThetfordMarket);
-
-        var bridgewatchMarketResponses = values.Where(x => x.Location.GetMarketLocationByLocationNameOrId() is MarketLocation.BridgewatchMarket or MarketLocation.BridgewatchPortal).ToList();
-        SetMarketHistoriesResponseByQuality(bridgewatchMarketResponses, values, MarketLocation.BridgewatchMarket);
-
-        var smugglersDenResponses = values.Where(x => x.Location.GetMarketLocationByLocationNameOrId() is MarketLocation.SmugglersDen).ToList();
-        SetMarketHistoriesResponseByQuality(smugglersDenResponses, values, MarketLocation.SmugglersDen);
-
-        return values;
+        return ItemWindowHistoryService.NormalizeApiHistory(
+                values.Select(ToPortableMarketHistory))
+            .Select(ToWindowsMarketHistory)
+            .ToList();
     }
 
-    private static void SetMarketHistoriesResponseByQuality(List<MarketHistoriesResponse> filteredValues, List<MarketHistoriesResponse> usedValues, MarketLocation marketLocation)
+    private static ItemWindowMarketHistory ToPortableMarketHistory(
+        MarketHistoriesResponse history) => new(
+        history.Location,
+        history.ItemId,
+        history.Quality,
+        history.Data?.Select(point => new ItemWindowMarketHistoryPoint(
+                point.ItemCount,
+                point.AveragePrice,
+                point.Timestamp))
+            .ToArray());
+
+    private static MarketHistoriesResponse ToWindowsMarketHistory(
+        ItemWindowMarketHistory history) => new()
     {
-        for (var i = 1; i <= 5; i++)
-        {
-            var marketResponsesByQuality = GetMarketHistoriesResponseByQuality(i, filteredValues);
-            var result = MergeMarketAndPortalPrices(marketResponsesByQuality, Locations.GetDisplayName(marketLocation));
-
-            if (string.IsNullOrEmpty(result?.ItemId))
+        Location = history.Location,
+        ItemId = history.ItemTypeId,
+        Quality = history.QualityLevel,
+        Data = history.Data?.Select(point => new MarketHistoryResponse
             {
-                continue;
-            }
-
-            foreach (var marketResponse in marketResponsesByQuality)
-            {
-                usedValues.Remove(marketResponse);
-            }
-            usedValues.Add(result);
-        }
-    }
-
-    private static List<MarketHistoriesResponse> GetMarketHistoriesResponseByQuality(int quality, IEnumerable<MarketHistoriesResponse> marketResponses)
-    {
-        return marketResponses.Where(x => x.Quality == quality).ToList();
-    }
-
-    private static MarketHistoriesResponse MergeMarketAndPortalPrices(List<MarketHistoriesResponse> list, string locationName)
-    {
-        foreach (var marketResponse in list)
-        {
-            marketResponse.Location = locationName;
-        }
-
-        var marketHistoryResult = list.FirstOrDefault();
-        foreach (var marketResponse in list)
-        {
-            if (marketResponse?.Data?.Max(x => x?.Timestamp) > marketHistoryResult?.Data?.Max(x => x?.Timestamp))
-            {
-                marketHistoryResult = marketResponse;
-            }
-
-        }
-
-        return marketHistoryResult;
-    }
+                ItemCount = point.ItemCount,
+                AveragePrice = point.AveragePrice,
+                Timestamp = point.Timestamp
+            })
+            .ToList()
+    };
 
     #endregion
 
@@ -530,109 +492,41 @@ public static class ApiController
 
     private static List<MarketResponse> MergeMarketAndPortalLocations(List<MarketResponse> values)
     {
-        var fortSterlingMarketResponses = values.Where(x => x.City.GetMarketLocationByLocationNameOrId() is MarketLocation.FortSterlingMarket or MarketLocation.FortSterlingPortal).ToList();
-        SetMarketResponseByQuality(fortSterlingMarketResponses, values, MarketLocation.FortSterlingMarket);
-
-        var martlockMarketResponses = values.Where(x => x.City.GetMarketLocationByLocationNameOrId() is MarketLocation.MartlockMarket or MarketLocation.MartlockPortal).ToList();
-        SetMarketResponseByQuality(martlockMarketResponses, values, MarketLocation.MartlockMarket);
-
-        var lymhurstMarketResponses = values.Where(x => x.City.GetMarketLocationByLocationNameOrId() is MarketLocation.LymhurstMarket or MarketLocation.LymhurstPortal).ToList();
-        SetMarketResponseByQuality(lymhurstMarketResponses, values, MarketLocation.LymhurstMarket);
-
-        var thetfordMarketResponses = values.Where(x => x.City.GetMarketLocationByLocationNameOrId() is MarketLocation.ThetfordMarket or MarketLocation.ThetfordPortal).ToList();
-        SetMarketResponseByQuality(thetfordMarketResponses, values, MarketLocation.ThetfordMarket);
-
-        var bridgewatchMarketResponses = values.Where(x => x.City.GetMarketLocationByLocationNameOrId() is MarketLocation.BridgewatchMarket or MarketLocation.BridgewatchPortal).ToList();
-        SetMarketResponseByQuality(bridgewatchMarketResponses, values, MarketLocation.BridgewatchMarket);
-
-        return values;
+        return ItemWindowMarketService.NormalizeApiPrices(
+                values.Select(ToPortableMarketPrice))
+            .Select(ToWindowsMarketResponse)
+            .ToList();
     }
 
-    private static void SetMarketResponseByQuality(List<MarketResponse> filteredValues, List<MarketResponse> usedValues, MarketLocation marketLocation)
+    private static ItemWindowMarketPrice ToPortableMarketPrice(
+        MarketResponse response) => new(
+        response.ItemTypeId,
+        response.City,
+        response.QualityLevel,
+        response.SellPriceMin,
+        response.SellPriceMinDate,
+        response.SellPriceMax,
+        response.SellPriceMaxDate,
+        response.BuyPriceMin,
+        response.BuyPriceMinDate,
+        response.BuyPriceMax,
+        response.BuyPriceMaxDate);
+
+    private static MarketResponse ToWindowsMarketResponse(
+        ItemWindowMarketPrice price) => new()
     {
-        for (var i = 1; i <= 5; i++)
-        {
-            var marketResponsesByQuality = GetMarketResponsesByQuality(i, filteredValues);
-            var result = MergeMarketAndPortalPrices(marketResponsesByQuality, Locations.GetDisplayName(marketLocation));
-
-            if (string.IsNullOrEmpty(result.ItemTypeId))
-            {
-                continue;
-            }
-
-            foreach (var marketResponse in marketResponsesByQuality)
-            {
-                usedValues.Remove(marketResponse);
-            }
-            usedValues.Add(result);
-        }
-    }
-
-    private static List<MarketResponse> GetMarketResponsesByQuality(int quality, IEnumerable<MarketResponse> marketResponses)
-    {
-        return marketResponses.Where(x => x.QualityLevel == quality).ToList();
-    }
-
-    private static MarketResponse MergeMarketAndPortalPrices(List<MarketResponse> list, string locationName)
-    {
-        foreach (var marketResponse in list)
-        {
-            marketResponse.City = locationName;
-        }
-
-        var buyPriceMaxDate = DateTime.MinValue;
-        var buyPriceMax = 0UL;
-        var buyPriceMinDate = DateTime.MinValue;
-        var buyPriceMin = 0UL;
-        var sellPriceMaxDate = DateTime.MinValue;
-        var sellPriceMax = 0UL;
-        var sellPriceMinDate = DateTime.MinValue;
-        var sellPriceMin = 0UL;
-
-        foreach (var marketResponse in list)
-        {
-            if (marketResponse.BuyPriceMaxDate > buyPriceMaxDate)
-            {
-                buyPriceMaxDate = marketResponse.BuyPriceMaxDate;
-                buyPriceMax = marketResponse.BuyPriceMax;
-            }
-
-            if (marketResponse.BuyPriceMinDate > buyPriceMinDate)
-            {
-                buyPriceMinDate = marketResponse.BuyPriceMinDate;
-                buyPriceMin = marketResponse.BuyPriceMin;
-            }
-
-            if (marketResponse.SellPriceMaxDate > sellPriceMaxDate)
-            {
-                sellPriceMaxDate = marketResponse.SellPriceMaxDate;
-                sellPriceMax = marketResponse.SellPriceMax;
-            }
-
-            if (marketResponse.SellPriceMinDate > sellPriceMinDate)
-            {
-                sellPriceMinDate = marketResponse.SellPriceMinDate;
-                sellPriceMin = marketResponse.SellPriceMin;
-            }
-        }
-
-        var firstMarketResponse = list.FirstOrDefault();
-
-        return new MarketResponse()
-        {
-            BuyPriceMax = buyPriceMax,
-            BuyPriceMaxDate = buyPriceMaxDate,
-            BuyPriceMin = buyPriceMin,
-            BuyPriceMinDate = buyPriceMinDate,
-            SellPriceMax = sellPriceMax,
-            SellPriceMaxDate = sellPriceMaxDate,
-            SellPriceMin = sellPriceMin,
-            SellPriceMinDate = sellPriceMinDate,
-            City = firstMarketResponse?.City,
-            ItemTypeId = firstMarketResponse?.ItemTypeId ?? string.Empty,
-            QualityLevel = (firstMarketResponse?.QualityLevel ?? -1)
-        };
-    }
+        ItemTypeId = price.ItemTypeId,
+        City = price.City,
+        QualityLevel = price.QualityLevel,
+        SellPriceMin = price.SellPriceMin,
+        SellPriceMinDate = price.SellPriceMinDate,
+        SellPriceMax = price.SellPriceMax,
+        SellPriceMaxDate = price.SellPriceMaxDate,
+        BuyPriceMin = price.BuyPriceMin,
+        BuyPriceMinDate = price.BuyPriceMinDate,
+        BuyPriceMax = price.BuyPriceMax,
+        BuyPriceMaxDate = price.BuyPriceMaxDate
+    };
 
     #endregion
 
@@ -675,23 +569,7 @@ public static class ApiController
 
     private static string GetApiMarketLocation(MarketLocation marketLocation)
     {
-        return marketLocation switch
-        {
-            MarketLocation.MartlockMarket or MarketLocation.MartlockPortal => "Martlock",
-            MarketLocation.LymhurstMarket or MarketLocation.LymhurstPortal => "Lymhurst",
-            MarketLocation.BridgewatchMarket or MarketLocation.BridgewatchPortal => "Bridgewatch",
-            MarketLocation.FortSterlingMarket or MarketLocation.FortSterlingPortal => "Fort Sterling",
-            MarketLocation.ThetfordMarket or MarketLocation.ThetfordPortal => "Thetford",
-            MarketLocation.CaerleonMarket => "Caerleon",
-            MarketLocation.BrecilienMarket => "Brecilien",
-            MarketLocation.BlackMarket => "BlackMarket",
-            MarketLocation.SwampCross => "SwampCross",
-            MarketLocation.ForestCross => "ForestCross",
-            MarketLocation.SteppeCross => "SteppeCross",
-            MarketLocation.HighlandCross => "HighlandCross",
-            MarketLocation.MountainCross => "MountainCross",
-            MarketLocation.SmugglersDen => "SmugglersNetwork",
-            _ => string.Empty
-        };
+        return ItemWindowMarketService.GetApiLocationParameter(
+            (ItemWindowMarketLocation) (int) marketLocation);
     }
 }

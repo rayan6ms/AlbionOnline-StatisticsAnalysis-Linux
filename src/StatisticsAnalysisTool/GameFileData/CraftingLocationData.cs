@@ -1,9 +1,9 @@
+using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.Models;
 using StatisticsAnalysisTool.Models.ItemsJsonModel;
 using StatisticsAnalysisTool.GameFileData.Models;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -14,17 +14,10 @@ public static class CraftingLocationData
 {
     public const string SourceFileName = "craftingmodifiers.json";
     public const string ModifiedFileName = "craftingmodifiers-modified.json";
-    public const decimal FocusProductionBonusPercent = 59m;
-
-    private static readonly Dictionary<string, string> BiomeCodes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["SWAMP"] = "SW",
-        ["FOREST"] = "FR",
-        ["STEPPE"] = "ST",
-        ["HIGHLAND"] = "HL",
-        ["MOUNTAIN"] = "MN"
-    }
-    ;
+    public const decimal FocusProductionBonusPercent =
+        CraftingModifierCatalog.FocusProductionBonusPercent;
+    private static CraftingModifierCatalog _catalog =
+        CraftingModifierCatalog.Empty;
 
     public static List<CraftingModifierLocationObject> Locations
     {
@@ -45,101 +38,96 @@ public static class CraftingLocationData
         ).ConfigureAwait(false);
 
         Locations = data;
+        _catalog = CreateCatalog(data);
         return data.Count >= 0;
     }
 
     public static List<CraftingLocationOption> GetCraftingLocations(Item item)
     {
-        var result = new Dictionary<string, CraftingLocationOption>(StringComparer.OrdinalIgnoreCase);
-        var worldClusters = WorldData.MapData ?? [];
-        var exactLocations = Locations.Where(x => !string.IsNullOrWhiteSpace(x.ClusterId)).ToList();
-        var outlandsTemplateLocations = Locations
-            .Where(x => string.Equals(x.Continent, "OUTLANDS", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        foreach (var location in exactLocations)
-        {
-            var worldCluster = worldClusters.FirstOrDefault(x => string.Equals(x.Index, location.ClusterId, StringComparison.OrdinalIgnoreCase));
-            var option = CreateOption(location, worldCluster, item);
-            result[option.ClusterId] = option;
-        }
-
-        foreach (var worldCluster in worldClusters.Where(IsOutlandsCraftingCluster))
-        {
-            var templateLocation = outlandsTemplateLocations.FirstOrDefault(x => MatchesOutlandsTemplate(worldCluster, x));
-            if (templateLocation == null)
+        return _catalog.GetCraftingLocations(
+                GetModifierKeys(item),
+                CreateWorldCatalog())
+            .Select(option => new CraftingLocationOption
             {
-                continue;
-            }
-
-            var option = CreateOption(templateLocation, worldCluster, item);
-            result.TryAdd(option.ClusterId, option);
-        }
-
-        return result.Values
-            .OrderBy(GetSortWeight)
-            .ThenBy(x => x.DisplayName)
-            .ThenBy(x => x.ClusterId)
+                ClusterId = option.ClusterId,
+                DisplayName = option.DisplayName,
+                ClusterType = option.ClusterType,
+                BaseCraftingBonusPercent =
+                    option.BaseCraftingBonusPercent,
+                MatchingModifierPercent =
+                    option.MatchingModifierPercent
+            })
             .ToList();
     }
 
     public static decimal GetExpectedReturnRatePercent(decimal productionBonusPercent)
     {
-        var productionBonus = Math.Max(0m, productionBonusPercent) / 100m;
-        if (productionBonus <= 0m)
-        {
-            return 0m;
-        }
-
-        return Math.Round(productionBonus / (1m + productionBonus) * 100m, 2, MidpointRounding.AwayFromZero);
+        return CraftingModifierCatalog.GetExpectedReturnRatePercent(
+            productionBonusPercent);
     }
 
     public static decimal GetExpectedReturnRatePercent(decimal productionBonusPercent, bool usesFocus)
     {
-        return GetExpectedReturnRatePercent(productionBonusPercent
-                                            + (usesFocus
-                                                ? FocusProductionBonusPercent
-                                                : 0m));
+        return CraftingModifierCatalog.GetExpectedReturnRatePercent(
+            productionBonusPercent,
+            usesFocus);
     }
 
     internal static IDisposable UseLocationsForTests(List<CraftingModifierLocationObject> locations)
     {
         var previousLocations = Locations;
+        var previousCatalog = _catalog;
         Locations = locations ?? [];
-        return new CraftingLocationDataScope(previousLocations);
+        _catalog = CreateCatalog(Locations);
+        return new CraftingLocationDataScope(
+            previousLocations,
+            previousCatalog);
     }
 
-    private static CraftingLocationOption CreateOption(CraftingModifierLocationObject location, WorldJsonObject worldCluster, Item item)
+    private static CraftingModifierCatalog CreateCatalog(
+        IEnumerable<CraftingModifierLocationObject> locations)
     {
-        var clusterId = worldCluster?.Index ?? location.ClusterId;
-        var displayName = worldCluster?.UniqueName ?? location.ClusterId;
-        var baseBonus = ParsePercent(location.CraftingBonus?.Value);
-        var matchingModifier = GetMatchingModifierPercent(location, item);
-
-        return new CraftingLocationOption
-        {
-            ClusterId = clusterId,
-            DisplayName = displayName,
-            ClusterType = worldCluster?.Type ?? location.Continent ?? string.Empty,
-            BaseCraftingBonusPercent = baseBonus,
-            MatchingModifierPercent = matchingModifier
-        }
-        ;
+        return new CraftingModifierCatalog(locations.Select(location =>
+            new CraftingModifierLocation(
+                location.ClusterId ?? string.Empty,
+                location.Continent ?? string.Empty,
+                location.Biome ?? string.Empty,
+                location.ClusterQuality ?? string.Empty,
+                CreateBonus(location.CraftingBonus),
+                CreateBonus(location.RefiningBonus),
+                location.CraftingModifier?
+                    .Select(modifier => new CraftingModifier(
+                        modifier.Name ?? string.Empty,
+                        modifier.Value ?? string.Empty))
+                    .ToArray()
+                ?? [])));
     }
 
-    private static decimal GetMatchingModifierPercent(CraftingModifierLocationObject location, Item item)
+    private static CraftingModifierBonus CreateBonus(
+        CraftingModifierBonusObject bonus)
     {
-        var keys = GetModifierKeys(item);
-        if (keys.Count == 0)
-        {
-            return 0m;
-        }
+        return bonus is null
+            ? null
+            : new CraftingModifierBonus(
+                bonus.Value ?? string.Empty,
+                bonus.IslandValue ?? string.Empty);
+    }
 
-        return location.CraftingModifier
-            .Where(x => keys.Contains(x.Name ?? string.Empty))
-            .Select(x => ParsePercent(x.Value))
-            .DefaultIfEmpty(0m)
-            .Max();
+    private static WorldCatalog CreateWorldCatalog()
+    {
+        return new WorldCatalog((WorldData.MapData ?? []).Select(cluster =>
+            new WorldCatalogEntry(
+                cluster.Index ?? string.Empty,
+                cluster.UniqueName ?? string.Empty,
+                cluster.Type ?? string.Empty,
+                cluster.File ?? string.Empty,
+                cluster.Enabled ?? string.Empty,
+                cluster.RareResourceDistribution ?? string.Empty,
+                cluster.MiniMapMarkers?.Marker?
+                    .Select(marker => marker.Type)
+                    .Where(type => !string.IsNullOrWhiteSpace(type))
+                    .ToArray()
+                ?? [])));
     }
 
     private static HashSet<string> GetModifierKeys(Item item)
@@ -197,65 +185,18 @@ public static class CraftingLocationData
         keys.Add(value.Trim().ToLowerInvariant());
     }
 
-    private static bool IsOutlandsCraftingCluster(WorldJsonObject cluster)
-    {
-        return cluster != null
-               && !string.IsNullOrWhiteSpace(cluster.File)
-               && cluster.File.Contains("_OUT_Q", StringComparison.OrdinalIgnoreCase)
-               && cluster.Type?.Contains("OPENPVP_BLACK", StringComparison.OrdinalIgnoreCase) == true;
-    }
-
-    private static bool MatchesOutlandsTemplate(WorldJsonObject cluster, CraftingModifierLocationObject templateLocation)
-    {
-        if (!BiomeCodes.TryGetValue(templateLocation.Biome ?? string.Empty, out var biomeCode))
-        {
-            return false;
-        }
-
-        var clusterQuality = templateLocation.ClusterQuality ?? string.Empty;
-        return cluster.File.Contains("_" + biomeCode + "_", StringComparison.OrdinalIgnoreCase)
-               && cluster.File.Contains("_OUT_" + clusterQuality, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static int GetSortWeight(CraftingLocationOption option)
-    {
-        var clusterType = option.ClusterType ?? string.Empty;
-        if (clusterType.Contains("PLAYERCITY_SAFEAREA", StringComparison.OrdinalIgnoreCase))
-        {
-            return 0;
-        }
-
-        if (clusterType.Contains("PLAYERCITY_BLACK_REST", StringComparison.OrdinalIgnoreCase))
-        {
-            return 1;
-        }
-
-        if (clusterType.Contains("TUNNEL", StringComparison.OrdinalIgnoreCase))
-        {
-            return 2;
-        }
-
-        return 3;
-    }
-
-    private static decimal ParsePercent(string value)
-    {
-        if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var result))
-        {
-            return 0m;
-        }
-
-        return result * 100m;
-    }
-
     private sealed class CraftingLocationDataScope : IDisposable
     {
         private readonly List<CraftingModifierLocationObject> _previousLocations;
+        private readonly CraftingModifierCatalog _previousCatalog;
         private bool _isDisposed;
 
-        public CraftingLocationDataScope(List<CraftingModifierLocationObject> previousLocations)
+        public CraftingLocationDataScope(
+            List<CraftingModifierLocationObject> previousLocations,
+            CraftingModifierCatalog previousCatalog)
         {
             _previousLocations = previousLocations;
+            _previousCatalog = previousCatalog;
         }
 
         public void Dispose()
@@ -266,6 +207,7 @@ public static class CraftingLocationData
             }
 
             Locations = _previousLocations;
+            _catalog = _previousCatalog;
             _isDisposed = true;
         }
     }

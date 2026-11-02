@@ -46,15 +46,6 @@ public class UpdateFactionStandingEvent
 
     public static CityFaction GetCityFactionFlagType(byte id)
     {
-        return id switch
-        {
-            6 => CityFaction.Caerleon,
-            5 => CityFaction.Thetford,
-            4 => CityFaction.FortSterling,
-            3 => CityFaction.Bridgewatch,
-            2 => CityFaction.Lymhurst,
-            1 => CityFaction.Martlock,
-            _ => CityFaction.Unknown
-        };
+        return (CityFaction) StatisticsAnalysisTool.Network.Tracking.TrackingFactionMapping.Standing(id);
     }
 }

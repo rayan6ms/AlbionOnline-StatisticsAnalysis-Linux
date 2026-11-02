@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -28,60 +29,30 @@ public static class FileController
             return new T();
         }
 
-        var fileLock = GetFileLock(path);
-        await fileLock.WaitAsync().ConfigureAwait(false);
-
-        try
+        return await StagedFileLoadSequence.LoadAsync(path, GetFileLock, TryLoad<T>, (kind, file) =>
         {
-            EnsureDirectory(path);
-            var tmp = GetTmpPath(path);
-            var ready = GetReadyPath(path);
-
-            if (File.Exists(tmp))
+            switch (kind)
             {
-                SafeDelete(tmp);
-                Log.Warning("Deleted incomplete temporary file for {file}.", path);
+                case StagedFileLoadEvent.DeletedIncomplete:
+                    Log.Warning("Deleted incomplete temporary file for {file}.", file);
+                    break;
+                case StagedFileLoadEvent.PromotedReady:
+                    Log.Information("Recovered completed temporary file and promoted to {file}.", file);
+                    break;
+                case StagedFileLoadEvent.DeletedBadReady:
+                    Log.Warning("Temporary file recovery failed for {file}, deleted completed temporary file.", file);
+                    break;
+                case StagedFileLoadEvent.LoadedCurrent:
+                    LogUserDataLoaded(file);
+                    break;
+                case StagedFileLoadEvent.ReturnedDefault:
+                    if (AppDataPaths.TryGetUserDataServerLocation(file, out var serverLocation))
+                        Log.Debug("User data file was not loaded. Returning default. Server={Server}, File={File}", serverLocation, file);
+                    else
+                        Log.Warning("Load failed for {file}. Returning default.", file);
+                    break;
             }
-
-            if (File.Exists(ready))
-            {
-                var (ok, value) = await TryLoad<T>(ready).ConfigureAwait(false);
-                if (ok && PassesValidation(value, validate))
-                {
-                    File.Move(ready, path, overwrite: true);
-                    Log.Information("Recovered completed temporary file and promoted to {file}.", path);
-                    return value!;
-                }
-                else
-                {
-                    SafeDelete(ready);
-                    Log.Warning("Temporary file recovery failed for {file}, deleted completed temporary file.", path);
-                }
-            }
-
-            if (File.Exists(path))
-            {
-                var (ok, value) = await TryLoad<T>(path).ConfigureAwait(false);
-                if (ok && PassesValidation(value, validate))
-                {
-                    LogUserDataLoaded(path);
-                    return value!;
-                }
-            }
-
-            if (AppDataPaths.TryGetUserDataServerLocation(path, out var serverLocation))
-            {
-                Log.Debug("User data file was not loaded. Returning default. Server={Server}, File={File}", serverLocation, path);
-                return new T();
-            }
-
-            Log.Warning("Load failed for {file}. Returning default.", path);
-            return new T();
-        }
-        finally
-        {
-            fileLock.Release();
-        }
+        }, validate).ConfigureAwait(false);
     }
 
     public static async Task<bool> SaveAsync<T>(T value, string path, Func<T, bool> validate = null)
@@ -92,41 +63,15 @@ public static class FileController
             return false;
         }
 
-        var fileLock = GetFileLock(path);
-        await fileLock.WaitAsync().ConfigureAwait(false);
-
-        try
+        return await StagedFileSaveSequence.SaveAsync(value, path, GetFileLock, (kind, file, error) =>
         {
-            EnsureDirectory(path);
-            if (!PassesValidation(value, validate))
+            switch (kind)
             {
-                Log.Warning("Rejected save for {file} (validation failed).", path);
-                return false;
+                case StagedFileSaveEvent.Rejected: Log.Warning("Rejected save for {file} (validation failed).", file); break;
+                case StagedFileSaveEvent.Saved: Log.Information("Saved {file} via staged swap.", file); break;
+                case StagedFileSaveEvent.Failed: Log.Error(error, "SaveAsync failed for {file}", file); break;
             }
-
-            var tmp = GetTmpPath(path);
-            var ready = GetReadyPath(path);
-
-            await using (var stream = CreateWriteStream(tmp))
-            {
-                await JsonSerializer.SerializeAsync(stream, value, JsonOptions).ConfigureAwait(false);
-            }
-
-            File.Move(tmp, ready, overwrite: true);
-            File.Move(ready, path, overwrite: true);
-
-            Log.Information("Saved {file} via staged swap.", path);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "SaveAsync failed for {file}", path);
-            return false;
-        }
-        finally
-        {
-            fileLock.Release();
-        }
+        }, validate).ConfigureAwait(false);
     }
 
     private static async Task<(bool ok, T value)> TryLoad<T>(string file)

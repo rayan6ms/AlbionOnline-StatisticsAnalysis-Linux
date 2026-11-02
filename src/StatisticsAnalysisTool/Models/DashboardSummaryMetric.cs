@@ -73,16 +73,6 @@ public sealed class DashboardSummaryMetric : BaseViewModel
 
     private static double CalculateChangePercentage(double currentValue, double previousValue)
     {
-        if (previousValue == 0)
-        {
-            return currentValue switch
-            {
-                > 0 => 100,
-                < 0 => -100,
-                _ => 0
-            };
-        }
-
-        return (currentValue - previousValue) / Math.Abs(previousValue) * 100;
+        return StatisticsAnalysisTool.ApplicationCore.Dashboard.DashboardTimeBuckets.Metric(currentValue, currentValue, previousValue).ChangePercentage;
     }
 }

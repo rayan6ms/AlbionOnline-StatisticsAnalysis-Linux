@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
 using StatisticsAnalysisTool.Cluster;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
@@ -14,6 +15,7 @@ using StatisticsAnalysisTool.Guild;
 using StatisticsAnalysisTool.Localization;
 using StatisticsAnalysisTool.Models.NetworkModel;
 using StatisticsAnalysisTool.Network.PacketProviders;
+using StatisticsAnalysisTool.Network.Tracking;
 using StatisticsAnalysisTool.Party;
 using StatisticsAnalysisTool.Properties;
 using StatisticsAnalysisTool.StorageHistory;
@@ -39,9 +41,6 @@ namespace StatisticsAnalysisTool.Network.Manager;
 public class TrackingController : ITrackingController
 {
     private const int MaxNotifications = 4000;
-    private static readonly TimeSpan LogoutMinimumDuration = TimeSpan.FromSeconds(8);
-    private static readonly TimeSpan LogoutServerSilenceDuration = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan LogoutMaximumWaitDuration = TimeSpan.FromSeconds(35);
 
     private NetworkManager _networkManager;
     private readonly MainWindowViewModel _mainWindowViewModel;
@@ -122,7 +121,8 @@ public class TrackingController : ITrackingController
 
         var provider = SettingsController.CurrentSettings.PacketProvider;
 
-        if (provider == PacketProviderKind.Sockets && !ApplicationCore.IsAppStartedAsAdministrator())
+        if (provider == PacketProviderKind.Sockets
+            && !global::StatisticsAnalysisTool.Core.ApplicationCore.IsAppStartedAsAdministrator())
         {
             _mainWindowViewModel.SetErrorBar(Visibility.Visible, LocalizationController.Translation("START_APPLICATION_AS_ADMINISTRATOR"));
             return;
@@ -142,7 +142,7 @@ public class TrackingController : ITrackingController
             if (!startResult.IsSuccessful)
             {
                 var userMsg = LocalizationController.Translation("NO_LISTENING_ADAPTERS");
-                Log.Warning("StartTracking failed | provider={Provider} | admin={IsAdmin} | msg={UserMsg}", provider, ApplicationCore.IsAppStartedAsAdministrator(), userMsg);
+                Log.Warning("StartTracking failed | provider={Provider} | admin={IsAdmin} | msg={UserMsg}", provider, global::StatisticsAnalysisTool.Core.ApplicationCore.IsAppStartedAsAdministrator(), userMsg);
                 _mainWindowViewModel.SetErrorBar(Visibility.Visible, userMsg);
                 StopTracking();
                 return;
@@ -154,7 +154,12 @@ public class TrackingController : ITrackingController
         {
             string userMsg = GetTrackingStartErrorMessage(ex);
 
-            Log.Error(ex, "StartTracking failed | provider={Provider} | admin={IsAdmin} | msg={UserMsg}", provider, ApplicationCore.IsAppStartedAsAdministrator(), userMsg);
+            Log.Error(
+                ex,
+                "StartTracking failed | provider={Provider} | admin={IsAdmin} | msg={UserMsg}",
+                provider,
+                global::StatisticsAnalysisTool.Core.ApplicationCore.IsAppStartedAsAdministrator(),
+                userMsg);
 
             _mainWindowViewModel.SetErrorBar(Visibility.Visible, userMsg, ex);
 
@@ -201,7 +206,7 @@ public class TrackingController : ITrackingController
 
         if (ex is SocketException se)
         {
-            return string.Format(LocalizationController.Translation("ERR_SOCKET_FAILED_WITH_CODE"), se.SocketErrorCode);
+            return LocalizationController.FormatTranslation("ERR_SOCKET_FAILED_WITH_CODE", se.SocketErrorCode);
         }
 
         if (ex is UnauthorizedAccessException)
@@ -292,9 +297,7 @@ public class TrackingController : ITrackingController
         while (!cancellationToken.IsCancellationRequested)
         {
             var now = DateTime.UtcNow;
-            var logoutDuration = now - logoutStartUtc;
-
-            if (logoutDuration >= LogoutMaximumWaitDuration || IsLogoutConfirmedByServerSilence(now, logoutStartUtc, logoutDuration))
+            if (CharacterLogoutRules.IsConfirmed(now, logoutStartUtc, GetLastServerPacketReceivedUtc()))
             {
                 _mainWindowViewModel.MainStatusBindings.SetGameDataDetected(false);
                 _mainWindowViewModel.MainStatusBindings.SetInGame(false);
@@ -315,19 +318,6 @@ public class TrackingController : ITrackingController
 
             await Task.Delay(TimeSpan.FromSeconds(1));
         }
-    }
-
-    private static bool IsLogoutConfirmedByServerSilence(DateTime now, DateTime logoutStartUtc, TimeSpan logoutDuration)
-    {
-        if (logoutDuration < LogoutMinimumDuration)
-        {
-            return false;
-        }
-
-        var lastServerPacketReceivedUtc = GetLastServerPacketReceivedUtc();
-
-        return lastServerPacketReceivedUtc <= logoutStartUtc
-               || now - lastServerPacketReceivedUtc >= LogoutServerSilenceDuration;
     }
 
     private static DateTime GetLastServerPacketReceivedUtc()
@@ -356,20 +346,22 @@ public class TrackingController : ITrackingController
 
     public async Task SaveDataAsync()
     {
-        await Task.WhenAll(
-            VaultController.SaveInFileAsync(),
-            TradeController.SaveInFileAsync(),
-            TreasureController.SaveInFileAsync(),
-            StatisticController.SaveInFileAsync(),
-            DungeonController.SaveInFileAsync(),
-            GatheringController.SaveInFileAsync(),
-            GuildController.SaveInFileAsync(),
-            CombatController.SaveInFileAsync(),
-            MarketController.SaveInFileAsync(),
-            CraftingController.SaveInFileAsync(),
-            ClusterController.SaveInFileAsync(),
-            EstimatedMarketValueController.SaveInFileAsync()
-        );
+        await GlobalSaveFanOut.SaveTrackingAsync(
+            new Dictionary<TrackingSaveFeature, Func<Task>>
+            {
+                [TrackingSaveFeature.Vault] = () => VaultController.SaveInFileAsync(),
+                [TrackingSaveFeature.Trade] = () => TradeController.SaveInFileAsync(),
+                [TrackingSaveFeature.Treasure] = () => TreasureController.SaveInFileAsync(),
+                [TrackingSaveFeature.Dashboard] = () => StatisticController.SaveInFileAsync(),
+                [TrackingSaveFeature.Dungeons] = () => DungeonController.SaveInFileAsync(),
+                [TrackingSaveFeature.Gathering] = () => GatheringController.SaveInFileAsync(),
+                [TrackingSaveFeature.Guild] = () => GuildController.SaveInFileAsync(),
+                [TrackingSaveFeature.Combat] = () => CombatController.SaveInFileAsync(),
+                [TrackingSaveFeature.Market] = () => MarketController.SaveInFileAsync(),
+                [TrackingSaveFeature.Crafting] = () => CraftingController.SaveInFileAsync(),
+                [TrackingSaveFeature.Cluster] = () => ClusterController.SaveInFileAsync(),
+                [TrackingSaveFeature.EstimatedMarketValue] = () => EstimatedMarketValueController.SaveInFileAsync()
+            });
     }
 
     public async Task LoadDataAsync(
@@ -377,52 +369,22 @@ public class TrackingController : ITrackingController
         double progressStart = 0,
         double progressEnd = 100)
     {
-        List<(string Name, Func<Task> TaskFactory)> loadTaskFactories =
-        [
-            (Settings.Default.EstimatedMarketValueFileName, EstimatedMarketValueController.LoadFromFileAsync),
-            ("statistics-*.json", StatisticController.LoadFromFileAsync),
-            (Settings.Default.TradesFileName, TradeController.LoadFromFileAsync),
-            (Settings.Default.TreasureStatsFileName, TreasureController.LoadFromFileAsync),
-            (Settings.Default.DungeonRunsFileName, DungeonController.LoadDungeonFromFileAsync),
-            (Settings.Default.GatheringFileName, GatheringController.LoadFromFileAsync),
-            (Settings.Default.VaultsFileName, VaultController.LoadFromFileAsync),
-            (Settings.Default.GuildFileName, GuildController.LoadFromFileAsync),
-            (Settings.Default.DamageMeterSnapshotsFileName, CombatController.LoadFromFileAsync),
-            (Settings.Default.MarketFileName, MarketController.LoadFromFileAsync),
-            (Settings.Default.MapHistoryFileName, ClusterController.LoadMapHistoryFromFileAsync),
-            ("Craftings.json", CraftingController.LoadFromFileAsync)
-        ];
-
-        var activeTaskNames = loadTaskFactories.Select(x => x.Name).ToList();
-        var completedTaskCount = 0;
-        var syncRoot = new object();
-
-        reportProgress?.Invoke(progressStart, activeTaskNames[0]);
-
-        async Task LoadAndReportAsync(string taskName, Func<Task> taskFactory)
-        {
-            try
+        await TrackingLoadFanOut.LoadAsync(
+            new Dictionary<TrackingLoadFeature, TrackingLoadTask>
             {
-                await taskFactory();
-            }
-            finally
-            {
-                string currentTaskName;
-                double progress;
-
-                lock (syncRoot)
-                {
-                    activeTaskNames.Remove(taskName);
-                    completedTaskCount++;
-                    currentTaskName = activeTaskNames.FirstOrDefault() ?? taskName;
-                    progress = progressStart + completedTaskCount / (double) loadTaskFactories.Count * (progressEnd - progressStart);
-                }
-
-                reportProgress?.Invoke(progress, currentTaskName);
-            }
-        }
-
-        await Task.WhenAll(loadTaskFactories.Select(x => LoadAndReportAsync(x.Name, x.TaskFactory)));
+                [TrackingLoadFeature.EstimatedMarketValue] = new(Settings.Default.EstimatedMarketValueFileName, EstimatedMarketValueController.LoadFromFileAsync),
+                [TrackingLoadFeature.Dashboard] = new("statistics-*.json", StatisticController.LoadFromFileAsync),
+                [TrackingLoadFeature.Trade] = new(Settings.Default.TradesFileName, TradeController.LoadFromFileAsync),
+                [TrackingLoadFeature.Treasure] = new(Settings.Default.TreasureStatsFileName, TreasureController.LoadFromFileAsync),
+                [TrackingLoadFeature.Dungeons] = new(Settings.Default.DungeonRunsFileName, DungeonController.LoadDungeonFromFileAsync),
+                [TrackingLoadFeature.Gathering] = new(Settings.Default.GatheringFileName, GatheringController.LoadFromFileAsync),
+                [TrackingLoadFeature.Vault] = new(Settings.Default.VaultsFileName, VaultController.LoadFromFileAsync),
+                [TrackingLoadFeature.Guild] = new(Settings.Default.GuildFileName, GuildController.LoadFromFileAsync),
+                [TrackingLoadFeature.Combat] = new(Settings.Default.DamageMeterSnapshotsFileName, CombatController.LoadFromFileAsync),
+                [TrackingLoadFeature.Market] = new(Settings.Default.MarketFileName, MarketController.LoadFromFileAsync),
+                [TrackingLoadFeature.Cluster] = new(Settings.Default.MapHistoryFileName, ClusterController.LoadMapHistoryFromFileAsync),
+                [TrackingLoadFeature.Crafting] = new("Craftings.json", CraftingController.LoadFromFileAsync)
+            }, reportProgress, progressStart, progressEnd);
     }
 
     public bool ExistIndispensableInfos => ClusterController.CurrentCluster != null && EntityController.ExistLocalEntity();
@@ -706,362 +668,49 @@ public class TrackingController : ITrackingController
     {
         var localEntity = EntityController.GetLocalEntity();
 
-        if (localEntity?.Value?.Name == null || string.IsNullOrEmpty(SettingsController.CurrentSettings.MainTrackingCharacterName))
-        {
-            return true;
-        }
-
-        if (localEntity.Value.Value.Name == SettingsController.CurrentSettings.MainTrackingCharacterName)
-        {
-            return true;
-        }
-
-        if (localEntity.Value.Value.Name != SettingsController.CurrentSettings.MainTrackingCharacterName)
-        {
-            return false;
-        }
-
-        return true;
+        return StatisticsAnalysisTool.Network.Tracking.CharacterTrackingRules.IsAllowedByMainCharacter(
+            localEntity?.Value?.Name, SettingsController.CurrentSettings.MainTrackingCharacterName);
     }
 
     #endregion
 
-    #region Awakened weapon
+    #region Economy correlation
 
-    private readonly object _awakenedWeaponSyncRoot = new();
-    private long _upcomingAwakenedWeaponActionTicks;
-    private long _upcomingAwakenedWeaponBuildingObjectId = -1;
-    private long _upcomingAwakenedWeaponCosts;
-    private bool _upcomingAwakenedWeaponTraitUpgrade;
-    private long _upcomingAwakenedWeaponTraitUpgradeUserObjectId = -1;
-    private bool _upcomingAwakenedWeaponTraitUpgradeProc;
+    private readonly DashboardEconomyCorrelator _economyCorrelation = new();
 
     public void SetUpcomingAwakenedWeaponAction(long buildingObjectId, long actionTicks, long costs)
-    {
-        if (buildingObjectId <= 0
-            || actionTicks <= 0
-            || costs <= 0)
-        {
-            return;
-        }
-
-        lock (_awakenedWeaponSyncRoot)
-        {
-            if (_upcomingAwakenedWeaponActionTicks == actionTicks
-                && _upcomingAwakenedWeaponBuildingObjectId == buildingObjectId)
-            {
-                return;
-            }
-
-            _upcomingAwakenedWeaponActionTicks = actionTicks;
-            _upcomingAwakenedWeaponBuildingObjectId = buildingObjectId;
-            _upcomingAwakenedWeaponCosts = costs;
-            _upcomingAwakenedWeaponTraitUpgrade = false;
-            _upcomingAwakenedWeaponTraitUpgradeUserObjectId = -1;
-            _upcomingAwakenedWeaponTraitUpgradeProc = false;
-        }
-    }
+        => _economyCorrelation.SetUpcomingAwakenedWeaponAction(buildingObjectId, actionTicks, costs);
 
     public void RerollItemTraitValueFinished(long userObjectId, long buildingObjectId, bool isProc)
-    {
-        lock (_awakenedWeaponSyncRoot)
-        {
-            if (userObjectId <= 0
-                || _upcomingAwakenedWeaponCosts <= 0
-                || _upcomingAwakenedWeaponBuildingObjectId != buildingObjectId)
-            {
-                return;
-            }
-
-            _upcomingAwakenedWeaponTraitUpgrade = true;
-            _upcomingAwakenedWeaponTraitUpgradeUserObjectId = userObjectId;
-            _upcomingAwakenedWeaponTraitUpgradeProc |= isProc;
-        }
-    }
+        => _economyCorrelation.RerollItemTraitValueFinished(userObjectId, buildingObjectId, isProc);
 
     public void AwakenedWeaponActionFinished(long userObjectId, long buildingObjectId)
     {
-        long costs;
-        bool traitUpgraded;
-        bool traitUpgradeProcced;
-
-        lock (_awakenedWeaponSyncRoot)
-        {
-            if (_upcomingAwakenedWeaponCosts <= 0
-                || _upcomingAwakenedWeaponBuildingObjectId != buildingObjectId)
-            {
-                return;
-            }
-
-            costs = _upcomingAwakenedWeaponCosts;
-            traitUpgraded = _upcomingAwakenedWeaponTraitUpgrade
-                            && _upcomingAwakenedWeaponTraitUpgradeUserObjectId == userObjectId;
-            traitUpgradeProcced = traitUpgraded && _upcomingAwakenedWeaponTraitUpgradeProc;
-            ResetUpcomingAwakenedWeaponAction();
-        }
-
-        StatisticController.AddAwakenedWeaponAction(
-            FixPoint.FromInternalValue(costs).DoubleValue,
-            traitUpgraded,
-            traitUpgradeProcced);
+        var result = _economyCorrelation.AwakenedWeaponActionFinished(userObjectId, buildingObjectId);
+        if (result is null) return;
+        StatisticController.AddAwakenedWeaponAction(result.Entries[0].Value,
+            result.Entries.Any(x => x.ValueType == 16), result.Entries.Any(x => x.ValueType == 17));
     }
 
-    private void ResetUpcomingAwakenedWeaponAction()
-    {
-        _upcomingAwakenedWeaponActionTicks = 0;
-        _upcomingAwakenedWeaponBuildingObjectId = -1;
-        _upcomingAwakenedWeaponCosts = 0;
-        _upcomingAwakenedWeaponTraitUpgrade = false;
-        _upcomingAwakenedWeaponTraitUpgradeUserObjectId = -1;
-        _upcomingAwakenedWeaponTraitUpgradeProc = false;
-    }
-
-    #endregion
-
-    #region Item quality reroll
-
-    private readonly object _qualityRerollSyncRoot = new();
-    private readonly HashSet<long> _upcomingQualityRerollItemObjectIds = [];
-    private readonly Dictionary<long, (int Quantity, ItemQuality Quality)> _equipmentItemStates = [];
-    private readonly Dictionary<long, QualityRerollItemUpdate> _upcomingQualityRerollItemUpdates = [];
-    private readonly Dictionary<ItemQuality, int> _upcomingQualityRerollSourceItemCounts = [];
-    private long _upcomingQualityRerollCosts;
-    private int _upcomingQualityRerollQuantity;
-
-    public void SetUpcomingQualityReroll(
-        IReadOnlyList<long> itemObjectIds,
-        IReadOnlyList<int> itemQuantities,
-        IReadOnlyList<ItemQuality> itemQualities,
-        long costs)
-    {
-        if (itemObjectIds == null
-            || itemObjectIds.Count == 0
-            || costs <= 0)
-        {
-            return;
-        }
-
-        lock (_qualityRerollSyncRoot)
-        {
-            _upcomingQualityRerollItemObjectIds.Clear();
-            foreach (var itemObjectId in itemObjectIds)
-            {
-                _upcomingQualityRerollItemObjectIds.Add(itemObjectId);
-            }
-
-            _upcomingQualityRerollSourceItemCounts.Clear();
-            long totalQuantity = 0;
-            var itemCount = Math.Min(itemObjectIds.Count, itemQuantities.Count);
-            for (var itemIndex = 0; itemIndex < itemCount; itemIndex++)
-            {
-                var quantity = itemQuantities[itemIndex];
-                if (quantity <= 0)
-                {
-                    continue;
-                }
-
-                totalQuantity += quantity;
-                var itemQuality = itemQualities.Count == 1
-                    ? itemQualities[0]
-                    : itemIndex < itemQualities.Count
-                        ? itemQualities[itemIndex]
-                        : ItemQuality.Unknown;
-                if (itemQuality is >= ItemQuality.Normal and < ItemQuality.Masterpiece)
-                {
-                    var currentQuantity = _upcomingQualityRerollSourceItemCounts.GetValueOrDefault(itemQuality);
-                    _upcomingQualityRerollSourceItemCounts[itemQuality] = (int) Math.Min(
-                        (long) currentQuantity + quantity,
-                        int.MaxValue);
-                }
-            }
-
-            _upcomingQualityRerollCosts = costs;
-            _upcomingQualityRerollQuantity = (int) Math.Min(totalQuantity, int.MaxValue);
-            _upcomingQualityRerollItemUpdates.Clear();
-        }
-    }
+    public void SetUpcomingQualityReroll(IReadOnlyList<long> itemObjectIds, IReadOnlyList<int> itemQuantities,
+        IReadOnlyList<ItemQuality> itemQualities, long costs)
+        => _economyCorrelation.SetUpcomingQualityReroll(itemObjectIds, itemQuantities,
+            itemQualities.Select(x => (int) x).ToArray(), costs);
 
     public void TrackEquipmentItem(DiscoveredItem item)
     {
-        if (item == null
-            || item.ObjectId <= 0
-            || item.Quality == ItemQuality.Unknown)
-        {
-            return;
-        }
-
-        lock (_qualityRerollSyncRoot)
-        {
-            var hasPreviousState = _equipmentItemStates.TryGetValue(item.ObjectId, out var previousState);
-            if (_upcomingQualityRerollCosts > 0)
-            {
-                if (!_upcomingQualityRerollItemUpdates.TryGetValue(item.ObjectId, out var itemUpdate))
-                {
-                    itemUpdate = new QualityRerollItemUpdate(hasPreviousState);
-                    _upcomingQualityRerollItemUpdates[item.ObjectId] = itemUpdate;
-                }
-
-                itemUpdate.AddObservation(
-                    item,
-                    hasPreviousState ? previousState : null);
-            }
-
-            _equipmentItemStates[item.ObjectId] = (item.Quantity, item.Quality);
-        }
+        if (item is not null) _economyCorrelation.TrackEquipmentItem(new(item.ObjectId, item.Quantity, (int) item.Quality));
     }
 
-    public void RemoveEquipmentItem(long itemObjectId)
+    public void RemoveEquipmentItem(long itemObjectId) => _economyCorrelation.RemoveEquipmentItem(itemObjectId);
+
+    public void QualityRerollFinished(IReadOnlyCollection<long> resultItemObjectIds, IReadOnlyCollection<long> sourceItemObjectIds)
     {
-        lock (_qualityRerollSyncRoot)
-        {
-            _equipmentItemStates.Remove(itemObjectId);
-        }
-    }
-
-    public void QualityRerollFinished(
-        IReadOnlyCollection<long> resultItemObjectIds,
-        IReadOnlyCollection<long> sourceItemObjectIds)
-    {
-        long costs;
-        IReadOnlyDictionary<ItemQuality, int> improvedItemCounts;
-        IReadOnlyDictionary<ItemQuality, int> sourceItemCounts;
-
-        lock (_qualityRerollSyncRoot)
-        {
-            if (_upcomingQualityRerollCosts <= 0
-                || resultItemObjectIds == null
-                || sourceItemObjectIds == null
-                || (!resultItemObjectIds.Any(_upcomingQualityRerollItemObjectIds.Contains)
-                    && !sourceItemObjectIds.Any(_upcomingQualityRerollItemObjectIds.Contains)))
-            {
-                return;
-            }
-
-            costs = _upcomingQualityRerollCosts;
-            improvedItemCounts = GetImprovedQualityRerollItemCounts(resultItemObjectIds);
-            sourceItemCounts = new Dictionary<ItemQuality, int>(_upcomingQualityRerollSourceItemCounts);
-            ResetUpcomingQualityReroll();
-        }
-
-        StatisticController.AddItemQualityReroll(
-            FixPoint.FromInternalValue(costs).DoubleValue,
-            improvedItemCounts,
-            sourceItemCounts);
-    }
-
-    private IReadOnlyDictionary<ItemQuality, int> GetImprovedQualityRerollItemCounts(
-        IReadOnlyCollection<long> resultItemObjectIds)
-    {
-        var result = new Dictionary<ItemQuality, int>();
-        var remainingQuantity = _upcomingQualityRerollQuantity > 0
-            ? _upcomingQualityRerollQuantity
-            : int.MaxValue;
-
-        foreach (var itemObjectId in resultItemObjectIds.Distinct())
-        {
-            if (remainingQuantity <= 0
-                || !_upcomingQualityRerollItemUpdates.TryGetValue(itemObjectId, out var itemUpdate)
-                || itemUpdate.LatestQuality <= ItemQuality.Normal)
-            {
-                continue;
-            }
-
-            var alreadyCounted = result.GetValueOrDefault(itemUpdate.LatestQuality);
-            var eligibleQuantity = GetEligibleQualityRerollQuantity(itemUpdate.LatestQuality);
-            var improvedQuantity = Math.Min(
-                itemUpdate.GetImprovedQuantity(),
-                Math.Min(remainingQuantity, eligibleQuantity - alreadyCounted));
-            if (improvedQuantity <= 0)
-            {
-                continue;
-            }
-
-            result[itemUpdate.LatestQuality] = alreadyCounted + improvedQuantity;
-            remainingQuantity -= improvedQuantity;
-        }
-
-        return result;
-    }
-
-    private int GetEligibleQualityRerollQuantity(ItemQuality resultQuality)
-    {
-        if (_upcomingQualityRerollSourceItemCounts.Count == 0)
-        {
-            return _upcomingQualityRerollQuantity > 0
-                ? _upcomingQualityRerollQuantity
-                : int.MaxValue;
-        }
-
-        long eligibleQuantity = 0;
-        foreach (var sourceItemCount in _upcomingQualityRerollSourceItemCounts)
-        {
-            if (sourceItemCount.Key >= ItemQuality.Normal
-                && sourceItemCount.Key < resultQuality)
-            {
-                eligibleQuantity += sourceItemCount.Value;
-            }
-        }
-
-        return (int) Math.Min(eligibleQuantity, int.MaxValue);
-    }
-
-    private void ResetUpcomingQualityReroll()
-    {
-        _upcomingQualityRerollItemObjectIds.Clear();
-        _upcomingQualityRerollItemUpdates.Clear();
-        _upcomingQualityRerollSourceItemCounts.Clear();
-        _upcomingQualityRerollCosts = 0;
-        _upcomingQualityRerollQuantity = 0;
-    }
-
-    private sealed class QualityRerollItemUpdate
-    {
-        private readonly bool _hadKnownState;
-        private int _observationCount;
-        private int _addedQuantity;
-        private int _latestQuantity;
-
-        public QualityRerollItemUpdate(bool hadKnownState)
-        {
-            _hadKnownState = hadKnownState;
-        }
-
-        public ItemQuality LatestQuality { get; private set; } = ItemQuality.Unknown;
-
-        public void AddObservation(
-            DiscoveredItem item,
-            (int Quantity, ItemQuality Quality)? previousState)
-        {
-            _observationCount++;
-            _latestQuantity = item.Quantity;
-            LatestQuality = item.Quality;
-
-            if (!previousState.HasValue)
-            {
-                return;
-            }
-
-            var quantityAdded = item.Quality switch
-            {
-                _ when item.Quality > previousState.Value.Quality => item.Quantity,
-                _ when item.Quality == previousState.Value.Quality
-                       && item.Quantity > previousState.Value.Quantity => item.Quantity - previousState.Value.Quantity,
-                _ => 0
-            };
-            _addedQuantity = (int) Math.Min((long) _addedQuantity + quantityAdded, int.MaxValue);
-        }
-
-        public int GetImprovedQuantity()
-        {
-            if (_addedQuantity > 0)
-            {
-                return _addedQuantity;
-            }
-
-            return !_hadKnownState && _observationCount == 1
-                ? Math.Max(0, _latestQuantity)
-                : 0;
-        }
+        var result = _economyCorrelation.QualityRerollFinished(resultItemObjectIds, sourceItemObjectIds);
+        if (result is null) return;
+        StatisticController.AddItemQualityReroll(result.Entries[0].Value,
+            result.Entries.Where(x => x.ValueType == 13).ToDictionary(x => (ItemQuality) x.ItemQuality, x => x.ItemQuantity),
+            result.Entries.Where(x => x.ValueType == 14).ToDictionary(x => (ItemQuality) x.ItemQuality, x => x.ItemQuantity));
     }
 
     #endregion

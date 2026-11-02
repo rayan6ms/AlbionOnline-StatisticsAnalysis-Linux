@@ -1,4 +1,6 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
+using StatisticsAnalysisTool.Network.Tracking;
 using StatisticsAnalysisTool.Cluster;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Common.UserSettings;
@@ -20,7 +22,6 @@ namespace StatisticsAnalysisTool.Gathering;
 
 public class GatheringController(TrackingController trackingController, MainWindowViewModel mainWindowViewModel)
 {
-    private const int GatheringRetentionYears = 3;
     private readonly object _sessionSyncRoot = new();
     private GatheringSession _activeSession;
     private int _gatheredCounter;
@@ -36,17 +37,18 @@ public class GatheringController(TrackingController trackingController, MainWind
         GatheringSession session;
         lock (_sessionSyncRoot)
         {
-            if (_activeSession != null
-                && string.Equals(_activeSession.CharacterName, characterName, StringComparison.Ordinal))
+            var transition = CharacterSessionLifecycle.StartGathering(
+                ToPortable(_activeSession), characterName, DateTime.UtcNow);
+            if (!transition.Changed)
             {
                 return;
             }
 
             session = new GatheringSession
             {
-                Id = Guid.NewGuid(),
-                StartedAtUtc = DateTime.UtcNow,
-                CharacterName = characterName
+                Id = transition.Current.Id,
+                StartedAtUtc = transition.Current.StartedAtUtc,
+                CharacterName = transition.Current.CharacterName
             };
             _activeSession = session;
             _activeFishingEvent = null;
@@ -147,7 +149,7 @@ public class GatheringController(TrackingController trackingController, MainWind
 
     public async Task RemoveExpiredEntriesAsync()
     {
-        var cutoffUtcTicks = DateTime.UtcNow.AddYears(-GatheringRetentionYears).Ticks;
+        var cutoffUtcTicks = CharacterSessionRetention.GatheringCutoff(DateTime.UtcNow).Ticks;
         var entriesWereRemoved = false;
         await Application.Current.Dispatcher.InvokeAsync(() =>
         {
@@ -176,12 +178,12 @@ public class GatheringController(TrackingController trackingController, MainWind
             }
 
             sessionToReset = _activeSession.Id;
-            var characterName = _activeSession.CharacterName;
+            var replacement = CharacterSessionLifecycle.ResetGathering(ToPortable(_activeSession), DateTime.UtcNow);
             _activeSession = new GatheringSession
             {
-                Id = Guid.NewGuid(),
-                StartedAtUtc = DateTime.UtcNow,
-                CharacterName = characterName
+                Id = replacement.Id,
+                StartedAtUtc = replacement.StartedAtUtc,
+                CharacterName = replacement.CharacterName
             };
             _activeFishingEvent = null;
         }
@@ -245,6 +247,10 @@ public class GatheringController(TrackingController trackingController, MainWind
             return _activeSession;
         }
     }
+
+    private static CharacterTrackingSession ToPortable(GatheringSession session)
+        => session == null ? null : new(
+            session.Id, session.StartedAtUtc, session.CharacterName, AlbionServerLocation.Unknown);
 
     private async Task RefreshSessionFiltersAsync()
     {
@@ -414,7 +420,7 @@ public class GatheringController(TrackingController trackingController, MainWind
     public async Task LoadFromFileAsync()
     {
         var gatheredDtos = await FileController.LoadAsync<List<GatheredDto>>(AppDataPaths.UserDataFile(Settings.Default.GatheringFileName)) ?? [];
-        var cutoffUtcTicks = DateTime.UtcNow.AddYears(-GatheringRetentionYears).Ticks;
+        var cutoffUtcTicks = CharacterSessionRetention.GatheringCutoff(DateTime.UtcNow).Ticks;
         var retainedGatheredDtos = gatheredDtos.Where(x => x.Timestamp >= cutoffUtcTicks).ToList();
         var gathered = retainedGatheredDtos.Select(GatheringMapping.Mapping).ToList();
         await SetGatheredToBindings(gathered);
@@ -434,7 +440,7 @@ public class GatheringController(TrackingController trackingController, MainWind
             return;
         }
 
-        var cutoffUtcTicks = DateTime.UtcNow.AddYears(-GatheringRetentionYears).Ticks;
+        var cutoffUtcTicks = CharacterSessionRetention.GatheringCutoff(DateTime.UtcNow).Ticks;
         var gatheredToSave = mainWindowViewModel.GatheringBindings?.GatheredCollection
             .Where(x => x.TimestampUtc >= cutoffUtcTicks)
             .ToList()
@@ -447,7 +453,8 @@ public class GatheringController(TrackingController trackingController, MainWind
 
     public async Task SaveInFileAfterExceedingLimit(int limit)
     {
-        if (++_gatheredCounter < limit)
+        _gatheredCounter = StatisticsAnalysisTool.ApplicationCore.Gathering.GatheringSavePolicy.NextCall(_gatheredCounter);
+        if (!StatisticsAnalysisTool.ApplicationCore.Gathering.GatheringSavePolicy.IsDue(_gatheredCounter, limit))
         {
             return;
         }

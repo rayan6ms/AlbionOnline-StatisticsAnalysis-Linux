@@ -16,6 +16,11 @@ public sealed class ReceiverBuilder
         _parser.AddHandler(handler);
     }
 
+    public void AddObserver<TPacket>(Action<TPacket> observer)
+    {
+        _parser.AddObserver(observer);
+    }
+
     public void AddEventHandler<TEvent>(EventPacketHandler<TEvent> handler)
     {
         AddHandler(handler);

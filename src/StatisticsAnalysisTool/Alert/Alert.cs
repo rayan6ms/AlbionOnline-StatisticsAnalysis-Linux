@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.Common;
 using StatisticsAnalysisTool.Exceptions;
 using StatisticsAnalysisTool.Models;
@@ -10,10 +11,10 @@ using System.Threading.Tasks;
 
 namespace StatisticsAnalysisTool.Alert;
 
-public sealed class Alert
+public sealed class Alert : ICurrentItemAlert<Item>
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(25);
-    private static readonly TimeSpan RateLimitRetryDelay = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan PollInterval = CurrentAlertSchedulingPolicy.PollInterval;
+    private static readonly TimeSpan RateLimitRetryDelay = CurrentAlertSchedulingPolicy.RateLimitRetryDelay;
     private readonly AlertController _alertController;
     private readonly CancellationTokenSource _cancellationTokenSource = new();
     private bool _isStarted;
@@ -251,14 +252,7 @@ public sealed class Alert
         uint maximumPriceAgeMinutes,
         uint currentMaximumPriceAgeMinutes)
     {
-        if (isActive && maximumPriceAgeMinutes == 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maximumPriceAgeMinutes));
-        }
-
-        return maximumPriceAgeMinutes > 0
-            ? maximumPriceAgeMinutes
-            : currentMaximumPriceAgeMinutes;
+        return CurrentAlertAgeRules.GetMaximumPriceAgeMinutes(isActive, maximumPriceAgeMinutes, currentMaximumPriceAgeMinutes);
     }
 
     private static DateTime GetOldestAcceptedPriceDate(uint maximumPriceAgeMinutes, DateTime referenceTime)

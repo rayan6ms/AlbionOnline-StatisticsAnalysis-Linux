@@ -9,8 +9,8 @@ public class Extractor
 
     public Extractor(string mainGameFolder, ServerType serverType)
     {
-        string mainGameFolderString = Path.Combine(mainGameFolder, GetServerTypeString(serverType));
-        _mainGameServerFolderString = mainGameFolderString.Replace("'", "");
+        _mainGameServerFolderString =
+            ResolveMainGameServerFolder(mainGameFolder, serverType);
     }
 
     private async Task LoadLocationDataAsync()
@@ -59,8 +59,10 @@ public class Extractor
     {
         try
         {
-            string mainGameFolderPath = Path.Combine(mainGameFolder, GetServerTypeString(serverType));
-            var binFilePath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolderPath), $"{binFileName}.bin");
+            var binFilePath = GetGameDataFilePath(
+                mainGameFolder,
+                serverType,
+                $"{binFileName}.bin");
 
             if (!File.Exists(binFilePath))
             {
@@ -95,19 +97,59 @@ public class Extractor
 
     public static bool IsValidMainGameFolder(string mainGameFolder, ServerType serverType)
     {
-        string mainGameFolderPath = Path.Combine(mainGameFolder, GetServerTypeString(serverType));
-
-        var itemsBinFilePath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolderPath), "items.bin");
-        var mobsBinFilePath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolderPath), "mobs.bin");
-        var spellsBinFilePath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolderPath), "spells.bin");
-        var mistsBinFilePath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolderPath), "mists.bin");
-        var worldBinFilePath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolderPath), "cluster", "world.bin");
+        var gameDataPath = ExtractorUtilities.GetBinFilePath(
+            ResolveMainGameServerFolder(mainGameFolder, serverType));
+        var itemsBinFilePath = Path.Combine(gameDataPath, "items.bin");
+        var mobsBinFilePath = Path.Combine(gameDataPath, "mobs.bin");
+        var spellsBinFilePath = Path.Combine(gameDataPath, "spells.bin");
+        var mistsBinFilePath = Path.Combine(gameDataPath, "mists.bin");
+        var worldBinFilePath = Path.Combine(gameDataPath, "cluster", "world.bin");
 
         return File.Exists(itemsBinFilePath)
                && File.Exists(mobsBinFilePath)
                && File.Exists(spellsBinFilePath)
                && File.Exists(mistsBinFilePath)
                && File.Exists(worldBinFilePath);
+    }
+
+    public static string GetGameDataFilePath(
+        string mainGameFolder,
+        ServerType serverType,
+        params string[] relativePath)
+    {
+        var normalizedRelativePath = relativePath
+            .SelectMany(path => path.Split(
+                ['\\', '/'],
+                StringSplitOptions.RemoveEmptyEntries))
+            .ToArray();
+        return Path.Combine(
+            [
+                ExtractorUtilities.GetBinFilePath(
+                    ResolveMainGameServerFolder(mainGameFolder, serverType)),
+                .. normalizedRelativePath
+            ]);
+    }
+
+    public static string ResolveMainGameServerFolder(
+        string mainGameFolder,
+        ServerType serverType)
+    {
+        var root = Path.GetFullPath(
+            string.IsNullOrWhiteSpace(mainGameFolder)
+                ? "."
+                : mainGameFolder.Replace("'", ""));
+        var serverFolderName = GetServerTypeString(serverType);
+        var candidates = new[]
+        {
+            root,
+            Path.Combine(root, serverFolderName),
+            Path.Combine(root, $"{serverFolderName}_x64")
+        };
+
+        return candidates.FirstOrDefault(candidate =>
+                   Directory.Exists(
+                       Path.Combine(candidate, "Albion-Online_Data")))
+               ?? Path.Combine(root, serverFolderName);
     }
 
     public void Dispose()

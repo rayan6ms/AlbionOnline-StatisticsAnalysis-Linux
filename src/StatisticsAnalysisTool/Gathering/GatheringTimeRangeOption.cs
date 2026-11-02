@@ -1,3 +1,4 @@
+using System.Linq;
 using StatisticsAnalysisTool.Localization;
 using System.Collections.Generic;
 
@@ -11,19 +12,15 @@ public sealed class GatheringTimeRangeOption
 
     public static IReadOnlyList<GatheringTimeRangeOption> CreateDefault()
     {
-        return
-        [
-            Create(10, GatheringTimeRangeUnit.Minute, $"10 {LocalizationController.Translation("MINUTES")}"),
-            Create(30, GatheringTimeRangeUnit.Minute, $"30 {LocalizationController.Translation("MINUTES")}"),
-            Create(1, GatheringTimeRangeUnit.Hour, $"1 {LocalizationController.Translation("HOUR")}"),
-            Create(3, GatheringTimeRangeUnit.Hour, $"3 {LocalizationController.Translation("HOURS")}"),
-            Create(12, GatheringTimeRangeUnit.Hour, $"12 {LocalizationController.Translation("HOURS")}"),
-            Create(24, GatheringTimeRangeUnit.Hour, $"24 {LocalizationController.Translation("HOURS")}"),
-            Create(3, GatheringTimeRangeUnit.Day, $"3 {LocalizationController.Translation("DAYS")}"),
-            Create(7, GatheringTimeRangeUnit.Day, $"7 {LocalizationController.Translation("DAYS")}"),
-            Create(30, GatheringTimeRangeUnit.Day, $"30 {LocalizationController.Translation("DAYS")}"),
-            Create(365, GatheringTimeRangeUnit.Day, $"365 {LocalizationController.Translation("DAYS")}")
-        ];
+        return StatisticsAnalysisTool.ApplicationCore.Gathering.GatheringTimeBuckets.Defaults
+            .Select(option => Create(option.BucketCount, (GatheringTimeRangeUnit)option.Unit,
+                $"{option.BucketCount} {LocalizationController.Translation(option.Unit switch
+                {
+                    StatisticsAnalysisTool.ApplicationCore.Gathering.GatheringTimeRangeUnit.Minute => "MINUTES",
+                    StatisticsAnalysisTool.ApplicationCore.Gathering.GatheringTimeRangeUnit.Hour => option.BucketCount == 1 ? "HOUR" : "HOURS",
+                    _ => "DAYS"
+                })}"))
+            .ToList();
     }
 
     private static GatheringTimeRangeOption Create(int bucketCount, GatheringTimeRangeUnit unit, string name)
