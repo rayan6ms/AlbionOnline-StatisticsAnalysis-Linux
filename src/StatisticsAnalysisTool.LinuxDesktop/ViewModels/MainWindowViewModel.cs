@@ -161,6 +161,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private bool _isNavigationMenuOpen = true;
     private bool _isGatheringActive = true;
     private bool _supportsLifecycleCommands;
+    private readonly bool _hasExplicitIpcSocket;
     private LinuxCaptureSetupMode _captureSetupMode;
     private TrackingPacketSnapshot? _snapshot;
     private string _snapshotState = "Connecting";
@@ -368,8 +369,20 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _settingsCultureName = cultureOverride is null
             ? Translations.CultureName
             : settings.CurrentCultureIetfLanguageTag;
-        _captureSetupMode = NormalizeCaptureSetupMode(
-            settings.LinuxCaptureSetupMode);
+        _hasExplicitIpcSocket = GetOption(args, "--ipc-socket") is not null;
+        _captureSetupMode = _hasExplicitIpcSocket
+            ? NormalizeCaptureSetupMode(settings.LinuxCaptureSetupMode)
+            : LinuxCaptureSetupMode.ManagedService;
+        if (!_hasExplicitIpcSocket
+            && string.IsNullOrWhiteSpace(SettingsFixture)
+            && settings.LinuxCaptureSetupMode != LinuxCaptureSetupMode.ManagedService)
+        {
+            settings = settings with
+            {
+                LinuxCaptureSetupMode = LinuxCaptureSetupMode.ManagedService
+            };
+            _persistedSettings = settings;
+        }
         SettingsPanel = new LinuxSettingsViewModel(
             Translations,
             string.IsNullOrWhiteSpace(SettingsFixture)
@@ -773,8 +786,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         else
         {
             _ = _sessionService.RunAsync(_cancellationTokenSource.Token);
-            if (LinuxSettingsViewModel.UsesManagedCaptureService(
-                    _captureSetupMode))
+            if (!_hasExplicitIpcSocket
+                || LinuxSettingsViewModel.UsesManagedCaptureService(_captureSetupMode))
             {
                 _ = EnsureCaptureServiceAsync(
                     _cancellationTokenSource.Token);
@@ -814,6 +827,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         || !string.IsNullOrWhiteSpace(ItemWindowFixture);
     public bool OpenDamageMeterWindowOnStartup { get; }
     public bool IsDashboardFixture => _fixture is not null;
+    internal bool IsFixtureMode =>
+        IsDashboardFixture
+        || HasItemPresentationFixture
+        || !string.IsNullOrWhiteSpace(GameDataFixture)
+        || !string.IsNullOrWhiteSpace(ServerFixture)
+        || !string.IsNullOrWhiteSpace(SettingsFixture)
+        || !string.IsNullOrWhiteSpace(DamageMeterFixture)
+        || !string.IsNullOrWhiteSpace(DungeonFixture);
     public bool HasCatalogOverride =>
         !string.IsNullOrWhiteSpace(_catalogOverride);
     public bool HasGameFolderOverride =>
@@ -1626,52 +1647,101 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         return new GlobalSaveCoordinator(participants, services);
     }
 
-    public void Dispose()
+    private int _shutdownCompleted;
+    private int _disposed;
+
+    public async Task ShutdownAsync()
     {
-        _sessionService.Updated -= OnSessionUpdated;
-        ItemSearchPanel.ItemDetails.AlertTriggered -= OnItemDetailsAlertTriggered;
-        PartyPanel.DeathAlertTriggered -= OnPartyDeathAlertTriggered;
-        _gameProcessWatcher.ShowWindowRequested -= OnGameWatcherShowWindowRequested;
-        _gameProcessWatcher.HideWindowRequested -= OnGameWatcherHideWindowRequested;
-        _gameProcessWatcher.StartTrackingRequested -= OnGameWatcherStartTrackingRequested;
-        _gameProcessWatcher.StopTrackingRequested -= OnGameWatcherStopTrackingRequested;
+        if (Interlocked.Exchange(ref _shutdownCompleted, 1) != 0)
+        {
+            return;
+        }
+
+        UnsubscribeRuntimeEvents();
         _gameProcessWatcher.Dispose();
         _backgroundRuntime.Dispose();
-        if (_fixture is null && !HasItemPresentationFixture)
+        _cancellationTokenSource.Cancel();
+
+        await Task.Run(async () =>
         {
+            using var saveCts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            if (_fixture is null && !HasItemPresentationFixture)
+            {
+                try
+                {
+                    await _globalSaveCoordinator
+                        .StopAsync(DateTime.UtcNow, saveCts.Token)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Ignore shutdown global-save errors during shutdown.
+                }
+            }
+
+            await FlushFeatureStoresAsync(saveCts.Token).ConfigureAwait(false);
+
+            if (!IsFixtureMode
+                && (!_hasExplicitIpcSocket
+                    || LinuxSettingsViewModel.UsesManagedCaptureService(_captureSetupMode)))
+            {
+                try
+                {
+                    using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await _captureServiceManager
+                        .StopAsync(stopCts.Token)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Never block desktop exit if systemd user stop fails.
+                }
+            }
+        }).ConfigureAwait(false);
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _shutdownCompleted, 1) == 0)
+        {
+            UnsubscribeRuntimeEvents();
+            _gameProcessWatcher.Dispose();
+            _backgroundRuntime.Dispose();
+            _cancellationTokenSource.Cancel();
+
             try
             {
-                _globalSaveCoordinator.StopAsync(DateTime.UtcNow).GetAwaiter().GetResult();
+                Task.Run(async () =>
+                {
+                    using var saveCts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                    if (_fixture is null && !HasItemPresentationFixture)
+                    {
+                        try
+                        {
+                            await _globalSaveCoordinator
+                                .StopAsync(DateTime.UtcNow, saveCts.Token)
+                                .ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            // Ignore shutdown global-save errors during dispose.
+                        }
+                    }
+
+                    await FlushFeatureStoresAsync(saveCts.Token).ConfigureAwait(false);
+                }).Wait(TimeSpan.FromSeconds(5));
             }
             catch
             {
-                // Ignore shutdown global-save errors during dispose.
+                // Best-effort bounded flush on synchronous dispose.
             }
         }
-        _cancellationTokenSource.Cancel();
-        _itemWindowFeature.SaveAsync().GetAwaiter().GetResult();
-        _tradeFeature.SaveAsync().GetAwaiter().GetResult();
-        _dungeonFeature.Save();
-        if (_fixture is null || !string.IsNullOrWhiteSpace(_guildStorePathOverride))
-        {
-            GuildPanel.SaveToStoreAsync().GetAwaiter().GetResult();
-        }
-        if (_fixture is null || !string.IsNullOrWhiteSpace(_mapHistoryStorePathOverride))
-        {
-            MapHistoryPanel.SaveToStoreAsync().GetAwaiter().GetResult();
-        }
-        if (_fixture is null || !string.IsNullOrWhiteSpace(_storageHistoryStorePathOverride))
-        {
-            StorageHistoryPanel.SaveToStoreAsync().GetAwaiter().GetResult();
-        }
-        if (_fixture is null
-            || !string.IsNullOrWhiteSpace(_craftingStorePathOverride)
-            || !string.IsNullOrWhiteSpace(_blackMarketStorePathOverride))
-        {
-            CraftingPanel.SaveToStoreAsync().GetAwaiter().GetResult();
-        }
-        _dungeonFeature.DungeonClosedSoundRequested -=
-            OnDungeonClosedSoundRequested;
+
         _footerBlinkTimer?.Stop();
         DashboardPanel.Dispose();
         GatheringPanel.Dispose();
@@ -1680,6 +1750,91 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _itemWindowFeature.Dispose();
         _itemWindowHttpClient.Dispose();
         _cancellationTokenSource.Dispose();
+    }
+
+    private void UnsubscribeRuntimeEvents()
+    {
+        _sessionService.Updated -= OnSessionUpdated;
+        ItemSearchPanel.ItemDetails.AlertTriggered -= OnItemDetailsAlertTriggered;
+        PartyPanel.DeathAlertTriggered -= OnPartyDeathAlertTriggered;
+        _gameProcessWatcher.ShowWindowRequested -= OnGameWatcherShowWindowRequested;
+        _gameProcessWatcher.HideWindowRequested -= OnGameWatcherHideWindowRequested;
+        _gameProcessWatcher.StartTrackingRequested -= OnGameWatcherStartTrackingRequested;
+        _gameProcessWatcher.StopTrackingRequested -= OnGameWatcherStopTrackingRequested;
+        _dungeonFeature.DungeonClosedSoundRequested -= OnDungeonClosedSoundRequested;
+    }
+
+    private async Task FlushFeatureStoresAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _itemWindowFeature.SaveAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await _tradeFeature.SaveAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            _dungeonFeature.Save();
+        }
+        catch
+        {
+        }
+
+        if (_fixture is null || !string.IsNullOrWhiteSpace(_guildStorePathOverride))
+        {
+            try
+            {
+                await GuildPanel.SaveToStoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
+
+        if (_fixture is null || !string.IsNullOrWhiteSpace(_mapHistoryStorePathOverride))
+        {
+            try
+            {
+                await MapHistoryPanel.SaveToStoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
+
+        if (_fixture is null || !string.IsNullOrWhiteSpace(_storageHistoryStorePathOverride))
+        {
+            try
+            {
+                await StorageHistoryPanel.SaveToStoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
+
+        if (_fixture is null
+            || !string.IsNullOrWhiteSpace(_craftingStorePathOverride)
+            || !string.IsNullOrWhiteSpace(_blackMarketStorePathOverride))
+        {
+            try
+            {
+                await CraftingPanel.SaveToStoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
     }
 
     private void OnDungeonClosedSoundRequested(

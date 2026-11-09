@@ -16,6 +16,7 @@ UMask=0077
 # seccomp directives imply NoNewPrivileges=yes which strips file capabilities on
 # execve. The root-owned immutable binary, minimal file capability set, 0077
 # umask, and SO_PEERCRED UID authentication are the active security boundaries.
-
-[Install]
-WantedBy=default.target
+#
+# This unit is intentionally NOT enabled at login; the desktop application
+# starts it on demand via `systemctl --user start` when opened and stops it
+# cleanly when the desktop window exits.

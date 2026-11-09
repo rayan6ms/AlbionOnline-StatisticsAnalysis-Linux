@@ -1019,6 +1019,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             return;
         }
 
+        DashboardSessionHostSnapshot current;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1043,18 +1044,19 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             await host.LoadAsync(_utcNow(), cancellationToken: cancellationToken).ConfigureAwait(false);
             _host = host;
             _activeServer = server;
-            var current = host.Current;
-            await RunOnUiAsync(() =>
-            {
-                _hostSnapshot = current;
-                _overrideNowUtc = null;
-                RefreshProjection();
-            }).ConfigureAwait(false);
+            current = host.Current;
         }
         finally
         {
             _hostGate.Release();
         }
+
+        await RunOnUiAsync(() =>
+        {
+            _hostSnapshot = current;
+            _overrideNowUtc = null;
+            RefreshProjection();
+        }).ConfigureAwait(false);
     }
 
     public async Task SaveDurableStateAsync(CancellationToken cancellationToken = default)
@@ -1084,6 +1086,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             _currentLocalPlayerName = snapshot.CurrentPlayer.CharacterName;
         }
 
+        DashboardSessionHostSnapshot updated;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1092,44 +1095,53 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                 return;
             }
 
-            var updated = await _host.ApplyAsync(
+            updated = await _host.ApplyAsync(
                 snapshot,
                 _utcNow(),
                 ResetOnMapChange,
                 mainTrackingCharacterName,
                 cancellationToken).ConfigureAwait(false);
-            await RunOnUiAsync(() =>
-            {
-                _hostSnapshot = updated;
-                _overrideNowUtc = null;
-                RefreshProjection();
-            }).ConfigureAwait(false);
         }
         finally
         {
             _hostGate.Release();
         }
+
+        await RunOnUiAsync(() =>
+        {
+            _hostSnapshot = updated;
+            _overrideNowUtc = null;
+            RefreshProjection();
+        }).ConfigureAwait(false);
     }
 
     public async Task SelectSessionAsync(Guid? sessionId, CancellationToken cancellationToken = default)
     {
         if (_host is not null)
         {
+            DashboardSessionHostSnapshot? current = null;
             await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await _host.SelectAsync(sessionId, cancellationToken).ConfigureAwait(false);
-                var current = _host.Current;
+                if (_host is not null)
+                {
+                    await _host.SelectAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                    current = _host.Current;
+                }
+            }
+            finally
+            {
+                _hostGate.Release();
+            }
+
+            if (current is not null)
+            {
                 await RunOnUiAsync(() =>
                 {
                     _hostSnapshot = current;
                     RefreshProjection();
                 }).ConfigureAwait(false);
                 return;
-            }
-            finally
-            {
-                _hostGate.Release();
             }
         }
 
@@ -1148,20 +1160,28 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             return;
         }
 
+        DashboardSessionHostSnapshot? current = null;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _host.ResetAsync(_utcNow(), cancellationToken).ConfigureAwait(false);
-            var current = _host.Current;
+            if (_host is not null)
+            {
+                await _host.ResetAsync(_utcNow(), cancellationToken).ConfigureAwait(false);
+                current = _host.Current;
+            }
+        }
+        finally
+        {
+            _hostGate.Release();
+        }
+
+        if (current is not null)
+        {
             await RunOnUiAsync(() =>
             {
                 _hostSnapshot = current;
                 RefreshProjection();
             }).ConfigureAwait(false);
-        }
-        finally
-        {
-            _hostGate.Release();
         }
     }
 
@@ -1175,21 +1195,29 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         if (_host is not null)
         {
+            DashboardSessionHostSnapshot? current = null;
             await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await _host.DeleteAsync(selectedId.Value, cancellationToken).ConfigureAwait(false);
-                var current = _host.Current;
+                if (_host is not null)
+                {
+                    await _host.DeleteAsync(selectedId.Value, cancellationToken).ConfigureAwait(false);
+                    current = _host.Current;
+                }
+            }
+            finally
+            {
+                _hostGate.Release();
+            }
+
+            if (current is not null)
+            {
                 await RunOnUiAsync(() =>
                 {
                     _hostSnapshot = current;
                     RefreshProjection();
                 }).ConfigureAwait(false);
                 return;
-            }
-            finally
-            {
-                _hostGate.Release();
             }
         }
 
@@ -1923,13 +1951,16 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         _disposed = true;
         try
         {
-            _host?.SaveAsync().GetAwaiter().GetResult();
+            if (_host is { } host)
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                Task.Run(() => host.SaveAsync(cts.Token), cts.Token)
+                    .Wait(TimeSpan.FromSeconds(3));
+            }
         }
         catch
         {
             // Ignore shutdown flush failures on dispose.
         }
-
-        _hostGate.Dispose();
     }
 }

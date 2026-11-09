@@ -79,6 +79,49 @@ public class CaptureServiceManagerTests
         result.Message.Should().Contain("systemctl missing");
     }
 
+    [Test]
+    public async Task Stop_WhenUnitIsActive_StopsIt()
+    {
+        var runner = new FakeRunner(
+            Result("loaded"),
+            Result("active"),
+            Result());
+        var manager = new CaptureServiceManager(runner);
+
+        var result = await manager.StopAsync();
+
+        result.Status.Should().Be(CaptureServiceActivationStatus.Stopped);
+        runner.Commands.Should().HaveCount(3);
+        runner.Commands[2].Should().Equal(
+            "--user",
+            "stop",
+            CaptureServiceManager.UnitName);
+    }
+
+    [Test]
+    public async Task Stop_WhenUnitIsInactive_DoesNotInvokeStop()
+    {
+        var runner = new FakeRunner(
+            Result("loaded"),
+            Result("inactive"));
+        var manager = new CaptureServiceManager(runner);
+
+        var result = await manager.StopAsync();
+
+        result.Status.Should().Be(CaptureServiceActivationStatus.Stopped);
+        runner.Commands.Should().HaveCount(2);
+    }
+
+    [Test]
+    public async Task Stop_WhenUnitIsMissing_ReportsNotInstalled()
+    {
+        var manager = new CaptureServiceManager(new FakeRunner(Result("not-found")));
+
+        var result = await manager.StopAsync();
+
+        result.Status.Should().Be(CaptureServiceActivationStatus.NotInstalled);
+    }
+
     private static SystemdCommandResult Result(string output = "")
     {
         return new SystemdCommandResult(0, output, string.Empty);

@@ -23,7 +23,7 @@ die() {
 
 usage_common() {
   echo "  --staging-root <path>  Prefix system paths and skip sudo/systemd/capability changes."
-  echo "  --no-start             Do not enable or start the user capture service."
+  echo "  --no-start             Do not reload or restart the user capture service."
 }
 
 parse_common_options() {
@@ -144,11 +144,15 @@ stop_user_service() {
 }
 
 reload_and_start_user_service() {
+  local restart_active="${1:-false}"
   [[ -z "$staging_root" ]] || return 0
   [[ "$start_service" == true ]] || return 0
 
+  systemctl --user disable "$unit_name" >/dev/null 2>&1 || true
   systemctl --user daemon-reload
-  systemctl --user enable --now "$unit_name"
+  if [[ "$restart_active" == true ]]; then
+    systemctl --user start "$unit_name"
+  fi
 }
 
 preserved_data_message() {

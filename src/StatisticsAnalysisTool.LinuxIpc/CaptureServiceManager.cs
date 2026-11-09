@@ -8,6 +8,7 @@ public enum CaptureServiceActivationStatus
 {
     Running,
     Started,
+    Stopped,
     NotInstalled,
     Unavailable,
     Failed
@@ -108,6 +109,79 @@ public sealed class CaptureServiceManager
             return Result(
                 CaptureServiceActivationStatus.Started,
                 "Capture service started.");
+        }
+        catch (Exception ex) when (ex is IOException
+                                       or InvalidOperationException
+                                       or Win32Exception)
+        {
+            return Result(
+                CaptureServiceActivationStatus.Unavailable,
+                $"The systemd user service manager is unavailable: {ex.Message}");
+        }
+    }
+
+    public async Task<CaptureServiceActivationResult> StopAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return Result(
+                CaptureServiceActivationStatus.Unavailable,
+                "The managed capture service is only available on Linux.");
+        }
+
+        SystemdCommandResult loadState;
+        try
+        {
+            loadState = await ShowPropertyAsync("LoadState", cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException
+                                       or InvalidOperationException
+                                       or Win32Exception)
+        {
+            return Result(
+                CaptureServiceActivationStatus.Unavailable,
+                $"The systemd user service manager is unavailable: {ex.Message}");
+        }
+
+        var loadStateValue = loadState.StandardOutput.Trim();
+        if (loadState.ExitCode != 0 && string.IsNullOrWhiteSpace(loadStateValue))
+        {
+            return Result(
+                CaptureServiceActivationStatus.Unavailable,
+                DescribeFailure("Could not query the capture service", loadState));
+        }
+
+        if (!string.Equals(loadStateValue, "loaded", StringComparison.Ordinal))
+        {
+            return Result(
+                CaptureServiceActivationStatus.NotInstalled,
+                "Capture service is not installed.");
+        }
+
+        try
+        {
+            var activeState = await ShowPropertyAsync("ActiveState", cancellationToken).ConfigureAwait(false);
+            if (!IsActive(activeState))
+            {
+                return Result(
+                    CaptureServiceActivationStatus.Stopped,
+                    "Capture service is already stopped.");
+            }
+
+            var stop = await _commandRunner
+                .RunAsync(["--user", "stop", UnitName], cancellationToken)
+                .ConfigureAwait(false);
+            if (stop.ExitCode != 0)
+            {
+                return Result(
+                    CaptureServiceActivationStatus.Failed,
+                    DescribeFailure("Capture service could not be stopped", stop));
+            }
+
+            return Result(
+                CaptureServiceActivationStatus.Stopped,
+                "Capture service stopped.");
         }
         catch (Exception ex) when (ex is IOException
                                        or InvalidOperationException

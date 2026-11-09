@@ -167,7 +167,7 @@ run_root install -m 0644 "$unit_source" "$(rooted "$unit_path")"
 run_root install -m 0644 "$desktop_entry_source" "$(rooted "$desktop_entry_path")"
 run_root install -m 0644 "$icon_source" "$(rooted "$icon_path")"
 
-reload_and_start_user_service
+reload_and_start_user_service "$service_was_active"
 installation_complete=true
 trap - EXIT
 

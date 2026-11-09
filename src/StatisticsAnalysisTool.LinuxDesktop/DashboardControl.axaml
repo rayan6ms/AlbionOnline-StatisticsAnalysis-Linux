@@ -100,20 +100,8 @@
                   Command="{Binding ResetSessionCommand}" />
         </WrapPanel>
 
-        <!-- Linux Capture Controls + Extended Dashboard Window Button -->
+        <!-- Extended Dashboard Window Button -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasCaptureControls}">
-            <Button Height="26"
-                    Padding="8,0"
-                    FontSize="11"
-                    Content="{Binding Translations.StartCapture}"
-                    Command="{Binding StartCaptureCommand}" />
-            <Button Height="26"
-                    Padding="8,0"
-                    FontSize="11"
-                    Content="{Binding Translations.StopCapture}"
-                    Command="{Binding StopCaptureCommand}" />
-          </StackPanel>
           <Button Width="26"
                   Height="26"
                   Padding="0"

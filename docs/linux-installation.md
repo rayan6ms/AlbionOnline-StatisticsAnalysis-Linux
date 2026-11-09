@@ -31,8 +31,9 @@ cd albion-statistics-analysis-<version>-linux-x64
 The installer verifies every bundled file before requesting `sudo`, installs immutable
 root-owned release files under `/usr/local/lib/albion-statistics-analysis`, grants
 `cap_net_raw,cap_net_admin=ep` **only** to the capture helper binary (never to the
-desktop GUI), installs and starts `albion-statistics-analysis-capture.service` under
-`systemd --user`, and registers the desktop application launcher.
+desktop GUI), registers `albion-statistics-analysis-capture.service` under
+`systemd --user` (started on demand when the desktop app opens and stopped when it closes),
+and registers the desktop application launcher.
 
 Launch the app from your desktop menu or run:
 

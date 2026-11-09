@@ -16,12 +16,56 @@ public partial class MainWindow : Window
     private DebugConsoleWindow? _debugConsoleWindow;
     private LinuxTrayIconController? _trayIconController;
     private bool _gameDataStartupStarted;
+    private bool _shutdownStarted;
+    private bool _shutdownCompleted;
 
     public MainWindow()
     {
         InitializeComponent();
         Opened += MainWindow_Opened;
         PropertyChanged += MainWindow_PropertyChanged;
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_shutdownCompleted
+            && DataContext is MainWindowViewModel viewModel
+            && !viewModel.IsFixtureMode)
+        {
+            e.Cancel = true;
+            if (!_shutdownStarted)
+            {
+                _shutdownStarted = true;
+                _ = CompleteInteractiveShutdownAsync(viewModel);
+            }
+
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    private async Task CompleteInteractiveShutdownAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            Hide();
+            _trayIconController?.Dispose();
+            _trayIconController = null;
+            _dashboardWindow?.Close();
+            _damageMeterWindow?.Close();
+            _debugConsoleWindow?.Close();
+            await viewModel.ShutdownAsync();
+        }
+        catch
+        {
+            // Never prevent the main window from finishing shutdown.
+        }
+        finally
+        {
+            _shutdownCompleted = true;
+            Dispatcher.UIThread.Post(Close);
+        }
     }
 
     protected override void OnClosed(EventArgs e)

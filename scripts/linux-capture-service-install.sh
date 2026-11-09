@@ -160,10 +160,11 @@ fi
 
 sudo install -d -m 0755 "$system_unit_dir"
 sudo install -o root -g root -m 0644 "$unit_source" "$system_unit_dir/$unit_name"
+systemctl --user disable "$unit_name" >/dev/null 2>&1 || true
 systemctl --user daemon-reload
-systemctl --user enable --now "$unit_name"
 
 echo
-echo "Capture service installed and started."
-echo "Status: systemctl --user status $unit_name"
-echo "Logs:   journalctl --user -u $unit_name"
+echo "Capture service installed (starts on demand when launching the desktop app)."
+echo "Manual start: systemctl --user start $unit_name"
+echo "Status:       systemctl --user status $unit_name"
+echo "Logs:         journalctl --user -u $unit_name"

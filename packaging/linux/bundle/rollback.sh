@@ -34,10 +34,15 @@ validate_release_target "$previous_target"
 [[ -d "$(rooted "$package_root")/$previous_target" ]] \
   || die "Previous release target is missing: $previous_target"
 
+service_was_active=false
+if [[ -z "$staging_root" && "$start_service" == true ]] \
+  && systemctl --user is-active --quiet "$unit_name"; then
+  service_was_active=true
+fi
 stop_user_service
 atomic_symlink "$previous_target" "$rooted_current_link"
 atomic_symlink "$current_target" "$rooted_previous_link"
-reload_and_start_user_service
+reload_and_start_user_service "$service_was_active"
 
 echo "Rolled back to ${previous_target#releases/}."
 echo "Former current release ${current_target#releases/} remains available."

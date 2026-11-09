@@ -23,8 +23,9 @@ Run the installer as your normal desktop user:
 ```
 
 The installer verifies the bundle checksums, asks `sudo` only for system-owned
-files and capture-helper capabilities, then enables the per-user capture
-service. The desktop itself always runs unprivileged.
+files and capture-helper capabilities, and registers the per-user capture
+service (started on demand when the desktop app opens and stopped on exit).
+The desktop itself always runs unprivileged.
 
 Launch it from the desktop menu or with:
 

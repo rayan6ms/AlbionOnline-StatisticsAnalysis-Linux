@@ -394,26 +394,28 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
             return;
         }
 
+        CurrentLossExplorerCache? loaded;
         await _loadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var service = new CurrentLossExplorerService(
                 _dataSource ?? new NullLossExplorerDataSource(),
                 _utcNowProvider);
-            var loaded = await service.LoadCacheAsync(_cacheFilePath, cancellationToken).ConfigureAwait(false);
-            await RunOnUiAsync(() =>
-            {
-                _cache = loaded ?? new CurrentLossExplorerCache();
-                RefreshProjection();
-                StatusText = _cache.Items.Count > 0
-                    ? CreateReadyStatusText(_cache)
-                    : _translations.LossExplorerLoadHint;
-            }).ConfigureAwait(false);
+            loaded = await service.LoadCacheAsync(_cacheFilePath, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _loadSemaphore.Release();
         }
+
+        await RunOnUiAsync(() =>
+        {
+            _cache = loaded ?? new CurrentLossExplorerCache();
+            RefreshProjection();
+            StatusText = _cache.Items.Count > 0
+                ? CreateReadyStatusText(_cache)
+                : _translations.LossExplorerLoadHint;
+        }).ConfigureAwait(false);
     }
 
     public async Task RefreshAsync(bool force = false, CancellationToken cancellationToken = default)
@@ -423,59 +425,96 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
             return;
         }
 
+        string? earlyStatus = null;
+        CurrentLossExplorerCache? updated = null;
+        var failed = false;
+        var setBusy = false;
+
         await _loadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_activeServer == AlbionServerLocation.Unknown || string.IsNullOrWhiteSpace(_cacheFilePath))
             {
-                await RunOnUiAsync(() => StatusText = _translations.LossExplorerServerUnavailable).ConfigureAwait(false);
-                return;
+                earlyStatus = _translations.LossExplorerServerUnavailable;
             }
-
-            if (!force
-                && _cache.LastSuccessfulSyncUtc >= _utcNowProvider().Subtract(RefreshInterval)
-                && _cache.Items.Count > 0
-                && _cache.Items.All(x => x.HasPrice))
+            else if (!force
+                     && _cache.LastSuccessfulSyncUtc >= _utcNowProvider().Subtract(RefreshInterval)
+                     && _cache.Items.Count > 0
+                     && _cache.Items.All(x => x.HasPrice))
             {
-                await RunOnUiAsync(() => StatusText = CreateReadyStatusText(_cache)).ConfigureAwait(false);
-                return;
+                earlyStatus = CreateReadyStatusText(_cache);
             }
-
-            await RunOnUiAsync(() =>
+            else
             {
-                IsBusy = true;
-                StatusText = _translations.FormatLossExplorerLoadingEvents(0);
-            }).ConfigureAwait(false);
+                setBusy = true;
+                PostToUi(() =>
+                {
+                    IsBusy = true;
+                    StatusText = _translations.FormatLossExplorerLoadingEvents(0);
+                });
 
-            var service = new CurrentLossExplorerService(_dataSource, _utcNowProvider);
-            var updated = await service.UpdateAsync(
-                    _cache,
-                    _cacheFilePath,
-                    eventPageLoaded: page => PostToUi(() =>
-                        StatusText = _translations.FormatLossExplorerLoadingEvents(page)),
-                    priceBatchLoaded: (batch, total) => PostToUi(() =>
-                        StatusText = _translations.FormatLossExplorerLoadingPrices(batch, total)),
-                    cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+                var service = new CurrentLossExplorerService(_dataSource, _utcNowProvider);
+                updated = await service.UpdateAsync(
+                        _cache,
+                        _cacheFilePath,
+                        eventPageLoaded: page => PostToUi(() =>
+                            StatusText = _translations.FormatLossExplorerLoadingEvents(page)),
+                        priceBatchLoaded: (batch, total) => PostToUi(() =>
+                            StatusText = _translations.FormatLossExplorerLoadingPrices(batch, total)),
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
 
-            _cache = updated;
-            await RunOnUiAsync(() =>
-            {
-                RefreshProjection();
-                StatusText = CreateReadyStatusText(updated);
-            }).ConfigureAwait(false);
+                _cache = updated;
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
         catch
         {
-            await RunOnUiAsync(() => StatusText = _translations.LossExplorerLoadError).ConfigureAwait(false);
+            failed = true;
         }
         finally
         {
-            await RunOnUiAsync(() => IsBusy = false).ConfigureAwait(false);
             _loadSemaphore.Release();
+        }
+
+        if (earlyStatus is not null)
+        {
+            await RunOnUiAsync(() => StatusText = earlyStatus).ConfigureAwait(false);
+            return;
+        }
+
+        if (updated is not null)
+        {
+            await RunOnUiAsync(() =>
+            {
+                RefreshProjection();
+                StatusText = CreateReadyStatusText(updated);
+                if (setBusy)
+                {
+                    IsBusy = false;
+                }
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        if (failed)
+        {
+            await RunOnUiAsync(() =>
+            {
+                StatusText = _translations.LossExplorerLoadError;
+                if (setBusy)
+                {
+                    IsBusy = false;
+                }
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        if (setBusy)
+        {
+            await RunOnUiAsync(() => IsBusy = false).ConfigureAwait(false);
         }
     }
 

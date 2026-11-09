@@ -651,6 +651,7 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
             return;
         }
 
+        GatheringSessionHostSnapshot current;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -707,19 +708,20 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
             _priceTimeline = timeline;
             _priceTimelineStore = timelineStore;
             _activeServer = server;
-            var current = host.Current;
-            await RunOnUiAsync(() =>
-            {
-                _hostSnapshot = current;
-                _overrideNowUtc = null;
-                RefreshProjection();
-                OnPropertyChanged(nameof(HasActivePriceTimeline));
-            }).ConfigureAwait(false);
+            current = host.Current;
         }
         finally
         {
             _hostGate.Release();
         }
+
+        await RunOnUiAsync(() =>
+        {
+            _hostSnapshot = current;
+            _overrideNowUtc = null;
+            RefreshProjection();
+            OnPropertyChanged(nameof(HasActivePriceTimeline));
+        }).ConfigureAwait(false);
     }
 
     public async Task SaveDurableStateAsync(
@@ -757,6 +759,7 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        GatheringSessionHostSnapshot updated;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -770,43 +773,52 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 await _priceTimeline.AcquireAsync(snapshot, cancellationToken).ConfigureAwait(false);
             }
 
-            var updated = await _host.ApplyAsync(
+            updated = await _host.ApplyAsync(
                 snapshot,
                 IsGatheringActive,
                 mainTrackingCharacterName,
                 cancellationToken).ConfigureAwait(false);
-            await RunOnUiAsync(() =>
-            {
-                _hostSnapshot = updated;
-                _overrideNowUtc = null;
-                RefreshProjection();
-            }).ConfigureAwait(false);
         }
         finally
         {
             _hostGate.Release();
         }
+
+        await RunOnUiAsync(() =>
+        {
+            _hostSnapshot = updated;
+            _overrideNowUtc = null;
+            RefreshProjection();
+        }).ConfigureAwait(false);
     }
 
     public async Task SelectSessionAsync(Guid? sessionId, CancellationToken cancellationToken = default)
     {
         if (_host is not null)
         {
+            GatheringSessionHostSnapshot? current = null;
             await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await _host.SelectAsync(sessionId, cancellationToken).ConfigureAwait(false);
-                var current = _host.Current;
+                if (_host is not null)
+                {
+                    await _host.SelectAsync(sessionId, cancellationToken).ConfigureAwait(false);
+                    current = _host.Current;
+                }
+            }
+            finally
+            {
+                _hostGate.Release();
+            }
+
+            if (current is not null)
+            {
                 await RunOnUiAsync(() =>
                 {
                     _hostSnapshot = current;
                     RefreshProjection();
                 }).ConfigureAwait(false);
                 return;
-            }
-            finally
-            {
-                _hostGate.Release();
             }
         }
 
@@ -824,20 +836,28 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
             return;
         }
 
+        GatheringSessionHostSnapshot? current = null;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _host.ResetAsync(_utcNow(), cancellationToken).ConfigureAwait(false);
-            var current = _host.Current;
+            if (_host is not null)
+            {
+                await _host.ResetAsync(_utcNow(), cancellationToken).ConfigureAwait(false);
+                current = _host.Current;
+            }
+        }
+        finally
+        {
+            _hostGate.Release();
+        }
+
+        if (current is not null)
+        {
             await RunOnUiAsync(() =>
             {
                 _hostSnapshot = current;
                 RefreshProjection();
             }).ConfigureAwait(false);
-        }
-        finally
-        {
-            _hostGate.Release();
         }
     }
 
@@ -851,21 +871,29 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
 
         if (_host is not null)
         {
+            GatheringSessionHostSnapshot? current = null;
             await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await _host.DeleteAsync(selectedId.Value, _utcNow(), cancellationToken).ConfigureAwait(false);
-                var current = _host.Current;
+                if (_host is not null)
+                {
+                    await _host.DeleteAsync(selectedId.Value, _utcNow(), cancellationToken).ConfigureAwait(false);
+                    current = _host.Current;
+                }
+            }
+            finally
+            {
+                _hostGate.Release();
+            }
+
+            if (current is not null)
+            {
                 await RunOnUiAsync(() =>
                 {
                     _hostSnapshot = current;
                     RefreshProjection();
                 }).ConfigureAwait(false);
                 return;
-            }
-            finally
-            {
-                _hostGate.Release();
             }
         }
 
@@ -1490,14 +1518,19 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
         _disposed = true;
         try
         {
-            SaveDurableStateAsync(_utcNow()).GetAwaiter().GetResult();
-            _priceTimeline?.QuiesceAsync().GetAwaiter().GetResult();
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            Task.Run(async () =>
+            {
+                await SaveDurableStateAsync(_utcNow(), cts.Token).ConfigureAwait(false);
+                if (_priceTimeline is not null)
+                {
+                    await _priceTimeline.QuiesceAsync(cts.Token).ConfigureAwait(false);
+                }
+            }, cts.Token).Wait(TimeSpan.FromSeconds(3));
         }
         catch
         {
             // Ignore shutdown flush errors on dispose.
         }
-
-        _hostGate.Dispose();
     }
 }
