@@ -11,7 +11,9 @@ uninstall_link="/usr/local/bin/albion-statistics-analysis-uninstall"
 unit_name="albion-statistics-analysis-capture.service"
 unit_path="/usr/local/lib/systemd/user/$unit_name"
 desktop_entry_path="/usr/local/share/applications/albion-statistics-analysis.desktop"
-icon_path="/usr/local/share/icons/hicolor/80x80/apps/albion-statistics-analysis.png"
+icon_path="/usr/local/share/icons/hicolor/128x128/apps/albion-statistics-analysis.png"
+pixmap_icon_path="/usr/local/share/pixmaps/albion-statistics-analysis.png"
+legacy_icon_path="/usr/local/share/icons/hicolor/80x80/apps/albion-statistics-analysis.png"
 
 staging_root=""
 start_service=true
@@ -152,6 +154,17 @@ reload_and_start_user_service() {
   systemctl --user daemon-reload
   if [[ "$restart_active" == true ]]; then
     systemctl --user start "$unit_name"
+  fi
+}
+
+refresh_desktop_caches() {
+  [[ -z "$staging_root" ]] || return 0
+
+  if command -v update-desktop-database >/dev/null; then
+    run_root update-desktop-database -q /usr/local/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null && [[ -f /usr/local/share/icons/hicolor/index.theme ]]; then
+    run_root gtk-update-icon-cache -q -t -f /usr/local/share/icons/hicolor 2>/dev/null || true
   fi
 }
 

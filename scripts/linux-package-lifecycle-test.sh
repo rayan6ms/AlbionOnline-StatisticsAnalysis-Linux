@@ -73,7 +73,8 @@ package_root="$staging_root/usr/local/lib/albion-statistics-analysis"
 [[ -L "$staging_root/usr/local/bin/albion-statistics-analysis-uninstall" ]]
 [[ -L "$staging_root/usr/local/libexec/albion-statistics-analysis" ]]
 [[ -f "$staging_root/usr/local/share/applications/albion-statistics-analysis.desktop" ]]
-[[ -f "$staging_root/usr/local/share/icons/hicolor/80x80/apps/albion-statistics-analysis.png" ]]
+[[ -f "$staging_root/usr/local/share/icons/hicolor/128x128/apps/albion-statistics-analysis.png" ]]
+[[ -f "$staging_root/usr/local/share/pixmaps/albion-statistics-analysis.png" ]]
 
 "$bundle_two/install.sh" --staging-root "$staging_root" --no-start
 [[ "$(readlink "$package_root/current")" == "releases/$version_two" ]]

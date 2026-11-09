@@ -37,10 +37,13 @@ for installed_path in \
   "$helper_link" \
   "$unit_path" \
   "$desktop_entry_path" \
-  "$icon_path"; do
+  "$icon_path" \
+  "$pixmap_icon_path" \
+  "$legacy_icon_path"; do
   run_root rm -rf -- "$(rooted "$installed_path")"
 done
 run_root rm -rf -- "$(rooted "$package_root")"
+refresh_desktop_caches
 
 if [[ -z "$staging_root" && "$start_service" == true ]]; then
   systemctl --user daemon-reload

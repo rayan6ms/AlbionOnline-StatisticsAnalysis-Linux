@@ -366,7 +366,13 @@
             PointerPressed="Header_PointerPressed"
             ToolTip.Tip="{Binding DiagnosticSummary}">
       <Grid>
-        <StackPanel Margin="35,0,280,0"
+        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/sat-icon.png"
+               Width="35"
+               Height="30"
+               Margin="5,4,0,0"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top" />
+        <StackPanel Margin="42,0,280,0"
                     Height="38"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top"

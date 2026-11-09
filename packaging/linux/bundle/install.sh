@@ -162,10 +162,14 @@ atomic_symlink \
 run_root install -d -m 0755 \
   "$(dirname "$(rooted "$unit_path")")" \
   "$(dirname "$(rooted "$desktop_entry_path")")" \
-  "$(dirname "$(rooted "$icon_path")")"
+  "$(dirname "$(rooted "$icon_path")")" \
+  "$(dirname "$(rooted "$pixmap_icon_path")")"
 run_root install -m 0644 "$unit_source" "$(rooted "$unit_path")"
 run_root install -m 0644 "$desktop_entry_source" "$(rooted "$desktop_entry_path")"
 run_root install -m 0644 "$icon_source" "$(rooted "$icon_path")"
+run_root install -m 0644 "$icon_source" "$(rooted "$pixmap_icon_path")"
+run_root rm -f -- "$(rooted "$legacy_icon_path")"
+refresh_desktop_caches
 
 reload_and_start_user_service "$service_was_active"
 installation_complete=true

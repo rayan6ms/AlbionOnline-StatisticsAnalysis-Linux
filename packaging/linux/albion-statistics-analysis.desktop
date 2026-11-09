@@ -7,3 +7,4 @@ Icon=albion-statistics-analysis
 Terminal=false
 Categories=Game;
 StartupNotify=true
+StartupWMClass=StatisticsAnalysisTool.LinuxDesktop
