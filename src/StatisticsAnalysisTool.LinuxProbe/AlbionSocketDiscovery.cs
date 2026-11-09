@@ -9,6 +9,12 @@ internal static partial class AlbionSocketDiscovery
 {
     private const string ProcessName = "Albion-Online";
 
+    // Matches upstream Windows LibpcapPacketProvider.DefaultPacketFilter so capture
+    // works before Albion launches, across zone/server changes, and on fragmented IPv4 datagrams.
+    public const string DefaultAlbionPacketFilter =
+        "((ip and ((udp and (port 5055 or port 5056 or port 5058)) or (ip[6:2] & 0x3fff != 0))) "
+        + "or (ip6 and (udp and (port 5055 or port 5056 or port 5058))))";
+
     public static IReadOnlyList<AlbionUdpSocket> GetActiveUdpSockets()
     {
         var output = RunSs();
@@ -49,6 +55,11 @@ internal static partial class AlbionSocketDiscovery
 
     public static string CreateBpfFilter(IReadOnlyList<AlbionUdpSocket> sockets)
     {
+        if (sockets.Count == 0)
+        {
+            return DefaultAlbionPacketFilter;
+        }
+
         var remoteHosts = sockets
             .Select(x => x.RemoteAddress)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -56,11 +67,13 @@ internal static partial class AlbionSocketDiscovery
 
         var remotePorts = sockets
             .Select(x => x.RemotePort)
+            .Concat([(ushort)5055, (ushort)5056, (ushort)5058])
             .Distinct()
             .Order()
             .Select(x => $"port {x}");
 
-        return $"udp and ({string.Join(" or ", remoteHosts.Concat(remotePorts))})";
+        var udpClauses = string.Join(" or ", remoteHosts.Concat(remotePorts));
+        return $"((ip and ((udp and ({udpClauses})) or (ip[6:2] & 0x3fff != 0))) or (ip6 and (udp and ({udpClauses}))))";
     }
 
     public static void Print(IReadOnlyList<AlbionUdpSocket> sockets)

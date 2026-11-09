@@ -10,25 +10,12 @@ RestartSec=2s
 UMask=0077
 
 # The executable is root-owned and carries only CAP_NET_RAW/CAP_NET_ADMIN.
-# A non-root user service manager cannot apply CapabilityBoundingSet or
-# cgroup-BPF IPAddressDeny firewall rules; the root-owned file capability set
-# and peer-UID socket authentication are the active grant boundaries.
-RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_PACKET AF_INET AF_INET6
-PrivateTmp=true
-ProtectSystem=strict
-ProtectControlGroups=true
-ProtectClock=true
-ProtectHostname=true
-ProtectKernelLogs=true
-ProtectKernelModules=true
-ProtectKernelTunables=true
-ProtectProc=invisible
-LockPersonality=true
-RemoveIPC=true
-RestrictNamespaces=true
-RestrictRealtime=true
-RestrictSUIDSGID=true
-SystemCallArchitectures=native
+# In a non-root systemd --user unit, mount-namespace directives (PrivateTmp,
+# ProtectSystem, ProtectProc, etc.) spawn an unprivileged child user namespace
+# where file capabilities do not grant AF_PACKET access to host init_net, and
+# seccomp directives imply NoNewPrivileges=yes which strips file capabilities on
+# execve. The root-owned immutable binary, minimal file capability set, 0077
+# umask, and SO_PEERCRED UID authentication are the active security boundaries.
 
 [Install]
 WantedBy=default.target

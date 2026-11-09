@@ -67,14 +67,6 @@ internal sealed class CaptureServiceHost : IAsyncDisposable
         if (_options.UseAlbionFilter)
         {
             var sockets = AlbionSocketDiscovery.GetActiveUdpSockets();
-            if (sockets.Count == 0)
-            {
-                return Task.FromResult(new CaptureSessionCommandResult(
-                    commandId,
-                    CaptureSessionCommandStatus.Rejected,
-                    "No active Albion UDP sockets were found. Start or enter the game, then retry."));
-            }
-
             captureOptions = _options.WithFilter(AlbionSocketDiscovery.CreateBpfFilter(sockets));
         }
 

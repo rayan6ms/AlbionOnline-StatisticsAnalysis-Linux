@@ -30,12 +30,6 @@ if (options.PrintAlbionSockets)
 if (options.UseAlbionFilter && !options.IpcService)
 {
     var sockets = AlbionSocketDiscovery.GetActiveUdpSockets();
-    if (sockets.Count == 0)
-    {
-        Console.Error.WriteLine("No active Albion UDP sockets were found. Start or enter the game before using --albion-filter.");
-        return;
-    }
-
     options = options.WithFilter(AlbionSocketDiscovery.CreateBpfFilter(sockets));
 }
 

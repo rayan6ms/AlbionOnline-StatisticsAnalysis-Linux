@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../StatisticsAnalysisTool.LinuxProbe/AlbionSocketDiscovery.cs" Link="ProbeContracts/AlbionSocketDiscovery.cs" />
     <Compile Include="../StatisticsAnalysisTool.LinuxProbe/PacketStats.cs" Link="ProbeContracts/PacketStats.cs" />
     <Compile Include="../StatisticsAnalysisTool.LinuxProbe/PacketCodeFormatter.cs" Link="ProbeContracts/PacketCodeFormatter.cs" />
     <ProjectReference Include="../StatisticsAnalysisTool.WindowsContracts.TestsSupport/StatisticsAnalysisTool.WindowsContracts.TestsSupport.csproj" />

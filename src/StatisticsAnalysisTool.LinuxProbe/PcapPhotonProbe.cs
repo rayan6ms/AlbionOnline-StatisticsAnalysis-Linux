@@ -16,8 +16,13 @@ internal sealed class PcapPhotonProbe(
     Action<AlbionServerLocation>? serverDetected = null)
 {
     private static readonly HashSet<ushort> PhotonUdpPorts = [5055, 5056, 5058];
+    private const int MaxIPv4PayloadLength = 65535;
+    private const int MaxPendingIPv4Fragments = 256;
+    private static readonly TimeSpan IPv4FragmentTimeout = TimeSpan.FromSeconds(15);
 
     private readonly ProbeStats _stats = new();
+    private readonly Lock _ipv4FragmentsLock = new();
+    private readonly Dictionary<IPv4FragmentKey, IPv4FragmentBuffer> _ipv4Fragments = new();
     private PcapDispatcher? _dispatcher;
 
     public static void PrintDevices()
@@ -148,9 +153,19 @@ internal sealed class PcapPhotonProbe(
     {
         _stats.AddPacket();
 
-        if (!TryGetUdpPayload(pcap.DataLink, packet.Data, out var payload, out var sourceIp))
+        ReadOnlySpan<byte> payload;
+        string? sourceIp;
+        if (!TryGetUdpPayload(pcap.DataLink, packet.Data, out payload, out sourceIp))
         {
-            return;
+            if (!TryReassembleFragmentedIPv4UdpPayload(pcap.DataLink, packet.Data, out var reassembledUdp, out sourceIp))
+            {
+                return;
+            }
+
+            if (!TryGetUdpPayloadFromDatagram(reassembledUdp, out payload))
+            {
+                return;
+            }
         }
 
         _stats.AddUdpPacket();
@@ -383,6 +398,197 @@ internal sealed class PcapPhotonProbe(
 
         sourceIp = new IPAddress(packet.Slice(8, 16)).ToString();
         return true;
+    }
+
+    private bool TryReassembleFragmentedIPv4UdpPayload(
+        PcapDataLink dataLink,
+        ReadOnlySpan<byte> frame,
+        out byte[] reassembledUdp,
+        out string? sourceIp)
+    {
+        reassembledUdp = [];
+        sourceIp = null;
+
+        if (!TryExtractIPv4Layer(dataLink, frame, out var ipPacket)
+            || ipPacket.Length < 20
+            || ipPacket[0] >> 4 != 4)
+        {
+            return false;
+        }
+
+        var headerLength = (ipPacket[0] & 0x0F) * 4;
+        var totalLength = BinaryPrimitives.ReadUInt16BigEndian(ipPacket[2..4]);
+        if (headerLength < 20 || totalLength < headerLength || ipPacket.Length < totalLength)
+        {
+            return false;
+        }
+
+        if (ipPacket[9] != (byte)ProtocolType.Udp)
+        {
+            return false;
+        }
+
+        var flagsAndOffset = BinaryPrimitives.ReadUInt16BigEndian(ipPacket[6..8]);
+        var hasMoreFragments = (flagsAndOffset & 0x2000) != 0;
+        var fragmentOffset = (flagsAndOffset & 0x1FFF) * 8;
+        if (!hasMoreFragments && fragmentOffset == 0)
+        {
+            return false;
+        }
+
+        var fragmentPayload = ipPacket[headerLength..totalLength];
+        if (fragmentPayload.Length == 0 || fragmentOffset + fragmentPayload.Length > MaxIPv4PayloadLength)
+        {
+            return false;
+        }
+
+        var srcIp = BinaryPrimitives.ReadUInt32BigEndian(ipPacket[12..16]);
+        var dstIp = BinaryPrimitives.ReadUInt32BigEndian(ipPacket[16..20]);
+        var identification = BinaryPrimitives.ReadUInt16BigEndian(ipPacket[4..6]);
+        var key = new IPv4FragmentKey(srcIp, dstIp, identification, ipPacket[9]);
+
+        lock (_ipv4FragmentsLock)
+        {
+            var now = DateTime.UtcNow;
+            var cutoff = now - IPv4FragmentTimeout;
+            if (_ipv4Fragments.Count > 0)
+            {
+                List<IPv4FragmentKey>? expired = null;
+                foreach (var kvp in _ipv4Fragments)
+                {
+                    if (kvp.Value.LastSeenUtc < cutoff)
+                    {
+                        (expired ??= []).Add(kvp.Key);
+                    }
+                }
+
+                if (expired is not null)
+                {
+                    foreach (var k in expired)
+                    {
+                        _ipv4Fragments.Remove(k);
+                    }
+                }
+            }
+
+            if (!_ipv4Fragments.TryGetValue(key, out var buffer))
+            {
+                if (_ipv4Fragments.Count >= MaxPendingIPv4Fragments)
+                {
+                    var oldestKey = _ipv4Fragments.MinBy(x => x.Value.LastSeenUtc).Key;
+                    _ipv4Fragments.Remove(oldestKey);
+                }
+
+                buffer = new IPv4FragmentBuffer();
+                _ipv4Fragments[key] = buffer;
+            }
+
+            buffer.LastSeenUtc = now;
+            if (!hasMoreFragments)
+            {
+                buffer.TotalLength = fragmentOffset + fragmentPayload.Length;
+            }
+
+            fragmentPayload.CopyTo(buffer.Payload.AsSpan(fragmentOffset));
+            var end = fragmentOffset + fragmentPayload.Length;
+            for (var i = fragmentOffset; i < end; i++)
+            {
+                if (!buffer.ReceivedBytes[i])
+                {
+                    buffer.ReceivedBytes[i] = true;
+                    buffer.ReceivedCount++;
+                }
+            }
+
+            if (buffer.TotalLength is not { } expectedLength || buffer.ReceivedCount < expectedLength)
+            {
+                return false;
+            }
+
+            reassembledUdp = buffer.Payload.AsSpan(0, expectedLength).ToArray();
+            _ipv4Fragments.Remove(key);
+        }
+
+        sourceIp = new IPAddress(ipPacket.Slice(12, 4)).ToString();
+        return true;
+    }
+
+    private static bool TryExtractIPv4Layer(
+        PcapDataLink dataLink,
+        ReadOnlySpan<byte> frame,
+        out ReadOnlySpan<byte> ipPacket)
+    {
+        ipPacket = default;
+        switch (dataLink)
+        {
+            case PcapDataLink.DLT_RAW:
+                if (frame.Length >= 20 && frame[0] >> 4 == 4)
+                {
+                    ipPacket = frame;
+                    return true;
+                }
+
+                return false;
+
+            case PcapDataLink.DLT_EN10MB:
+                if (frame.Length < 14)
+                {
+                    return false;
+                }
+
+                var etherType = BinaryPrimitives.ReadUInt16BigEndian(frame[12..14]);
+                var offset = 14;
+                while (etherType is 0x8100 or 0x88A8 or 0x9100)
+                {
+                    if (frame.Length < offset + 4)
+                    {
+                        return false;
+                    }
+
+                    etherType = BinaryPrimitives.ReadUInt16BigEndian(frame[(offset + 2)..(offset + 4)]);
+                    offset += 4;
+                }
+
+                if (etherType == 0x0800)
+                {
+                    ipPacket = frame[offset..];
+                    return true;
+                }
+
+                return false;
+
+            case PcapDataLink.DLT_LINUX_SLL:
+                if (frame.Length >= 16 && BinaryPrimitives.ReadUInt16BigEndian(frame[14..16]) == 0x0800)
+                {
+                    ipPacket = frame[16..];
+                    return true;
+                }
+
+                return false;
+
+            case PcapDataLink.DLT_LINUX_SLL2:
+                if (frame.Length >= 20 && BinaryPrimitives.ReadUInt16BigEndian(frame[0..2]) == 0x0800)
+                {
+                    ipPacket = frame[20..];
+                    return true;
+                }
+
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+    private readonly record struct IPv4FragmentKey(uint SourceIp, uint DestinationIp, ushort Identification, byte Protocol);
+
+    private sealed class IPv4FragmentBuffer
+    {
+        public byte[] Payload { get; } = new byte[MaxIPv4PayloadLength];
+        public bool[] ReceivedBytes { get; } = new bool[MaxIPv4PayloadLength];
+        public int ReceivedCount { get; set; }
+        public int? TotalLength { get; set; }
+        public DateTime LastSeenUtc { get; set; }
     }
 
     private static bool TryGetUdpPayloadFromDatagram(ReadOnlySpan<byte> datagram, out ReadOnlySpan<byte> payload)
