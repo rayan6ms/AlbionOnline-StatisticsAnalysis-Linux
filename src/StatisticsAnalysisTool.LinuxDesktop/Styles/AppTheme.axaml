@@ -1,0 +1,420 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <!-- FontAwesome 5 families -->
+    <FontFamily x:Key="FontAwesomeSolid">avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free</FontFamily>
+    <FontFamily x:Key="FontAwesomeRegular">avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free</FontFamily>
+    <FontFamily x:Key="FontAwesomeBrands">avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands</FontFamily>
+
+    <!-- Exact upstream WPF Colors.xaml palette -->
+    <Color x:Key="Color.Text.1">#FFF3F6F8</Color>
+    <Color x:Key="Color.Text.2">#FFE3E8ED</Color>
+    <Color x:Key="Color.Text.3">#FFC8D1D9</Color>
+    <Color x:Key="Color.Text.4">#FFA2AFBA</Color>
+    <Color x:Key="Color.Text.5">#FF71808D</Color>
+    <Color x:Key="Color.Text.6">#FF4B5660</Color>
+    <Color x:Key="Color.Text.7">#FF343D45</Color>
+
+    <Color x:Key="Color.Background.1">#FF1D2329</Color>
+    <Color x:Key="Color.Background.2">#FF181E24</Color>
+    <Color x:Key="Color.Background.3">#FF14191F</Color>
+    <Color x:Key="Color.Background.4">#FF10151A</Color>
+    <Color x:Key="Color.Background.5">#FF0D1115</Color>
+    <Color x:Key="Color.Background.6">#FF090D10</Color>
+    <Color x:Key="Color.Background.7">#FF06090C</Color>
+
+    <Color x:Key="Color.Background.T.1">#DD1D2329</Color>
+    <Color x:Key="Color.Background.T.2">#DD181E24</Color>
+    <Color x:Key="Color.Background.T.3">#DD14191F</Color>
+    <Color x:Key="Color.Background.T.4">#DD10151A</Color>
+
+    <Color x:Key="Color.Surface.Hover">#FF252D34</Color>
+    <Color x:Key="Color.Surface.Selected">#FF123247</Color>
+    <Color x:Key="Color.Border.1">#FF323B44</Color>
+    <Color x:Key="Color.Border.2">#FF242C33</Color>
+    <Color x:Key="Color.Border.Focus">#FF3AA6E8</Color>
+
+    <SolidColorBrush x:Key="SolidColorBrush.Text.1" Color="#FFF3F6F8" />
+    <SolidColorBrush x:Key="SolidColorBrush.Text.2" Color="#FFE3E8ED" />
+    <SolidColorBrush x:Key="SolidColorBrush.Text.3" Color="#FFC8D1D9" />
+    <SolidColorBrush x:Key="SolidColorBrush.Text.4" Color="#FFA2AFBA" />
+    <SolidColorBrush x:Key="SolidColorBrush.Text.5" Color="#FF71808D" />
+    <SolidColorBrush x:Key="SolidColorBrush.Text.6" Color="#FF4B5660" />
+    <SolidColorBrush x:Key="SolidColorBrush.Text.7" Color="#FF343D45" />
+
+    <SolidColorBrush x:Key="SolidColorBrush.Background.1" Color="#FF1D2329" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.2" Color="#FF181E24" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.3" Color="#FF14191F" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.4" Color="#FF10151A" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.5" Color="#FF0D1115" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.6" Color="#FF090D10" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.7" Color="#FF06090C" />
+
+    <SolidColorBrush x:Key="SolidColorBrush.Background.T.1" Color="#DD1D2329" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.T.2" Color="#DD181E24" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.T.3" Color="#DD14191F" />
+    <SolidColorBrush x:Key="SolidColorBrush.Background.T.4" Color="#DD10151A" />
+
+    <SolidColorBrush x:Key="SolidColorBrush.Surface.Hover" Color="#FF252D34" />
+    <SolidColorBrush x:Key="SolidColorBrush.Surface.Selected" Color="#FF123247" />
+    <SolidColorBrush x:Key="SolidColorBrush.Border.1" Color="#FF323B44" />
+    <SolidColorBrush x:Key="SolidColorBrush.Border.2" Color="#FF242C33" />
+    <SolidColorBrush x:Key="SolidColorBrush.Border.Focus" Color="#FF3AA6E8" />
+
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Primary.Normal" Color="#FF185F86" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Primary.MouseOver" Color="#FF1E79A8" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Primary.Pressed" Color="#FF124A69" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Primary.Border.Normal" Color="#FF24759B" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Danger.Normal" Color="#FFA92E3E" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Danger.MouseOver" Color="#FFC23A4B" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Danger.Border.Normal" Color="#FFD04A5A" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Warning.Normal" Color="#FF946712" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Warning.Border.Normal" Color="#FFB78A29" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Orange.Normal" Color="#FFB65C1F" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Orange.Border.Normal" Color="#FFD77734" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Secondary.Normal" Color="#FF1F262D" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Secondary.MouseOver" Color="#FF29323A" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Border.Normal" Color="#FF333D47" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Neutral" Color="#FF1F262D" />
+    <SolidColorBrush x:Key="SolidColorBrush.Button.Neutral.Border" Color="#FF333D47" />
+
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Blue.1" Color="#FFA9D8F5" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Blue.2" Color="#FF78C2EE" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Blue.3" Color="#FF3AA6E8" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Blue.4" Color="#FF2389C8" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Blue.5" Color="#FF17628F" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Green.1" Color="#FF98EDB4" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Green.2" Color="#FF64E38E" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Green.3" Color="#FF35DB6C" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Green.4" Color="#FF24A850" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Green.5" Color="#FF197A3A" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.1" Color="#FFFF8082" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.2" Color="#FFFC6163" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.3" Color="#FFFA494C" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.4" Color="#FFD03639" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.5" Color="#FFA12427" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.1" Color="#FFF2B83B" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.2" Color="#FFE0A324" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.3" Color="#FFC68B16" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Orange.1" Color="#FFF8A66D" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Orange.2" Color="#FFF58E49" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Orange.3" Color="#FFDF742B" />
+
+    <!-- Override Avalonia FluentTheme dark checkbox/input defaults so boxes match WPF -->
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="#FF090D10" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUncheckedPointerOver" Color="#FF10151A" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUncheckedPressed" Color="#FF090D10" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#FF242C33" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#FF323B44" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FF090D10" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FF10151A" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#FF090D10" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#FF242C33" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#FF3AA6E8" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FF2389C8" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FF3AA6E8" />
+    <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
+  </Styles.Resources>
+
+  <!-- Base typography -->
+  <Style Selector="Window">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+  </Style>
+
+  <!-- WPF-parity TextBox -->
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="#06090C" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+    <Setter Property="BorderBrush" Value="#4B5660" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="7,4" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#090D10" />
+    <Setter Property="BorderBrush" Value="#71808D" />
+  </Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#06090C" />
+    <Setter Property="BorderBrush" Value="#3AA6E8" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#0A0E12" />
+    <Setter Property="BorderBrush" Value="#242C33" />
+  </Style>
+  <Style Selector="TextBox:disabled">
+    <Setter Property="Foreground" Value="#71808D" />
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+
+  <!-- WPF-parity ComboBox -->
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="#0D1115" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+    <Setter Property="BorderBrush" Value="#4B5660" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="#14191F" />
+    <Setter Property="BorderBrush" Value="#71808D" />
+  </Style>
+  <Style Selector="ComboBox:disabled /template/ Border#Background">
+    <Setter Property="Background" Value="#0A0E12" />
+    <Setter Property="BorderBrush" Value="#242C33" />
+  </Style>
+  <Style Selector="ComboBox:disabled">
+    <Setter Property="Foreground" Value="#71808D" />
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="Foreground" Value="#F3F6F8" />
+    <Setter Property="Background" Value="#14191F" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="8,5" />
+  </Style>
+  <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#123247" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+  </Style>
+  <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="#185F86" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+  </Style>
+
+  <!-- WPF-parity CheckBox -->
+  <Style Selector="CheckBox">
+    <Setter Property="Foreground" Value="#F3F6F8" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="22" />
+  </Style>
+
+  <!-- WPF-parity Buttons -->
+  <Style Selector="Button">
+    <Setter Property="Background" Value="#185F86" />
+    <Setter Property="BorderBrush" Value="#24759B" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Foreground" Value="#F4F7F9" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1E79A8" />
+    <Setter Property="BorderBrush" Value="#3292BC" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#124A69" />
+    <Setter Property="BorderBrush" Value="#195572" />
+  </Style>
+  <Style Selector="Button:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#202830" />
+    <Setter Property="BorderBrush" Value="#29343D" />
+    <Setter Property="Foreground" Value="#75818C" />
+  </Style>
+
+  <Style Selector="Button.Danger">
+    <Setter Property="Background" Value="#A92E3E" />
+    <Setter Property="BorderBrush" Value="#D04A5A" />
+    <Setter Property="Foreground" Value="#F4F7F9" />
+  </Style>
+  <Style Selector="Button.Danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#C23A4B" />
+    <Setter Property="BorderBrush" Value="#E05A69" />
+  </Style>
+  <Style Selector="Button.Danger:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#2F2227" />
+    <Setter Property="BorderBrush" Value="#282F36" />
+    <Setter Property="Foreground" Value="#75818C" />
+  </Style>
+
+  <Style Selector="Button.Warning">
+    <Setter Property="Background" Value="#946712" />
+    <Setter Property="BorderBrush" Value="#B78A29" />
+    <Setter Property="Foreground" Value="#F4F7F9" />
+  </Style>
+  <Style Selector="Button.Warning:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#AE7B1B" />
+    <Setter Property="BorderBrush" Value="#D3A745" />
+  </Style>
+
+  <Style Selector="Button.Orange">
+    <Setter Property="Background" Value="#B65C1F" />
+    <Setter Property="BorderBrush" Value="#D77734" />
+    <Setter Property="Foreground" Value="#F4F7F9" />
+  </Style>
+  <Style Selector="Button.Orange:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#CF6D2A" />
+    <Setter Property="BorderBrush" Value="#F08E4B" />
+  </Style>
+
+  <Style Selector="Button.Neutral">
+    <Setter Property="Background" Value="#1F262D" />
+    <Setter Property="BorderBrush" Value="#333D47" />
+    <Setter Property="Foreground" Value="#F4F7F9" />
+  </Style>
+  <Style Selector="Button.Neutral:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#29323A" />
+    <Setter Property="BorderBrush" Value="#40505D" />
+  </Style>
+  <Style Selector="Button.Neutral:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#191F24" />
+    <Setter Property="BorderBrush" Value="#282F36" />
+    <Setter Property="Foreground" Value="#75818C" />
+  </Style>
+
+  <!-- WPF-parity Filter ToggleButton -->
+  <Style Selector="ToggleButton.WpfFilterChip">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinWidth" Value="38" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="Background" Value="#1F262D" />
+    <Setter Property="BorderBrush" Value="#333D47" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Foreground" Value="#E3E8ED" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ToggleButton.WpfFilterChip:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#29323A" />
+    <Setter Property="BorderBrush" Value="#40505D" />
+  </Style>
+  <Style Selector="ToggleButton.WpfFilterChip:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="#17628F" />
+    <Setter Property="BorderBrush" Value="#78C2EE" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+  </Style>
+
+  <!-- WPF-parity Inner TabControl / TabItem (App.TabItem) -->
+  <Style Selector="TabControl:not(.MainTabs)">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="TabControl:not(.MainTabs) > TabItem">
+    <Setter Property="Foreground" Value="#A2AFBA" />
+    <Setter Property="Background" Value="#10151A" />
+    <Setter Property="BorderBrush" Value="#242C33" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4,4,0,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_LayoutRoot"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter x:Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Header}"
+                            ContentTemplate="{TemplateBinding HeaderTemplate}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TabControl:not(.MainTabs) > TabItem:pointerover">
+    <Setter Property="Background" Value="#181E24" />
+    <Setter Property="BorderBrush" Value="#323B44" />
+    <Setter Property="Foreground" Value="#E3E8ED" />
+  </Style>
+  <Style Selector="TabControl:not(.MainTabs) > TabItem:selected">
+    <Setter Property="Background" Value="#123247" />
+    <Setter Property="BorderBrush" Value="#3AA6E8" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="Foreground" Value="#F3F6F8" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- WPF-parity Neutral ToggleButton (for tracking on/off toggles matching WPF Style.Button.Neutral) -->
+  <Style Selector="ToggleButton.WpfNeutralToggle">
+    <Setter Property="Background" Value="#1F262D" />
+    <Setter Property="BorderBrush" Value="#333D47" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Foreground" Value="#F4F7F9" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ToggleButton.WpfNeutralToggle:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#29323A" />
+    <Setter Property="BorderBrush" Value="#40505D" />
+  </Style>
+  <Style Selector="ToggleButton.WpfNeutralToggle:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1F262D" />
+    <Setter Property="BorderBrush" Value="#333D47" />
+  </Style>
+  <Style Selector="ToggleButton.WpfNeutralToggle:checked:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#29323A" />
+    <Setter Property="BorderBrush" Value="#40505D" />
+  </Style>
+
+  <!-- WPF-parity Card containers & TopFilterCard / FilterGroup / FilterLabel -->
+  <Style Selector="Border.WpfTopFilterCard">
+    <Setter Property="Background" Value="#DD181E24" />
+    <Setter Property="BorderBrush" Value="#242C33" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.WpfFilterGroup">
+    <Setter Property="BorderBrush" Value="#242C33" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="Padding" Value="0,0,12,0" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <Style Selector="TextBlock.WpfFilterLabel">
+    <Setter Property="Foreground" Value="#E3E8ED" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Margin" Value="0,0,0,5" />
+  </Style>
+  <Style Selector="Border.WpfCard">
+    <Setter Property="Background" Value="#DD181E24" />
+    <Setter Property="BorderBrush" Value="#242C33" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.WpfSubCard">
+    <Setter Property="Background" Value="#DD14191F" />
+    <Setter Property="BorderBrush" Value="#242C33" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="10,8" />
+  </Style>
+
+  <!-- WPF-parity ScrollBar thumb color -->
+  <Style Selector="ScrollBar /template/ Thumb">
+    <Setter Property="Background" Value="#2389C8" />
+  </Style>
+  <!-- GridSplitter compact size matching WPF 5px splitters -->
+  <Style Selector="GridSplitter">
+    <Setter Property="MinHeight" Value="4" />
+    <Setter Property="MinWidth" Value="4" />
+  </Style>
+</Styles>

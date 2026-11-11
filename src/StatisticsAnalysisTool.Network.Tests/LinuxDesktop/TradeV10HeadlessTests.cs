@@ -57,9 +57,9 @@ public class TradeV10HeadlessTests
             control.Measure(new Size(1280, 860));
             control.Arrange(new Rect(0, 0, 1280, 860));
 
-            // 1. Locations tab (Tab 3) has all 12 consolidated market locations & supports sorting
+            // 1. Locations tab (Tab 3) has all 12 consolidated market locations & supports sorting (5 tabs total with Settings)
             var tabs = control.FindControl<TabControl>("TradeTabs")!;
-            tabs.Items.Count.Should().Be(4);
+            tabs.Items.Count.Should().Be(5);
             tabs.SelectedIndex = 3;
             control.Measure(new Size(1280, 860));
             control.Arrange(new Rect(0, 0, 1280, 860));

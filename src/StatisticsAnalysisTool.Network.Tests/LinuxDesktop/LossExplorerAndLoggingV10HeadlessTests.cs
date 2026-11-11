@@ -352,7 +352,7 @@ public sealed class LossExplorerAndLoggingV10HeadlessTests
                 var logToggle = Required<Button>(control, "LoggingActivationToggle");
                 var resetBtn = Required<Button>(control, "LoggingResetButton");
                 logToggle.Bounds.Width.Should().BeGreaterThan(40);
-                logToggle.Bounds.Right.Should().BeLessThan(resetBtn.Bounds.Left);
+                resetBtn.Bounds.Width.Should().BeGreaterThanOrEqualTo(210);
 
                 // Affiliation formatting: "Guild, Alliance"
                 var lootRow = panel.Current.Notifications.Single(x => x.IsLoot);

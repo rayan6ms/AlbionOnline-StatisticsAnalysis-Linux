@@ -2,43 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
              x:Class="StatisticsAnalysisTool.LinuxDesktop.ItemSearchControl"
-             Background="#1E2126"
+             Background="Transparent"
              AttachedToVisualTree="ItemSearchControl_AttachedToVisualTree"
              KeyDown="ItemSearchControl_KeyDown">
   <UserControl.Styles>
-    <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-    </Style>
-    <Style Selector="TextBox.ItemSearchBox">
-      <Setter Property="Width" Value="220" />
-      <Setter Property="Height" Value="22" />
-      <Setter Property="MinHeight" Value="22" />
-      <Setter Property="MaxHeight" Value="22" />
-      <Setter Property="Padding" Value="5,1" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#323B43" />
-      <Setter Property="BorderBrush" Value="#444F5A" />
-    </Style>
-    <Style Selector="ComboBox.ItemFilter">
-      <Setter Property="Width" Value="150" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="MinHeight" Value="26" />
-      <Setter Property="MaxHeight" Value="26" />
-      <Setter Property="Padding" Value="5,0" />
-      <Setter Property="FontSize" Value="12" />
-    </Style>
-    <Style Selector="ComboBox.ItemFilterCompact">
-      <Setter Property="MinWidth" Value="70" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="MinHeight" Value="26" />
-      <Setter Property="MaxHeight" Value="26" />
-      <Setter Property="Padding" Value="5,0" />
-      <Setter Property="FontSize" Value="12" />
-    </Style>
     <Style Selector="TextBlock.ColumnHeader">
-      <Setter Property="Foreground" Value="#A9B5C1" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ListBox.ItemRows">
@@ -52,302 +23,335 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox.ItemRows ListBoxItem:pointerover">
-      <Setter Property="Background" Value="#293139" />
+    <Style Selector="ListBox.ItemRows ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#242C33" />
+    </Style>
+    <Style Selector="ListBox.ItemRows ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#123247" />
     </Style>
   </UserControl.Styles>
 
-  <Grid x:Name="ItemSearchRoot" ColumnDefinitions="*,Auto,Auto" ClipToBounds="True">
-    <Grid Grid.Column="0" ClipToBounds="True">
-    <TextBox x:Name="SearchBox"
-             Classes="ItemSearchBox"
-             Margin="10,10,0,0"
-             HorizontalAlignment="Left"
-             VerticalAlignment="Top"
-             Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-             TabIndex="0"
-             AutomationProperties.Name="{Binding ItemSearchText}" />
+  <!-- Exact WPF v10 ItemSearchControl layout (02_Item_Search.png): 500px left pane + 5px splitter + * right ItemDetailsControl -->
+  <Grid x:Name="ItemSearchRoot" ColumnDefinitions="500,5,*" Margin="8,6,8,6" ClipToBounds="True">
+    <Grid Grid.Column="0" RowDefinitions="*,40" Margin="0,0,5,0" ClipToBounds="True">
+      <Grid Grid.Row="0" RowDefinitions="Auto,*">
+        <!-- Top Filter Card (matches App.TopFilterCard in 02_Item_Search.png) -->
+        <Border Grid.Row="0" Classes="WpfTopFilterCard" Margin="0,0,0,8">
+          <Grid RowDefinitions="Auto,Auto,Auto">
+            <!-- Row 0: Magnifying glass + SearchBox + 32x32 Neutral Refresh + 20x20 CircleInfo -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto">
+              <TextBlock Grid.Column="0"
+                         FontFamily="{DynamicResource FontAwesomeSolid}"
+                         Text="&#xF002;"
+                         FontSize="15"
+                         Margin="0,0,9,0"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+              <TextBox x:Name="SearchBox"
+                       Grid.Column="1"
+                       Height="28"
+                       HorizontalAlignment="Stretch"
+                       Padding="8,0"
+                       VerticalContentAlignment="Center"
+                       Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                       TabIndex="0"
+                       AutomationProperties.Name="{Binding ItemSearchText}" />
+              <Button x:Name="FilterResetButton"
+                      Grid.Column="2"
+                      Classes="Neutral"
+                      Width="32"
+                      Height="32"
+                      Margin="6,0,0,0"
+                      Padding="0"
+                      ToolTip.Tip="{Binding ResetText}"
+                      TabIndex="1"
+                      AutomationProperties.Name="{Binding ResetText}"
+                      Click="ResetButton_Click">
+                <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                           Text="&#xF2F9;"
+                           FontSize="13"
+                           Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Button>
+              <Button x:Name="InformationTrigger"
+                      Grid.Column="3"
+                      Width="22"
+                      Height="22"
+                      Margin="10,0,0,0"
+                      Padding="0"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Center"
+                      TabIndex="10"
+                      AutomationProperties.Name="{Binding InformationText}"
+                      AutomationProperties.HelpText="{Binding InformationDescription1}"
+                      PointerEntered="InformationTrigger_PointerEntered"
+                      PointerExited="InformationTrigger_PointerExited"
+                      GotFocus="InformationTrigger_GotFocus"
+                      LostFocus="InformationTrigger_LostFocus"
+                      Click="InformationTrigger_Click">
+                <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                           Text="&#xF05A;"
+                           FontSize="17"
+                           Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Button>
+            </Grid>
 
-    <Button x:Name="FilterResetButton"
-            Width="20"
-            Height="20"
-            Margin="235,11,0,0"
-            Padding="0"
-            HorizontalAlignment="Left"
-            VerticalAlignment="Top"
-            FontSize="15"
-            Content="↻"
-            ToolTip.Tip="{Binding ResetText}"
-            TabIndex="1"
-            AutomationProperties.Name="{Binding ResetText}"
-            Click="ResetButton_Click" />
-
-    <StackPanel Margin="10,37,0,0"
-                Orientation="Horizontal"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Spacing="10">
-      <ComboBox x:Name="CategorySelector"
-                Classes="ItemFilter"
-                TabIndex="2"
-                AutomationProperties.Name="{Binding CategoryText}"
-                ItemsSource="{Binding CategoryOptions}"
-                SelectedItem="{Binding SelectedCategory, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <ComboBox x:Name="SubCategory1Selector"
-                Classes="ItemFilter"
-                TabIndex="3"
-                AutomationProperties.Name="{Binding SubCategoryText}"
-                ItemsSource="{Binding SubCategory1Options}"
-                SelectedItem="{Binding SelectedSubCategory1, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <ComboBox x:Name="SubCategory2Selector"
-                Classes="ItemFilter"
-                TabIndex="4"
-                AutomationProperties.Name="{Binding SubCategoryText}"
-                ItemsSource="{Binding SubCategory2Options}"
-                SelectedItem="{Binding SelectedSubCategory2, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <ComboBox x:Name="SubCategory3Selector"
-                Classes="ItemFilter"
-                TabIndex="5"
-                AutomationProperties.Name="{Binding SubCategoryText}"
-                ItemsSource="{Binding SubCategory3Options}"
-                SelectedItem="{Binding SelectedSubCategory3, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <ComboBox x:Name="TierSelector"
-                Classes="ItemFilterCompact"
-                TabIndex="6"
-                AutomationProperties.Name="{Binding TierText}"
-                ItemsSource="{Binding TierOptions}"
-                SelectedItem="{Binding SelectedTier, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <ComboBox x:Name="LevelSelector"
-                Classes="ItemFilterCompact"
-                TabIndex="7"
-                AutomationProperties.Name="{Binding LevelText}"
-                ItemsSource="{Binding LevelOptions}"
-                SelectedItem="{Binding SelectedLevel, Mode=TwoWay}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-    </StackPanel>
-
-    <StackPanel Margin="10,68,0,0"
-                Orientation="Horizontal"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Spacing="18">
-      <CheckBox x:Name="ShowOnlyAlertsToggle"
-                Content="{Binding ShowOnlyAlertsText}"
-                TabIndex="8"
-                AutomationProperties.Name="{Binding ShowOnlyAlertsText}"
-                IsChecked="{Binding ShowOnlyAlerts, Mode=TwoWay}" />
-      <CheckBox x:Name="ShowOnlyFavoritesToggle"
-                Content="{Binding ShowOnlyFavoritesText}"
-                TabIndex="9"
-                AutomationProperties.Name="{Binding ShowOnlyFavoritesText}"
-                IsChecked="{Binding ShowOnlyFavorites, Mode=TwoWay}" />
-    </StackPanel>
-
-    <StackPanel Margin="0,5,10,0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top">
-      <Grid Width="186" Height="40">
-        <Path Width="20"
-              Height="20"
-              Margin="3,8,0,0"
-              HorizontalAlignment="Left"
-              VerticalAlignment="Top"
-              Stretch="Uniform"
-              Fill="#E9EDF1"
-              Data="M2,3 L18,3 L18,17 L2,17 Z M4,14 L8,10 L11,13 L14,9 L17,14 Z M13,6 A2,2 0 1 0 13,10 A2,2 0 1 0 13,6" />
-        <TextBlock Width="50"
-                   Height="26"
-                   Margin="31,7,0,0"
-                   HorizontalAlignment="Left"
-                   VerticalAlignment="Top"
-                   Text="{Binding LocalImageCounterText}"
-                   AutomationProperties.Name="{Binding ImageCounterAutomationText}" />
-        <Border Width="1"
-                Height="24"
-                Margin="86,7,0,0"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Background="#677683" />
-        <TextBlock Width="75"
-                   Height="26"
-                   Margin="0,7,10,0"
-                   HorizontalAlignment="Right"
-                   VerticalAlignment="Top"
-                   TextAlignment="Right"
-                   Text="{Binding CounterText}"
-                   AutomationProperties.Name="{Binding ItemCounterAutomationText}" />
-      </Grid>
-      <Button x:Name="InformationTrigger"
-              Width="20"
-              Height="20"
-              Margin="0,4,0,0"
-              Padding="0"
-              HorizontalAlignment="Right"
-              Background="Transparent"
-              BorderBrush="#63B0E3"
-              BorderThickness="1"
-              CornerRadius="10"
-              Foreground="#63B0E3"
-              FontWeight="Bold"
-              Content="i"
-              TabIndex="10"
-              AutomationProperties.Name="{Binding InformationText}"
-              AutomationProperties.HelpText="{Binding InformationDescription1}"
-              PointerEntered="InformationTrigger_PointerEntered"
-              PointerExited="InformationTrigger_PointerExited"
-              GotFocus="InformationTrigger_GotFocus"
-              LostFocus="InformationTrigger_LostFocus"
-              Click="InformationTrigger_Click" />
-    </StackPanel>
-
-    <Grid x:Name="ItemResultsRegion"
-          Margin="0,90,0,0"
-          RowDefinitions="28,*"
-          IsVisible="{Binding !ShowInformation}">
-      <Border Grid.Row="0"
-              Background="#1A1D21"
-              BorderBrush="#323B43"
-              BorderThickness="0,0,0,1">
-        <Grid ColumnDefinitions="80,400,100,80,80">
-          <TextBlock x:Name="IconHeader" Grid.Column="0" Classes="ColumnHeader" Text="{Binding IconText}" Margin="5,0" />
-          <TextBlock x:Name="NameHeader" Grid.Column="1" Classes="ColumnHeader" Text="{Binding NameText}" Margin="5,0" />
-          <TextBlock x:Name="AlertHeader" Grid.Column="2" Classes="ColumnHeader" Text="{Binding AlertText}" Margin="5,0" />
-          <TextBlock x:Name="ThresholdHeader" Grid.Column="3" Classes="ColumnHeader" Text="{Binding ThresholdText}" Margin="5,0" />
-          <TextBlock x:Name="FavoriteHeader" Grid.Column="4" Classes="ColumnHeader" Text="{Binding FavoriteText}" Margin="5,0" />
-        </Grid>
-      </Border>
-      <ListBox x:Name="ItemRows"
-               Grid.Row="1"
-               Classes="ItemRows"
-               ItemsSource="{Binding Rows}"
-               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-               TabIndex="11"
-               AutomationProperties.Name="{Binding ItemSearchText}"
-               DoubleTapped="ItemRows_DoubleTapped">
-        <ListBox.ItemsPanel>
-          <ItemsPanelTemplate>
-            <VirtualizingStackPanel />
-          </ItemsPanelTemplate>
-        </ListBox.ItemsPanel>
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <local:AccessibleInvokeGrid Height="80"
-                                        ColumnDefinitions="80,400,100,80,80"
-                                        AutomationProperties.Name="{Binding DisplayName}"
-                                        AutomationInvoked="ItemRow_AutomationInvoked">
-              <Image Grid.Column="0"
-                     Source="{Binding Image}"
-                     Width="75"
-                     Height="75"
-                     AutomationProperties.Name="{Binding DisplayName}"
-                     Stretch="Fill"
-                     HorizontalAlignment="Left"
-                     VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1"
-                          Margin="5,5,0,0"
-                          VerticalAlignment="Top">
-                <TextBlock Text="{Binding DisplayName}"
-                           TextWrapping="Wrap"
-                           MaxHeight="38" />
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                  <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
-                         Width="12" Height="12" />
-                  <TextBlock Text="{Binding EstimatedMarketValueText}"
-                             Margin="5,0,0,0"
-                             FontSize="11"
-                             ToolTip.Tip="{Binding EstimatedMarketValueTooltip}" />
-                </StackPanel>
+            <!-- Row 1: 3x2 UniformGrid of labeled ComboBoxes -->
+            <UniformGrid Grid.Row="1" Columns="3" Margin="-4,10,-4,0">
+              <StackPanel Margin="4,0,4,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding CategoryText}" />
+                <ComboBox x:Name="CategorySelector"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          TabIndex="2"
+                          AutomationProperties.Name="{Binding CategoryText}"
+                          ItemsSource="{Binding CategoryOptions}"
+                          SelectedItem="{Binding SelectedCategory, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
               </StackPanel>
-              <CheckBox Grid.Column="2"
-                        IsChecked="{Binding IsAlertActive, Mode=OneWay}"
-                        AutomationProperties.Name="{Binding AlertAutomationName}"
-                        Click="AlertState_Click"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-              <TextBox Grid.Column="3"
-                       Width="65"
-                       Height="24"
-                       MinHeight="24"
-                       MaxHeight="24"
-                       MaxLength="12"
-                       Text="{Binding AlertMinSellPrice, Mode=OneWay}"
-                       AutomationProperties.Name="{Binding ThresholdAutomationName}"
-                       TextChanged="AlertThreshold_TextChanged"
-                       LostFocus="AlertThreshold_LostFocus"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
-              <CheckBox Grid.Column="4"
-                        IsChecked="{Binding IsFavorite, Mode=OneWay}"
-                        AutomationProperties.Name="{Binding FavoriteAutomationName}"
-                        Click="FavoriteState_Click"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-              <Border Grid.ColumnSpan="5"
-                      BorderBrush="#323B43"
-                      BorderThickness="0,0,0,1" />
-            </local:AccessibleInvokeGrid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Grid>
+              <StackPanel Margin="4,0,4,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding SubCategory1Text}" />
+                <ComboBox x:Name="SubCategory1Selector"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          TabIndex="3"
+                          AutomationProperties.Name="{Binding SubCategoryText}"
+                          ItemsSource="{Binding SubCategory1Options}"
+                          SelectedItem="{Binding SelectedSubCategory1, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Margin="4,0,4,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding SubCategory2Text}" />
+                <ComboBox x:Name="SubCategory2Selector"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          TabIndex="4"
+                          AutomationProperties.Name="{Binding SubCategoryText}"
+                          ItemsSource="{Binding SubCategory2Options}"
+                          SelectedItem="{Binding SelectedSubCategory2, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Margin="4,0,4,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding SubCategory3Text}" />
+                <ComboBox x:Name="SubCategory3Selector"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          TabIndex="5"
+                          AutomationProperties.Name="{Binding SubCategoryText}"
+                          ItemsSource="{Binding SubCategory3Options}"
+                          SelectedItem="{Binding SelectedSubCategory3, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Margin="4,0,4,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding TierText}" />
+                <ComboBox x:Name="TierSelector"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          TabIndex="6"
+                          AutomationProperties.Name="{Binding TierText}"
+                          ItemsSource="{Binding TierOptions}"
+                          SelectedItem="{Binding SelectedTier, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Margin="4,0,4,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding LevelText}" />
+                <ComboBox x:Name="LevelSelector"
+                          HorizontalAlignment="Stretch"
+                          MinWidth="0"
+                          TabIndex="7"
+                          AutomationProperties.Name="{Binding LevelText}"
+                          ItemsSource="{Binding LevelOptions}"
+                          SelectedItem="{Binding SelectedLevel, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </UniformGrid>
 
-    <Border Margin="0,90,0,0"
-            Background="#1E2126"
-            IsVisible="{Binding ShowInformation}">
-      <StackPanel Margin="10" Spacing="16">
-        <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
-          <TextBlock Grid.Column="0" Text="●" Foreground="#63B0E3" FontSize="16" />
-          <TextBlock Grid.Column="1" Text="{Binding InformationDescription1}"
-                     FontSize="16" TextWrapping="Wrap" />
+            <!-- Row 2: Divider + Checkboxes (Favorites first, Alerts second — matches 02_Item_Search.png) -->
+            <Border Grid.Row="2"
+                    BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
+                    BorderThickness="0,1,0,0"
+                    Padding="0,8,0,0"
+                    Margin="0,2,0,0">
+              <WrapPanel>
+                <CheckBox x:Name="ShowOnlyFavoritesToggle"
+                          Content="{Binding ShowOnlyFavoritesText}"
+                          Margin="0,0,18,0"
+                          TabIndex="8"
+                          AutomationProperties.Name="{Binding ShowOnlyFavoritesText}"
+                          IsChecked="{Binding ShowOnlyFavorites, Mode=TwoWay}" />
+                <CheckBox x:Name="ShowOnlyAlertsToggle"
+                          Content="{Binding ShowOnlyAlertsText}"
+                          Margin="0,0,5,0"
+                          TabIndex="9"
+                          AutomationProperties.Name="{Binding ShowOnlyAlertsText}"
+                          IsChecked="{Binding ShowOnlyAlerts, Mode=TwoWay}" />
+              </WrapPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- Results Table (3 columns: Icon | Name | Favorite with WPF blue column header underline!) -->
+        <Grid x:Name="ItemResultsRegion"
+              Grid.Row="1"
+              RowDefinitions="26,*"
+              IsVisible="{Binding !ShowInformation}">
+          <Border Grid.Row="0"
+                  Background="{DynamicResource SolidColorBrush.Background.3}"
+                  BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.3}"
+                  BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="75,*,68">
+              <Border Grid.Column="0" BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.3}" BorderThickness="0,0,1,0">
+                <TextBlock x:Name="IconHeader" Classes="ColumnHeader" Text="{Binding IconText}" />
+              </Border>
+              <Border Grid.Column="1" BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.3}" BorderThickness="0,0,1,0">
+                <TextBlock x:Name="NameHeader" Classes="ColumnHeader" Text="{Binding NameText}" />
+              </Border>
+              <TextBlock x:Name="FavoriteHeader" Grid.Column="2" Classes="ColumnHeader" Text="{Binding FavoriteText}" />
+            </Grid>
+          </Border>
+
+          <ListBox x:Name="ItemRows"
+                   Grid.Row="1"
+                   Classes="ItemRows"
+                   ItemsSource="{Binding Rows}"
+                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                   TabIndex="11"
+                   AutomationProperties.Name="{Binding ItemSearchText}"
+                   DoubleTapped="ItemRows_DoubleTapped">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <local:AccessibleInvokeGrid Height="80"
+                                            ColumnDefinitions="75,*,68"
+                                            AutomationProperties.Name="{Binding DisplayName}"
+                                            AutomationInvoked="ItemRow_AutomationInvoked">
+                  <Image Grid.Column="0"
+                         Source="{Binding Image}"
+                         Width="70"
+                         Height="70"
+                         AutomationProperties.Name="{Binding DisplayName}"
+                         Stretch="Uniform"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1"
+                              Margin="8,8,6,4"
+                              VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                                 Text="&#xF0F3;"
+                                 FontSize="12"
+                                 Foreground="#F2B83B"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding IsAlertActive}" />
+                      <TextBlock Text="{Binding DisplayName}"
+                                 Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                                 FontSize="12"
+                                 TextWrapping="Wrap"
+                                 MaxHeight="38" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center">
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
+                             Width="12" Height="12" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding EstimatedMarketValueText}"
+                                 Foreground="{DynamicResource SolidColorBrush.Text.4}"
+                                 Margin="5,0,0,0"
+                                 FontSize="11"
+                                 VerticalAlignment="Center"
+                                 ToolTip.Tip="{Binding EstimatedMarketValueTooltip}" />
+                    </StackPanel>
+                  </StackPanel>
+                  <CheckBox Grid.Column="2"
+                            IsChecked="{Binding IsFavorite, Mode=OneWay}"
+                            AutomationProperties.Name="{Binding FavoriteAutomationName}"
+                            Click="FavoriteState_Click"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+                  <Border Grid.ColumnSpan="3"
+                          BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
+                          BorderThickness="0,0,0,1" />
+                </local:AccessibleInvokeGrid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </Grid>
-        <Grid ColumnDefinitions="16,*" ColumnSpacing="10">
-          <TextBlock Grid.Column="0" Text="●" Foreground="#A23DB8" FontSize="16" />
-          <TextBlock Grid.Column="1" Text="{Binding InformationDescription2}"
-                     FontSize="16" TextWrapping="Wrap" />
-        </Grid>
-        <Grid ColumnDefinitions="16,*" ColumnSpacing="10" Margin="0,0,0,16">
-          <TextBlock Grid.Column="0" Text="●" Foreground="#E0B04B" FontSize="16" />
-          <TextBlock Grid.Column="1" Text="{Binding InformationDescription3}"
-                     FontSize="16" TextWrapping="Wrap" />
-        </Grid>
-      </StackPanel>
-    </Border>
+
+        <!-- Info Popup Overlay -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource SolidColorBrush.Background.2}"
+                BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
+                BorderThickness="1"
+                IsVisible="{Binding ShowInformation}">
+          <StackPanel Margin="12,10" Spacing="14">
+            <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+              <TextBlock Grid.Column="0" FontFamily="{DynamicResource FontAwesomeRegular}" Text="&#xF192;" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" FontSize="15" Margin="0,3,0,0" />
+              <TextBlock Grid.Column="1" Text="{Binding InformationDescription3}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="15" TextWrapping="Wrap" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Bottom 40px Counter Bar (matches ItemSearchImageCounterControl in 02_Item_Search.png) -->
+      <Border Grid.Row="1"
+              Background="{DynamicResource SolidColorBrush.Background.2}"
+              BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
+              BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0" Spacing="8">
+          <TextBlock FontFamily="{DynamicResource FontAwesomeRegular}"
+                     Text="&#xF03E;"
+                     FontSize="16"
+                     Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="{Binding LocalImageCounterText}"
+                     Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                     FontSize="12"
+                     VerticalAlignment="Center"
+                     AutomationProperties.Name="{Binding ImageCounterAutomationText}" />
+          <Border Width="1" Height="20" Background="{DynamicResource SolidColorBrush.Background.5}" Margin="4,0" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding CounterText}"
+                     Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                     FontSize="12"
+                     VerticalAlignment="Center"
+                     AutomationProperties.Name="{Binding ItemCounterAutomationText}" />
+        </StackPanel>
+      </Border>
     </Grid>
 
     <GridSplitter x:Name="ItemSearchDetailsSplitter"
                   Grid.Column="1"
                   Width="5"
                   HorizontalAlignment="Stretch"
-                  Background="#1A1D21"
-                  ResizeDirection="Columns"
-                  IsVisible="{Binding IsItemDetailsSelected}" />
+                  Background="{DynamicResource SolidColorBrush.Background.2}"
+                  ResizeDirection="Columns" />
 
     <local:ItemDetailsControl x:Name="EmbeddedItemDetailsControl"
                               Grid.Column="2"
-                              Width="520"
                               MinWidth="460"
                               DataContext="{Binding ItemDetails}"
                               IsVisible="{Binding #ItemSearchRoot.DataContext.IsItemDetailsSelected}" />

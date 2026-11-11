@@ -34,6 +34,22 @@
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\sat-icon.png" Link="Assets\sat-icon.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ava_chest.png" Link="Assets\ava_chest.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\static_chest.png" Link="Assets\static_chest.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\openworld_chests.png" Link="Assets\openworld_chests.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\outpost_chest.png" Link="Assets\outpost_chest.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\chest_green.png" Link="Assets\chest_green.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\chest_blue.png" Link="Assets\chest_blue.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\chest_purple.png" Link="Assets\chest_purple.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\chest_gold.png" Link="Assets\chest_gold.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\chest_gray.png" Link="Assets\chest_gray.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\goldchest.png" Link="Resources\goldchest.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\gold.png" Link="Resources\gold.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\combat_swords.png" Link="Assets\combat_swords.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\auto_attack.png" Link="Assets\auto_attack.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\fishing_lure_box.png" Link="Assets\fishing_lure_box.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\flag_blackmarket.png" Link="Assets\flag_blackmarket.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\empty_icon.png" Link="Assets\empty_icon.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\quality_border*.png" Link="Assets\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\MobAvatars\*.png" Link="Assets\MobAvatars\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\green_glow.png" Link="Assets\green_glow.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\blue_glow.png" Link="Assets\blue_glow.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\purple_glow.png" Link="Assets\purple_glow.png" />

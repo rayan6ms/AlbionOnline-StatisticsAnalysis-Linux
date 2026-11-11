@@ -7,47 +7,31 @@
              x:Name="TradeControlRoot"
              Background="Transparent">
   <UserControl.Styles>
-    <Style Selector="TextBlock.tradeLabel">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="VerticalAlignment" Value="Center" />
+    <Style Selector="Border.TradeSection">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
     </Style>
-    <Style Selector="TextBlock.tradeMuted">
-      <Setter Property="Foreground" Value="#A9B5C1" />
-      <Setter Property="VerticalAlignment" Value="Center" />
+    <Style Selector="Border.TradeSubCard">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.3}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
     </Style>
-    <Style Selector="Button.tradeButton">
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinHeight" Value="24" />
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#323B43" />
-      <Setter Property="BorderBrush" Value="#56616B" />
+    <Style Selector="Button.TradeHeaderToggle">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Height" Value="42" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Button.tradeDanger">
-      <Setter Property="Background" Value="#9F2630" />
-      <Setter Property="BorderBrush" Value="#FC6163" />
-    </Style>
-    <Style Selector="ComboBox.tradeFilter">
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinHeight" Value="24" />
-      <Setter Property="Padding" Value="7,1" />
-    </Style>
-    <Style Selector="TextBlock.tradeSpinner">
-      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-      <Setter Property="RenderTransform">
-        <RotateTransform />
-      </Setter>
-      <Style.Animations>
-        <Animation Duration="0:0:4" IterationCount="INFINITE">
-          <KeyFrame Cue="0%">
-            <Setter Property="RotateTransform.Angle" Value="0" />
-          </KeyFrame>
-          <KeyFrame Cue="100%">
-            <Setter Property="RotateTransform.Angle" Value="360" />
-          </KeyFrame>
-        </Animation>
-      </Style.Animations>
+    <Style Selector="Button.TradeHeaderToggle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#202830" />
     </Style>
     <Style Selector="ListBox#TradeHistoryList">
       <Setter Property="Padding" Value="0" />
@@ -60,7 +44,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox#TradeHistoryList ListBoxItem:selected">
+    <Style Selector="ListBox#TradeHistoryList ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.tradeRankingList">
@@ -76,749 +60,396 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Focusable" Value="False" />
     </Style>
-    <Style Selector="ListBox.tradeRankingList ListBoxItem:selected">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="ToggleButton.tradeFilterChip">
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinHeight" Value="24" />
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="Margin" Value="0,0,4,4" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="#D5DDE5" />
-      <Setter Property="Background" Value="#252C34" />
-      <Setter Property="BorderBrush" Value="#3E4956" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="ToggleButton.tradeFilterChip:checked /template/ ContentPresenter">
-      <Setter Property="Background" Value="#2280BF" />
-      <Setter Property="BorderBrush" Value="#48A8E8" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-    </Style>
     <Style Selector="Button.tradeLocationHeader">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="4,2" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.tradeLocationHeader:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#2B3440" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.4}" />
     </Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
-    <DataTemplate x:Key="TradeOverviewPeriodNameTemplate"
-                  DataType="vm:TradeOverviewPeriodViewModel">
-      <Grid Name="TradeOverviewPeriodNameRow" Height="26">
-        <TextBlock FontSize="14" Foreground="#E9EDF1"
-                   VerticalAlignment="Center" Text="{Binding Name}" />
-      </Grid>
+    <DataTemplate x:Key="TradeHistoryRowTemplate" DataType="vm:TradeRowViewModel">
+      <local:TradeHistoryRowControl RowSelectionChanged="TradeRowSelection_Changed" />
     </DataTemplate>
 
-    <DataTemplate x:Key="TradeOverviewMetricValueTemplate"
-                  DataType="vm:TradeOverviewMetricValueViewModel">
-      <StackPanel Name="TradeOverviewMetricValueRow"
-                  Orientation="Horizontal" Height="26">
-        <Image Name="TradeOverviewMetricSilverIcon"
-               Width="16" Height="21" Margin="5,0"
-               HorizontalAlignment="Left"
-               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
-               ToolTip.Tip="{Binding #TradeControlRoot.DataContext.Text.Silver}" />
-        <TextBlock Name="TradeOverviewMetricValue"
-                   Height="19" FontSize="14" FontWeight="Light"
-                   VerticalAlignment="Center"
-                   Foreground="{Binding Foreground}"
-                   Text="{Binding Text}" />
-      </StackPanel>
-    </DataTemplate>
-
-    <DataTemplate x:Key="TradeOverviewMetricTemplate"
-                  DataType="vm:TradeOverviewMetricViewModel">
-      <StackPanel Name="TradeOverviewMetricColumn"
-                  Orientation="Vertical" Margin="5,0">
-        <TextBlock Name="TradeOverviewMetricHeader"
-                   MinWidth="100" Height="26" FontSize="14"
-                   FontWeight="Bold" Foreground="#DDE3E9"
-                   TextAlignment="Center" Text="{Binding Name}" />
-        <ItemsControl Name="TradeOverviewMetricValues"
-                      ItemsSource="{Binding Values}"
-                      ItemTemplate="{StaticResource TradeOverviewMetricValueTemplate}" />
-      </StackPanel>
-    </DataTemplate>
-
-    <DataTemplate x:Key="TradeHistoryRowTemplate"
-                  DataType="vm:TradeRowViewModel">
-      <local:TradeHistoryRowControl
-          RowSelectionChanged="TradeRowSelection_Changed" />
-    </DataTemplate>
-
-    <DataTemplate x:Key="TradeItemRankingEntryTemplate"
-                  DataType="vm:TradeRankingEntryViewModel">
+    <DataTemplate x:Key="TradeItemRankingEntryTemplate" DataType="vm:TradeRankingEntryViewModel">
       <Grid Margin="0,2" ColumnDefinitions="25,38,*">
-        <TextBlock Grid.Column="0" VerticalAlignment="Top"
-                   Foreground="#CBD4DC" Text="{Binding RankText}" />
-        <Border Grid.Column="1" Width="38" Height="38"
-                VerticalAlignment="Center">
-          <Image Width="38" Height="38" Stretch="Uniform"
-                 Source="{Binding Image.Icon}" />
+        <TextBlock Grid.Column="0" VerticalAlignment="Top" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="{Binding RankText}" />
+        <Border Grid.Column="1" Width="38" Height="38" VerticalAlignment="Center">
+          <Image Width="38" Height="38" Stretch="Uniform" Source="{Binding Image.Icon}" />
         </Border>
         <StackPanel Grid.Column="2" Margin="5,0,0,0">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold"
-                       Foreground="#DDE3E9" Text="{Binding TierLevel}" />
-            <TextBlock FontWeight="SemiBold" Foreground="#DDE3E9"
-                       TextTrimming="CharacterEllipsis"
-                       Text="{Binding ItemName}" />
+            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding TierLevel}" />
+            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" TextTrimming="CharacterEllipsis" Text="{Binding ItemName}" />
           </StackPanel>
-          <TextBlock Margin="0,2,0,0"
-                     Foreground="{Binding HighlightColor}"
-                     Text="{Binding HighlightText}" />
+          <TextBlock Margin="0,2,0,0" Foreground="{Binding HighlightColor}" Text="{Binding HighlightText}" />
         </StackPanel>
       </Grid>
     </DataTemplate>
 
-    <DataTemplate x:Key="TradeTransferRankingEntryTemplate"
-                  DataType="vm:TradeRankingEntryViewModel">
+    <DataTemplate x:Key="TradeTransferRankingEntryTemplate" DataType="vm:TradeRankingEntryViewModel">
       <Grid Margin="0,0,0,2" ColumnDefinitions="20,38,*">
-        <TextBlock Grid.Column="0" VerticalAlignment="Top"
-                   Foreground="#CBD4DC" Text="{Binding RankText}" />
-        <Border Grid.Column="1" Width="38" Height="38"
-                VerticalAlignment="Center">
-          <Image Width="38" Height="38" Stretch="Uniform"
-                 Source="{Binding Image.Icon}" />
+        <TextBlock Grid.Column="0" VerticalAlignment="Top" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="{Binding RankText}" />
+        <Border Grid.Column="1" Width="38" Height="38" VerticalAlignment="Center">
+          <Image Width="38" Height="38" Stretch="Uniform" Source="{Binding Image.Icon}" />
         </Border>
         <StackPanel Grid.Column="2" Margin="5,0,0,0">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold"
-                       Foreground="#DDE3E9"
-                       Text="{Binding TransferQuantityPrefix}" />
-            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold"
-                       Foreground="#DDE3E9" Text="{Binding TierLevel}" />
-            <TextBlock FontWeight="SemiBold" Foreground="#DDE3E9"
-                       TextTrimming="CharacterEllipsis"
-                       Text="{Binding ItemName}" />
+            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding TransferQuantityPrefix}" />
+            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding TierLevel}" />
+            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" TextTrimming="CharacterEllipsis" Text="{Binding ItemName}" />
           </StackPanel>
-          <TextBlock Margin="0,2,0,0"
-                     Foreground="{Binding HighlightColor}"
-                     Text="{Binding HighlightText}" />
+          <TextBlock Margin="0,2,0,0" Foreground="{Binding HighlightColor}" Text="{Binding HighlightText}" />
         </StackPanel>
       </Grid>
     </DataTemplate>
 
-    <DataTemplate x:Key="TradeVolumeRankingEntryTemplate"
-                  DataType="vm:TradeRankingEntryViewModel">
+    <DataTemplate x:Key="TradeVolumeRankingEntryTemplate" DataType="vm:TradeRankingEntryViewModel">
       <Grid Margin="0,2" ColumnDefinitions="25,38,*">
-        <TextBlock Grid.Column="0" VerticalAlignment="Top"
-                   Foreground="#CBD4DC" Text="{Binding RankText}" />
-        <Border Grid.Column="1" Width="38" Height="38"
-                VerticalAlignment="Center">
-          <Image Width="38" Height="38" Stretch="Uniform"
-                 Source="{Binding Image.Icon}" />
+        <TextBlock Grid.Column="0" VerticalAlignment="Top" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="{Binding RankText}" />
+        <Border Grid.Column="1" Width="38" Height="38" VerticalAlignment="Center">
+          <Image Width="38" Height="38" Stretch="Uniform" Source="{Binding Image.Icon}" />
         </Border>
         <StackPanel Grid.Column="2" Margin="5,0,0,0">
           <StackPanel Orientation="Horizontal">
-            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold"
-                       Foreground="#DDE3E9" Text="{Binding TierLevel}" />
-            <TextBlock FontWeight="SemiBold" Foreground="#DDE3E9"
-                       TextTrimming="CharacterEllipsis"
-                       Text="{Binding ItemName}" />
+            <TextBlock Margin="0,0,5,0" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding TierLevel}" />
+            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" TextTrimming="CharacterEllipsis" Text="{Binding ItemName}" />
           </StackPanel>
-          <TextBlock Margin="0,2,0,0" Foreground="#3498DB"
-                     Text="{Binding HighlightText}" />
+          <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" Text="{Binding HighlightText}" />
         </StackPanel>
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
 
-  <Grid Name="TradeRoot" RowDefinitions="96,4,*">
-    <Grid Name="TradeFilterRegion" Grid.Row="0"
-          RowDefinitions="30,30,30" ColumnDefinitions="*,Auto">
-      <StackPanel Name="TradeSearchRow" Grid.Row="0" Grid.Column="0"
-                  Orientation="Horizontal" VerticalAlignment="Top"
-                  Margin="10,6,10,0">
-        <TextBlock Name="TradeFilterIcon" Width="20" Height="20"
-                   Margin="0,0,5,0"
-                   FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                   FontSize="16" Foreground="#E9EDF1"
-                   TextAlignment="Center" VerticalAlignment="Center"
-                   Text="&#xF0B0;" />
-        <TextBox Name="TradeSearchBox" Width="200" Height="24"
-                 MinHeight="24" MaxHeight="24"
-                 Text="{Binding SearchText, Mode=OneWay}"
-                 TextChanged="TradeSearchBox_TextChanged" />
-        <Grid Name="TradeResetFilters" Height="20" Margin="5,0"
-              PointerReleased="TradeResetFilters_PointerReleased">
-          <TextBlock FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                     FontSize="16" Foreground="#E9EDF1"
-                     TextAlignment="Center" VerticalAlignment="Center"
-                     Text="&#xF01E;" />
-        </Grid>
-        <TextBlock Name="TradeFilteringIndicator" Classes="tradeSpinner"
-                   Height="20" Margin="5,0"
-                   IsVisible="{Binding IsFiltering}"
-                   FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                   FontSize="16" Foreground="#E9EDF1"
-                   TextAlignment="Center" VerticalAlignment="Center"
-                   Text="&#xF1CE;" />
-      </StackPanel>
+  <!-- Exact WPF v10 TradeMonitoringControl layout (06a-06e): Collapsible Filter Card + 5 Boxed Tabs + Persistent Splitter & Trade History -->
+  <Grid Name="TradeRoot">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="5" />
+      <RowDefinition Height="{Binding SplitterGridLength, Mode=TwoWay}" />
+    </Grid.RowDefinitions>
 
-      <StackPanel Name="TradeSelectorRow" Grid.Row="1" Grid.Column="0"
-                  Orientation="Horizontal" VerticalAlignment="Top"
-                  Margin="35,6,10,0">
-        <ComboBox Name="TradeTierSelector" Classes="tradeFilter"
-                  Width="80" Height="24"
-                  ItemsSource="{Binding TierOptions}"
-                  SelectedItem="{Binding SelectedTierOption, Mode=OneWay}"
-                  SelectionChanged="TradeTierSelector_SelectionChanged">
-          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-        </ComboBox>
-        <ComboBox Name="TradeLevelSelector" Classes="tradeFilter"
-                  Width="90" Height="24" Margin="10,0,0,0"
-                  ItemsSource="{Binding LevelOptions}"
-                  SelectedItem="{Binding SelectedLevelOption, Mode=OneWay}"
-                  SelectionChanged="TradeLevelSelector_SelectionChanged">
-          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-        </ComboBox>
-        <ComboBox Name="TradeLocationSelector" Classes="tradeFilter"
-                  Width="170" Height="24" Margin="10,0,0,0"
-                  ItemsSource="{Binding LocationOptions}"
-                  SelectedItem="{Binding SelectedLocationOption, Mode=OneWay}"
-                  SelectionChanged="TradeLocationSelector_SelectionChanged">
-          <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-        </ComboBox>
-      </StackPanel>
-
-      <StackPanel Grid.Row="0" Grid.Column="1" Grid.RowSpan="3"
-                  HorizontalAlignment="Right" VerticalAlignment="Top"
-                  Height="60" Margin="0,6,3,0">
-        <StackPanel Orientation="Horizontal" Height="30"
-                    MaxWidth="300" HorizontalAlignment="Right">
-          <Button Name="TradeDeleteSelected" Classes="tradeButton tradeDanger"
-                  Width="200" MinWidth="200" MaxWidth="300"
-                  Margin="5,0,0,0"
-                  IsEnabled="{Binding CanDeleteSelected}"
-                  Content="{Binding Text.DeleteSelectedTrades}"
-                  Click="TradeDeleteSelected_Click" />
-          <Grid Name="TradeInformationTrigger" Width="20" Height="20"
-                Margin="5,0,0,0" VerticalAlignment="Center"
-                PointerEntered="TradeInformationTrigger_PointerEntered"
-                PointerExited="TradeInformationTrigger_PointerExited">
-            <TextBlock FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                       FontSize="16" Foreground="#E9EDF1"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" Text="&#xF05A;" />
+    <!-- Row 0: Collapsible Filter Card (matches 06a-06e) -->
+    <Border Name="TradeFilterRegion" Grid.Row="0" Classes="TradeSection" Margin="12,8,12,8">
+      <DockPanel LastChildFill="True">
+        <Button DockPanel.Dock="Top" Classes="TradeHeaderToggle" Click="TradeFilterCardToggle_Click">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Margin="12,0,0,0" Text="Filter" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" FontFamily="{DynamicResource FontAwesomeSolid}" Text="{Binding FilterCardGlyph}" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" Margin="12,0" VerticalAlignment="Center" />
           </Grid>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Height="30"
-                    HorizontalAlignment="Right">
-          <Button Name="TradeSelectAll" Classes="tradeButton"
-                  Width="200" MinWidth="200" MaxWidth="300"
-                  Margin="5,0,25,0"
-                  IsEnabled="{Binding Current.IsAvailable}"
-                  Content="{Binding Text.SelectDeselectAll}"
-                  Click="TradeSelectAll_Click" />
-        </StackPanel>
-      </StackPanel>
+        </Button>
 
-      <StackPanel Name="TradeDateRow" Grid.Row="2" Grid.Column="0"
-                  Orientation="Horizontal" HorizontalAlignment="Left"
-                  Height="30" Margin="35,6,0,0">
-        <DatePicker Name="TradeFromDate" Height="26"
-                    SelectedDate="{Binding FromDate, Mode=OneWay}"
-                    SelectedDateChanged="TradeDate_SelectedDateChanged" />
-        <TextBlock Name="TradeToLabel" Classes="tradeLabel"
-                   Margin="5,0,0,0" VerticalAlignment="Center"
-                   xml:space="preserve"><Run Text="{Binding Text.To}" /><Run> </Run></TextBlock>
-        <DatePicker Name="TradeToDate" Height="26" Margin="5,0,0,0"
-                    SelectedDate="{Binding ToDate, Mode=OneWay}"
-                    SelectedDateChanged="TradeDate_SelectedDateChanged" />
-        <ItemsControl Name="TradeTimeRangePresets"
-                      Margin="10,0,0,0"
-                      VerticalAlignment="Center"
-                      ItemsSource="{Binding TimeRangePresets}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <ToggleButton Classes="tradeFilterChip"
-                            Margin="0,0,4,0"
-                            Content="{Binding DisplayName}"
-                            IsChecked="{Binding IsSelected, Mode=OneWay}"
-                            Click="TradeTimeRangePreset_Click" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Grid>
-
-    <Border Name="TradeFilterSeparator" Grid.Row="1"
-            Background="#2280BF" />
-
-    <TabControl Name="TradeTabs" Grid.Row="2"
-                SelectedIndex="{Binding InitialTabIndex, Mode=OneTime}"
-                Background="Transparent" Padding="0">
-      <TabItem Header="{Binding Text.TradeOverview}">
-        <Grid Name="TradeOverviewRoot">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="5" />
-            <RowDefinition Height="{Binding SplitterGridLength, Mode=TwoWay}" />
-          </Grid.RowDefinitions>
-
-          <Grid Name="TradeOverviewScrollRegion" Grid.Row="0"
-                Grid.RowSpan="2" Margin="0,5,0,6">
-            <ScrollViewer Name="TradeOverviewScrollViewer"
-                          HorizontalScrollBarVisibility="Disabled"
-                          VerticalScrollBarVisibility="Auto">
-              <StackPanel>
-              <StackPanel Name="TradeOverviewStatistics"
-                          Orientation="Vertical"
-                          HorizontalAlignment="Center">
-                <StackPanel Name="TradeOverviewStatisticsColumns"
-                            Orientation="Horizontal">
-                  <ItemsControl Name="TradeOverviewPeriods"
-                                Margin="0,26,20,0"
-                                ItemsSource="{Binding OverviewPeriods}"
-                                ItemTemplate="{StaticResource TradeOverviewPeriodNameTemplate}" />
-                  <ItemsControl Name="TradeOverviewMetrics"
-                                ItemsSource="{Binding OverviewMetrics}"
-                                ItemTemplate="{StaticResource TradeOverviewMetricTemplate}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                  </ItemsControl>
-                </StackPanel>
-
-                <StackPanel Name="TradeMostExpensiveSection"
-                            Orientation="Vertical" Margin="0,15">
-                  <StackPanel Name="TradeMostExpensiveSaleCard"
-                              Orientation="Vertical" Margin="5,0">
-                    <TextBlock Name="TradeMostExpensiveSaleTitle"
-                               MinWidth="250" Height="21" FontSize="14"
-                               FontWeight="Bold" Foreground="#DDE3E9"
-                               VerticalAlignment="Center" TextAlignment="Center"
-                               Text="{Binding Text.MostExpensiveSale}" />
-                    <StackPanel Name="TradeMostExpensiveSaleContent"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Center">
-                      <Grid Name="TradeMostExpensiveSaleItemSlot"
-                            Width="50" Height="50" Margin="0,0,5,0"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-                        <Image Name="TradeMostExpensiveSaleItemIcon"
-                               Width="50" Height="50" Stretch="Uniform"
-                               Source="{Binding MostExpensiveSale.Image.Icon}" />
-                      </Grid>
-                      <StackPanel Orientation="Vertical">
-                        <StackPanel Orientation="Horizontal">
-                          <TextBlock Name="TradeMostExpensiveSaleTier"
-                                     Margin="0,0,3,0" FontSize="14"
-                                     Foreground="#E9EDF1"
-                                     Text="{Binding MostExpensiveSale.TierLevel}" />
-                          <TextBlock Name="TradeMostExpensiveSaleItemName"
-                                     FontSize="14" Foreground="#E9EDF1"
-                                     Text="{Binding MostExpensiveSale.ItemName}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                          <Image Name="TradeMostExpensiveSaleSilverIcon"
-                                 Width="16" Height="16" Margin="5,0"
-                                 HorizontalAlignment="Left"
-                                 Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
-                                 ToolTip.Tip="{Binding Text.Silver}" />
-                          <TextBlock Name="TradeMostExpensiveSaleValue"
-                                     FontSize="14" FontWeight="Light"
-                                     Foreground="#35DB6C"
-                                     VerticalAlignment="Center"
-                                     Text="{Binding MostExpensiveSale.ValueText}" />
-                        </StackPanel>
-                      </StackPanel>
+        <Border Padding="12,10" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,1,0,0" IsVisible="{Binding IsFilterCardExpanded}">
+          <StackPanel Spacing="8">
+            <!-- Filter Row 0: Status | Search | Time range | Reset/Delete/SelectAll/Info -->
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Status" />
+                  <Button Classes="Neutral" MinWidth="180" Height="30" Click="TradeMonitoringActivationToggle_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="{Binding TradeTrackingGlyph}" Foreground="{Binding TradeTrackingBrush}" FontSize="15" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding TradeTrackingStatusText}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" VerticalAlignment="Center" />
                     </StackPanel>
-                  </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Border>
 
-                  <StackPanel Name="TradeMostExpensivePurchaseCard"
-                              Orientation="Vertical" Margin="5,7,5,0">
-                    <TextBlock Name="TradeMostExpensivePurchaseTitle"
-                               MinWidth="250" Height="21" FontSize="14"
-                               FontWeight="Bold" Foreground="#DDE3E9"
-                               VerticalAlignment="Center" TextAlignment="Center"
-                               Text="{Binding Text.MostExpensivePurchase}" />
-                    <StackPanel Name="TradeMostExpensivePurchaseContent"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Center">
-                      <Grid Name="TradeMostExpensivePurchaseItemSlot"
-                            Width="50" Height="50" Margin="0,0,5,0"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-                        <Image Name="TradeMostExpensivePurchaseItemIcon"
-                               Width="50" Height="50" Stretch="Uniform"
-                               Source="{Binding MostExpensivePurchase.Image.Icon}" />
-                      </Grid>
-                      <StackPanel Orientation="Vertical">
-                        <StackPanel Orientation="Horizontal">
-                          <TextBlock Name="TradeMostExpensivePurchaseTier"
-                                     Margin="0,0,3,0" FontSize="14"
-                                     Foreground="#E9EDF1"
-                                     Text="{Binding MostExpensivePurchase.TierLevel}" />
-                          <TextBlock Name="TradeMostExpensivePurchaseItemName"
-                                     FontSize="14" Foreground="#E9EDF1"
-                                     Text="{Binding MostExpensivePurchase.ItemName}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                          <Image Name="TradeMostExpensivePurchaseSilverIcon"
-                                 Width="16" Height="16" Margin="5,0"
-                                 HorizontalAlignment="Left"
-                                 Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
-                                 ToolTip.Tip="{Binding Text.Silver}" />
-                          <TextBlock Name="TradeMostExpensivePurchaseValue"
-                                     FontSize="14" FontWeight="Light"
-                                     Foreground="#FA494C"
-                                     VerticalAlignment="Center"
-                                     Text="{Binding MostExpensivePurchase.ValueText}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </StackPanel>
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-              <Border Name="TradeSettingsSeparator" Height="4"
-                      Background="#1A1D21" />
-              <StackPanel Name="TradeSettingsSection" Margin="10,0,0,0">
-                <TextBlock Name="TradeSettingsTitle" Height="20"
-                           Margin="0,5,0,0" FontSize="14"
-                           FontWeight="Light" Foreground="#63B0E3"
-                           Text="{Binding Text.Settings}" />
-                <StackPanel Orientation="Horizontal" Margin="-3,0,0,0">
-                  <StackPanel Margin="0,5,5,5">
-                    <CheckBox Name="TradeMonitoringActiveSetting"
-                              MinWidth="220" Margin="0,0,0,5"
-                              HorizontalAlignment="Left"
-                              Content="{Binding Text.TradeMonitoringActive}"
-                              IsChecked="{Binding Current.Settings.IsTradeMonitoringActive, Mode=OneWay}"
-                              Click="TradeSettings_Click" />
-                    <CheckBox Name="TradeIgnoreZeroMailSetting"
-                              MinWidth="220" Margin="0,5,0,0"
-                              HorizontalAlignment="Left"
-                              Content="{Binding Text.IgnoreMailsWithZeroValues}"
-                              IsChecked="{Binding Current.Settings.IgnoreMailsWithZeroValues, Mode=OneWay}"
-                              Click="TradeSettings_Click" />
-                  </StackPanel>
-                  <StackPanel Margin="5,0,0,5">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                      <TextBox Name="TradeMarketTaxRate"
-                               Width="25" MinWidth="25" MaxWidth="25"
-                               Height="20" MinHeight="20" MaxHeight="20"
-                               Text="{Binding Current.Settings.MarketTaxRate, Mode=OneWay}"
-                               LostFocus="TradeMarketTaxRate_LostFocus" />
-                      <TextBlock MinWidth="100" Margin="5,0,0,0"
-                                 Classes="tradeLabel"
-                                 Text="{Binding Text.MarketTaxRate}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                      <TextBox Name="TradeMarketTaxSetupRate"
-                               Width="25" MinWidth="25" MaxWidth="25"
-                               Height="20" MinHeight="20" MaxHeight="20"
-                               Margin="0,-2,0,0"
-                               Text="{Binding Current.Settings.MarketTaxSetupRate, Mode=OneWay}"
-                               LostFocus="TradeMarketTaxRate_LostFocus" />
-                      <TextBlock MinWidth="100" Margin="5,0,0,0"
-                                 Classes="tradeLabel"
-                                 Text="{Binding Text.MarketTaxSetupRate}" />
-                    </StackPanel>
-                  </StackPanel>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
-                  <ComboBox Name="TradeRetentionSelector"
-                            Width="200" Height="26"
-                            MinHeight="26" MaxHeight="26"
-                            ItemsSource="{Binding RetentionOptions}"
-                            SelectedItem="{Binding SelectedRetentionOption, Mode=OneWay}"
-                            SelectionChanged="TradeRetentionSelector_SelectionChanged">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <CheckBox Name="TradePlayerMonitoringActiveSetting"
-                            MinWidth="180" Margin="15,4,0,0"
-                            HorizontalAlignment="Left"
-                            Content="{Binding Text.PlayerTradeMonitoringActive}"
-                            IsChecked="{Binding Current.Settings.IsPlayerTradeMonitoringActive, Mode=OneWay}"
-                            Click="TradeSettings_Click" />
-                </StackPanel>
-                <Grid Height="25" />
+              <StackPanel Width="220" Margin="0,0,12,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Search}" />
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF002;" FontSize="14" Foreground="{DynamicResource SolidColorBrush.Text.2}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                  <TextBox Name="TradeSearchBox" Grid.Column="1" Height="30" Text="{Binding SearchText, Mode=OneWay}" TextChanged="TradeSearchBox_TextChanged" />
+                </Grid>
               </StackPanel>
 
-              <StackPanel Name="TradeManualSection" Margin="10,0,0,0">
-                <Border Name="TradeManualSeparator" Height="4"
-                        Background="#1A1D21" />
-                <TextBlock Name="TradeManualTitle" Height="20"
-                           Margin="2,5,0,0" FontSize="14"
-                           FontWeight="Light" Foreground="#63B0E3"
-                           Text="{Binding Text.AddTradeManually}" />
-                <ComboBox Name="TradeManualTypeSelector"
-                          Width="200" Height="26"
-                          MinHeight="26" MaxHeight="26"
-                          Margin="0,5,0,5"
-                          HorizontalAlignment="Left" SelectedIndex="0">
-                  <ComboBoxItem Content="{Binding Text.Sold}" />
-                  <ComboBoxItem Content="{Binding Text.Bought}" />
-                </ComboBox>
-                <StackPanel Orientation="Horizontal">
-                  <StackPanel Width="300" Margin="0,0,5,0">
-                    <TextBlock Classes="tradeLabel"
-                               Text="{Binding Text.Description}" />
-                    <TextBox Name="TradeManualDescription" Height="40"
-                             VerticalContentAlignment="Top"
-                             TextWrapping="Wrap" />
-                  </StackPanel>
-                  <StackPanel Width="120" Margin="5,0">
-                    <TextBlock Classes="tradeLabel"
-                               Text="{Binding Text.Value}" />
-                    <TextBox Name="TradeManualValue" Text="0" />
-                  </StackPanel>
-                </StackPanel>
-                <Button Name="TradeAddManual" Classes="tradeButton"
-                        Width="200" MinWidth="200" MaxWidth="300"
-                        Margin="0,10" HorizontalAlignment="Left"
-                        IsEnabled="{Binding Current.IsAvailable}"
-                        Content="{Binding Text.AddTrade}"
-                        Click="TradeAddManual_Click" />
-                <Grid Height="25" />
-              </StackPanel>
-
-              <StackPanel Name="TradeExportSection" Margin="10,0,0,0">
-                <Border Name="TradeExportSeparator" Height="4"
-                        Background="#1A1D21" />
-                <TextBlock Name="TradeExportTitle" Height="20"
-                           Margin="2,5,0,0" FontSize="14"
-                           FontWeight="Light" Foreground="#63B0E3"
-                           Text="{Binding Text.Export}" />
-                <Button Name="TradeExportCsv" Classes="tradeButton"
-                        Width="200" MinWidth="200" MaxWidth="300"
-                        Margin="0,10" HorizontalAlignment="Left"
-                        IsEnabled="{Binding CanExport}"
-                        Content="{Binding Text.ExportTradesAsCsv}"
-                        Click="TradeExportCsv_Click" />
-                <Grid Height="25" />
-              </StackPanel>
-
-              <!-- v10.0.6 Previous-Period Overview Comparison -->
-              <StackPanel Name="TradePeriodComparisonSection" Margin="10,0,10,12">
-                <Border Height="4" Background="#1A1D21" Margin="0,0,0,6" />
-                <TextBlock FontSize="14"
-                           FontWeight="Light"
-                           Foreground="#63B0E3"
-                           Margin="2,0,0,6"
-                           Text="{Binding Text.PeriodComparisonTitle}" />
-                <UniformGrid Columns="2">
-                  <Border Margin="0,0,6,0"
-                          Padding="10,8"
-                          Background="#171C22"
-                          BorderBrush="#27303A"
-                          BorderThickness="1"
-                          CornerRadius="6">
-                    <StackPanel Spacing="3">
-                      <TextBlock FontSize="12"
-                                 Foreground="#9AA6B2"
-                                 Text="{Binding Text.NetProfit}" />
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Name="TradeComparisonCurrentNetProfit"
-                                   FontSize="16"
-                                   FontWeight="Bold"
-                                   Foreground="#E9EDF1"
-                                   Text="{Binding PeriodComparison.CurrentNetProfitText}" />
-                        <TextBlock Name="TradeComparisonNetProfitDelta"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center"
-                                   Foreground="{Binding PeriodComparison.NetProfitDeltaColor}"
-                                   Text="{Binding PeriodComparison.NetProfitDeltaText}" />
-                      </StackPanel>
-                      <TextBlock FontSize="11"
-                                 Foreground="#8894A0"
-                                 Text="{Binding PeriodComparison.PreviousNetProfitText, StringFormat={}Previous: {0}}" />
-                    </StackPanel>
-                  </Border>
-
-                  <Border Margin="6,0,0,0"
-                          Padding="10,8"
-                          Background="#171C22"
-                          BorderBrush="#27303A"
-                          BorderThickness="1"
-                          CornerRadius="6">
-                    <StackPanel Spacing="3">
-                      <TextBlock FontSize="12"
-                                 Foreground="#9AA6B2"
-                                 Text="{Binding Text.Volume}" />
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Name="TradeComparisonCurrentVolume"
-                                   FontSize="16"
-                                   FontWeight="Bold"
-                                   Foreground="#E9EDF1"
-                                   Text="{Binding PeriodComparison.CurrentVolumeText}" />
-                        <TextBlock Name="TradeComparisonVolumeDelta"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center"
-                                   Foreground="{Binding PeriodComparison.VolumeDeltaColor}"
-                                   Text="{Binding PeriodComparison.VolumeDeltaText}" />
-                      </StackPanel>
-                      <TextBlock FontSize="11"
-                                 Foreground="#8894A0"
-                                 Text="{Binding PeriodComparison.PreviousVolumeText, StringFormat={}Previous: {0}}" />
-                    </StackPanel>
-                  </Border>
-                </UniformGrid>
-              </StackPanel>
-
-              <!-- v10.0.6 Multi-Select Filter Chips (Tier / Enchantment / 12 Locations) -->
-              <StackPanel Name="TradeMultiSelectFiltersSection" Margin="10,0,10,18" Spacing="6">
-                <Border Height="4" Background="#1A1D21" Margin="0,0,0,4" />
-                <WrapPanel>
-                  <StackPanel Margin="0,0,18,4" Spacing="3">
-                    <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#8E9BA8"
-                               Text="{Binding Text.Tier}" />
-                    <ItemsControl Name="TradeTierFilterChips"
-                                  ItemsSource="{Binding TierFilterChips}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <WrapPanel />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <ToggleButton Classes="tradeFilterChip"
-                                        Content="{Binding DisplayName}"
-                                        IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                        Click="TradeTierChip_Click" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-
-                  <StackPanel Margin="0,0,12,4" Spacing="3">
-                    <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#8E9BA8"
-                               Text="{Binding Text.Enchantment}" />
-                    <ItemsControl Name="TradeEnchantmentFilterChips"
-                                  ItemsSource="{Binding EnchantmentFilterChips}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <WrapPanel />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <ToggleButton Classes="tradeFilterChip"
-                                        Content="{Binding DisplayName}"
-                                        IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                        Click="TradeEnchantmentChip_Click" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </WrapPanel>
-
-                <StackPanel Spacing="3">
-                  <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="#8E9BA8"
-                             Text="{Binding Text.Locations}" />
-                  <ItemsControl Name="TradeLocationFilterChips"
-                                ItemsSource="{Binding LocationFilterChips}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <WrapPanel />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+              <StackPanel Margin="0,0,12,6">
+                <TextBlock Classes="WpfFilterLabel" Text="Time range" />
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <DatePicker Name="TradeFromDate" Height="30" SelectedDate="{Binding FromDate, Mode=OneWay}" SelectedDateChanged="TradeDate_SelectedDateChanged" />
+                  <TextBlock Name="TradeToLabel" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding Text.To}" />
+                  <DatePicker Name="TradeToDate" Height="30" SelectedDate="{Binding ToDate, Mode=OneWay}" SelectedDateChanged="TradeDate_SelectedDateChanged" />
+                  <ItemsControl Name="TradeTimeRangePresets" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding TimeRangePresets}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <ToggleButton Classes="tradeFilterChip"
-                                      Content="{Binding DisplayName}"
-                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                      Click="TradeLocationChip_Click" />
+                        <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeTimeRangePreset_Click" />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </StackPanel>
+                </WrapPanel>
               </StackPanel>
-              </StackPanel>
-            </ScrollViewer>
 
-            <StackPanel Name="TradeCountOverlay"
-                        Orientation="Horizontal" Height="28"
-                        VerticalAlignment="Bottom"
-                        HorizontalAlignment="Right"
-                        IsHitTestVisible="False">
-              <TextBlock Name="TradeCountText" Margin="0,0,10,0"
-                         Foreground="#CBD4DC" VerticalAlignment="Center"
-                         Text="{Binding CountText}" />
-              <Grid Name="TradeCountIcon" Width="16" Height="16"
-                    Margin="0,0,27,0" VerticalAlignment="Center">
-                <TextBlock FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                           FontSize="14" Foreground="#CBD4DC"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center" Text="&#xF022;" />
-              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6" VerticalAlignment="Bottom">
+                <Button Name="TradeResetFilters" Classes="Neutral" Width="32" Height="30" Padding="0" Click="TradeResetFiltersButton_Click">
+                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF2F9;" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                </Button>
+                <Button Name="TradeDeleteSelected" Classes="Danger" Height="30" MinWidth="170" Padding="12,0" IsEnabled="{Binding CanDeleteSelected}" Content="{Binding Text.DeleteSelectedTrades}" Click="TradeDeleteSelected_Click" />
+                <Button Name="TradeSelectAll" Classes="Neutral" Height="30" MinWidth="170" Padding="12,0" IsEnabled="{Binding Current.IsAvailable}" Content="{Binding Text.SelectDeselectAll}" Click="TradeSelectAll_Click" />
+                <Grid Name="TradeInformationTrigger" Width="22" Height="30" Margin="4,0,0,0" PointerEntered="TradeInformationTrigger_PointerEntered" PointerExited="TradeInformationTrigger_PointerExited">
+                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Text.1}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="&#xF05A;" />
+                </Grid>
+              </StackPanel>
+            </WrapPanel>
+
+            <!-- Filter Row 1: Tier & Enchantment chips -->
+            <WrapPanel Orientation="Horizontal">
+              <StackPanel Margin="0,0,16,0">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Tier}" />
+                <ItemsControl Name="TradeTierFilterChips" ItemsSource="{Binding TierFilterChips}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeTierChip_Click" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Enchantment}" />
+                <ItemsControl Name="TradeEnchantmentFilterChips" ItemsSource="{Binding EnchantmentFilterChips}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeEnchantmentChip_Click" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </WrapPanel>
+
+            <!-- Filter Row 2: Locations chips -->
+            <StackPanel>
+              <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Locations}" />
+              <ItemsControl Name="TradeLocationFilterChips" ItemsSource="{Binding LocationFilterChips}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeLocationChip_Click" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
-          </Grid>
+          </StackPanel>
+        </Border>
+      </DockPanel>
+    </Border>
 
-          <GridSplitter Name="TradeOverviewSplitter" Grid.Row="1" Height="5"
-                        MinHeight="5" MaxHeight="5"
-                        Background="#2280BF" ResizeDirection="Rows"
-                        HorizontalAlignment="Stretch" />
+    <!-- Row 1: 5 Boxed Tabs (Trade Overview | Profit over Time | Top Item Ranking | Locations | Settings) -->
+    <TabControl Name="TradeTabs" Grid.Row="1" Margin="12,0,12,0" SelectedIndex="{Binding InitialTabIndex, Mode=OneTime}" Background="Transparent" Padding="0">
+      <!-- TAB 0: TRADE OVERVIEW (06a) -->
+      <TabItem Header="{Binding Text.TradeOverview}">
+        <ScrollViewer Name="TradeOverviewScrollViewer" Margin="0,8,0,4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="8">
+            <!-- 4 KPI Cards (Total sales, Total purchases, Trade volume, Profit) -->
+            <UniformGrid Columns="4" ColumnSpacing="8">
+              <Border Classes="TradeSubCard" Height="88" Padding="10,8">
+                <Grid ColumnDefinitions="56,*">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                    <Ellipse Fill="#1435DB6C" Stroke="{DynamicResource SolidColorBrush.Accent.Green.3}" StrokeThickness="1" />
+                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF4C0;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Total sales" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding TotalSalesSummaryText}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Accent.Green.1}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="16" Height="16" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="→ 0.0%" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
 
-          <Grid Grid.Row="2">
-            <ListBox Name="TradeHistoryList"
-                     ItemsSource="{Binding Rows}"
-                     ItemTemplate="{StaticResource TradeHistoryRowTemplate}" />
-          </Grid>
-        </Grid>
+              <Border Classes="TradeSubCard" Height="88" Padding="10,8">
+                <Grid ColumnDefinitions="56,*">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                    <Ellipse Fill="#14FC6163" Stroke="{DynamicResource SolidColorBrush.Accent.Red.3}" StrokeThickness="1" />
+                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF07A;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Total purchases" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding TotalPurchasesSummaryText}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Accent.Red.1}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="16" Height="16" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="→ 0.0%" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Classes="TradeSubCard" Height="88" Padding="10,8">
+                <Grid ColumnDefinitions="56,*">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                    <Ellipse Fill="#143AA6E8" Stroke="{DynamicResource SolidColorBrush.Accent.Blue.3}" StrokeThickness="1" />
+                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF362;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Trade volume" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Name="TradeComparisonCurrentVolume" Text="{Binding TradeVolumeSummaryText}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.1}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="16" Height="16" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Name="TradeComparisonVolumeDelta" Text="{Binding VolumeDeltaText}" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Classes="TradeSubCard" Height="88" Padding="10,8">
+                <Grid ColumnDefinitions="56,*">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                    <Ellipse Fill="#1435DB6C" Stroke="{DynamicResource SolidColorBrush.Accent.Green.3}" StrokeThickness="1" />
+                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF201;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Profit" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Name="TradeComparisonCurrentNetProfit" Text="{Binding NetProfitSummaryText}" FontSize="22" FontWeight="SemiBold" Foreground="{Binding NetProfitSummaryColor}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="16" Height="16" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Name="TradeComparisonNetProfitDelta" Text="{Binding NetProfitDeltaText}" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </UniformGrid>
+
+            <!-- Trade Statistics Table (matches 06a) -->
+            <Border Classes="TradeSection">
+              <Grid RowDefinitions="42,36,Auto">
+                <Border Grid.Row="0" Padding="14,0" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="Trade statistics" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Row="1" Padding="14,0" Background="{DynamicResource SolidColorBrush.Background.3}" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="185,*,*,*,*">
+                    <StackPanel Grid.Column="1" Margin="0,0,18,0" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Text.Sold}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="5,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,18,0" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Text.Bought}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="5,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Margin="0,0,18,0" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Text.Tax}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="5,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Margin="0,0,18,0" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Text.NetProfit}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="14" Height="14" Margin="5,0,0,0" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <ItemsControl Name="TradeOverviewPeriods" Grid.Row="2" ItemsSource="{Binding OverviewPeriods}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:TradeOverviewPeriodViewModel">
+                      <Border Height="34" Padding="14,0" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="185,*,*,*,*">
+                          <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.2}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Margin="0,0,18,0" Text="{Binding SoldText}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="2" Margin="0,0,18,0" Text="{Binding BoughtText}" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="3" Margin="0,0,18,0" Text="{Binding TaxText}" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="4" Margin="0,0,18,0" Text="{Binding NetProfitText}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </Border>
+
+            <!-- Most expensive sale & Most expensive purchase cards -->
+            <Grid ColumnDefinitions="*,8,*">
+              <Border Grid.Column="0" MinHeight="104" Background="#13251D" BorderBrush="{DynamicResource SolidColorBrush.Accent.Green.3}" BorderThickness="1" CornerRadius="4" Padding="14,12">
+                <Grid ColumnDefinitions="72,*">
+                  <Image Grid.Column="0" Width="60" Height="60" VerticalAlignment="Center" Source="{Binding MostExpensiveSale.Image.Icon}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                    <TextBlock Text="{Binding Text.MostExpensiveSale}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="{Binding MostExpensiveSale.TierLevel}" FontSize="14" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                      <TextBlock Text="{Binding MostExpensiveSale.ItemName}" FontSize="14" Foreground="{DynamicResource SolidColorBrush.Text.1}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="18" Height="18" />
+                      <TextBlock Text="{Binding MostExpensiveSale.ValueText, FallbackValue=0, TargetNullValue=0}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Grid.Column="2" MinHeight="104" Background="#25161B" BorderBrush="{DynamicResource SolidColorBrush.Accent.Red.3}" BorderThickness="1" CornerRadius="4" Padding="14,12">
+                <Grid ColumnDefinitions="72,*">
+                  <Image Grid.Column="0" Width="60" Height="60" VerticalAlignment="Center" Source="{Binding MostExpensivePurchase.Image.Icon}" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                    <TextBlock Text="{Binding Text.MostExpensivePurchase}" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="{Binding MostExpensivePurchase.TierLevel}" FontSize="14" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                      <TextBlock Text="{Binding MostExpensivePurchase.ItemName}" FontSize="14" Foreground="{DynamicResource SolidColorBrush.Text.1}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="18" Height="18" />
+                      <TextBlock Text="{Binding MostExpensivePurchase.ValueText, FallbackValue=0, TargetNullValue=0}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <!-- Side-by-side Add trade manually & Export cards -->
+            <Grid ColumnDefinitions="*,8,*">
+              <Border Grid.Column="0" Classes="TradeSubCard" Padding="12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding Text.AddTradeManually}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                  <ComboBox Name="TradeManualTypeSelector" Width="200" HorizontalAlignment="Left" SelectedIndex="0">
+                    <ComboBoxItem Content="{Binding Text.Sold}" />
+                    <ComboBoxItem Content="{Binding Text.Bought}" />
+                  </ComboBox>
+                  <Grid ColumnDefinitions="*,120" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Description}" />
+                      <TextBox Name="TradeManualDescription" Height="38" VerticalContentAlignment="Top" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Value}" />
+                      <TextBox Name="TradeManualValue" Height="30" Text="0" />
+                    </StackPanel>
+                  </Grid>
+                  <Button Name="TradeAddManual" Classes="Primary" Width="200" Height="30" HorizontalAlignment="Left" IsEnabled="{Binding Current.IsAvailable}" Content="{Binding Text.AddTrade}" Click="TradeAddManual_Click" />
+                </StackPanel>
+              </Border>
+
+              <Border Grid.Column="2" Classes="TradeSubCard" Padding="12">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="Export" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                  <Button Name="TradeExportCsv" Classes="Primary" Width="220" Height="30" HorizontalAlignment="Left" IsEnabled="{Binding CanExport}" Content="{Binding Text.ExportTradesAsCsv}" Click="TradeExportCsv_Click" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
-      <TabItem Header="{Binding Text.Diagrams}">
-        <ScrollViewer Name="TradeDiagramsScrollViewer"
-                      Margin="10"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-          <StackPanel Name="TradeDiagramsRoot">
-            <Border Margin="0,0,0,10">
-              <Grid RowDefinitions="Auto,Auto,*">
-                <TextBlock Name="TradeProfitOverTimeTitle"
-                           Grid.Row="0"
-                           Classes="tradeLabel"
-                           FontSize="18"
-                           FontWeight="SemiBold"
-                           Text="{Binding Text.ProfitOverTime}" />
-                <StackPanel Grid.Row="1"
-                            Orientation="Horizontal"
-                            Margin="0,10">
-                  <ComboBox Name="TradeAggregationSelector"
-                            Classes="tradeFilter"
-                            Width="140"
-                            Height="24"
-                            ItemsSource="{Binding AggregationOptions}"
-                            SelectedItem="{Binding SelectedAggregationOption, Mode=OneWay}"
-                            SelectionChanged="TradeAggregationSelector_SelectionChanged">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
+
+      <!-- TAB 1: PROFIT OVER TIME (06b — Side-by-side charts matching WPF!) -->
+      <TabItem Header="{Binding Text.ProfitOverTime}">
+        <ScrollViewer Name="TradeDiagramsScrollViewer" Margin="0,8,0,4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <Grid Name="TradeDiagramsRoot" ColumnDefinitions="*,8,*">
+            <Border Grid.Column="0" Classes="TradeSection" Padding="12">
+              <Grid RowDefinitions="Auto,Auto,380">
+                <TextBlock Name="TradeProfitOverTimeTitle" Grid.Row="0" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.ProfitOverTime}" />
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10">
+                  <ComboBox Name="TradeAggregationSelector" Width="160" ItemsSource="{Binding AggregationOptions}" SelectedItem="{Binding SelectedAggregationOption, Mode=OneWay}" SelectionChanged="TradeAggregationSelector_SelectionChanged">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
                 </StackPanel>
-                <Border Name="TradeProfitOverTimeChartBorder"
-                        Grid.Row="2"
-                        Height="320"
-                        BorderBrush="#101215">
+                <Border Name="TradeProfitOverTimeChartBorder" Grid.Row="2" Classes="TradeSubCard" Padding="6">
                   <lvc:CartesianChart Name="TradeProfitOverTimeChart"
                                       Series="{Binding ProfitOverTimeSeries}"
                                       XAxes="{Binding ProfitOverTimeXAxes}"
@@ -832,223 +463,99 @@
               </Grid>
             </Border>
 
-            <Border Name="TradeDiagramsSeparator"
-                    Height="4"
-                    Margin="0,0,0,10"
-                    Background="#185D8B"
-                    VerticalAlignment="Top" />
-
-            <Border>
-              <Grid RowDefinitions="Auto,Auto,*">
-                <TextBlock Name="TradeTimeOfDayTitle"
-                           Grid.Row="0"
-                           Classes="tradeLabel"
-                           FontSize="18"
-                           FontWeight="SemiBold"
-                           Text="{Binding Text.ProfitByTimeOfDay}" />
-                <StackPanel Grid.Row="1"
-                            Orientation="Horizontal"
-                            Margin="0,10">
-                  <ComboBox Name="TradeTimeOfDayModeSelector"
-                            Classes="tradeFilter"
-                            Width="140"
-                            Height="24"
-                            Margin="10,0,0,0"
-                            ItemsSource="{Binding TimeOfDayModeOptions}"
-                            SelectedItem="{Binding SelectedTimeOfDayModeOption, Mode=OneWay}"
-                            SelectionChanged="TradeTimeOfDayModeSelector_SelectionChanged">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
+            <Border Grid.Column="2" Classes="TradeSection" Padding="12">
+              <Grid RowDefinitions="Auto,Auto,380">
+                <TextBlock Name="TradeTimeOfDayTitle" Grid.Row="0" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.ProfitByTimeOfDay}" />
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,10">
+                  <ComboBox Name="TradeTimeOfDayModeSelector" Width="140" ItemsSource="{Binding TimeOfDayModeOptions}" SelectedItem="{Binding SelectedTimeOfDayModeOption, Mode=OneWay}" SelectionChanged="TradeTimeOfDayModeSelector_SelectionChanged">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
-                  <ComboBox Name="TradeTimeOfDayMetricSelector"
-                            Classes="tradeFilter"
-                            Width="210"
-                            Height="24"
-                            Margin="10,0,0,0"
-                            ItemsSource="{Binding TimeOfDayMetricOptions}"
-                            SelectedItem="{Binding SelectedTimeOfDayMetricOption, Mode=OneWay}"
-                            SelectionChanged="TradeTimeOfDayMetricSelector_SelectionChanged">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
+                  <ComboBox Name="TradeTimeOfDayMetricSelector" Width="210" ItemsSource="{Binding TimeOfDayMetricOptions}" SelectedItem="{Binding SelectedTimeOfDayMetricOption, Mode=OneWay}" SelectionChanged="TradeTimeOfDayMetricSelector_SelectionChanged">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
                 </StackPanel>
-                <Grid Grid.Row="2">
-                  <Border Name="TradeTimeOfDayHeatmapBorder"
-                          Height="380"
-                          BorderBrush="#101215"
-                          IsVisible="{Binding IsTimeOfDayHeatmapVisible}">
-                    <local:TradeTimeOfDayHeatmapControl
-                        Name="TradeTimeOfDayHeatmap"
-                        Points="{Binding Current.ProfitByTimeOfDayHeatmap}"
-                        Metric="{Binding Current.TimeOfDayMetric}"
-                        PointerWheelChanged="TradeDiagramChart_PointerWheelChanged" />
-                  </Border>
-                  <Border Name="TradeTimeOfDayHourlyBorder"
-                          Height="380"
-                          BorderBrush="#101215"
-                          IsVisible="{Binding IsTimeOfDayHourlyVisible}">
-                    <lvc:CartesianChart Name="TradeTimeOfDayHourlyChart"
-                                        Series="{Binding ProfitByTimeOfDaySeries}"
-                                        XAxes="{Binding ProfitByTimeOfDayXAxes}"
-                                        YAxes="{Binding ProfitByTimeOfDayYAxes}"
-                                        TooltipPosition="Center"
-                                        FindingStrategy="ExactMatchTakeClosest"
-                                        LegendPosition="Hidden"
-                                        Background="Transparent"
-                                        PointerWheelChanged="TradeDiagramChart_PointerWheelChanged" />
-                  </Border>
-                </Grid>
+                <Border Grid.Row="2" Classes="TradeSubCard" Padding="6">
+                  <Grid>
+                    <Border Name="TradeTimeOfDayHeatmapBorder" IsVisible="{Binding IsTimeOfDayHeatmapVisible}">
+                      <local:TradeTimeOfDayHeatmapControl Name="TradeTimeOfDayHeatmap" Points="{Binding Current.ProfitByTimeOfDayHeatmap}" Metric="{Binding Current.TimeOfDayMetric}" PointerWheelChanged="TradeDiagramChart_PointerWheelChanged" />
+                    </Border>
+                    <Border Name="TradeTimeOfDayHourlyBorder" IsVisible="{Binding IsTimeOfDayHourlyVisible}">
+                      <lvc:CartesianChart Name="TradeTimeOfDayHourlyChart"
+                                          Series="{Binding ProfitByTimeOfDaySeries}"
+                                          XAxes="{Binding ProfitByTimeOfDayXAxes}"
+                                          YAxes="{Binding ProfitByTimeOfDayYAxes}"
+                                          TooltipPosition="Center"
+                                          FindingStrategy="ExactMatchTakeClosest"
+                                          LegendPosition="Hidden"
+                                          Background="Transparent"
+                                          PointerWheelChanged="TradeDiagramChart_PointerWheelChanged" />
+                    </Border>
+                  </Grid>
+                </Border>
               </Grid>
             </Border>
-          </StackPanel>
+          </Grid>
         </ScrollViewer>
       </TabItem>
+
+      <!-- TAB 2: TOP ITEM RANKING (06c — 2-column grid matching WPF!) -->
       <TabItem Header="{Binding Text.TopItemRanking}">
-        <ScrollViewer Name="TradeRankingScrollViewer"
-                      Margin="10,0,0,0"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-          <StackPanel Name="TradeRankingRoot">
-            <Border Margin="0,0,0,10">
-              <Grid RowDefinitions="Auto,*">
-                <TextBlock Name="TradeProfitRankingTitle"
-                           FontSize="16" FontWeight="SemiBold"
-                           Foreground="#E9EDF1"
-                           Text="{Binding Text.TopTransferByProfit}" />
-                <ListBox Name="TradeProfitRankingList" Grid.Row="1"
-                         Classes="tradeRankingList" Margin="0,12,0,0"
-                         IsHitTestVisible="False"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding Rankings.Profit}"
-                         ItemTemplate="{StaticResource TradeTransferRankingEntryTemplate}" />
-              </Grid>
+        <ScrollViewer Name="TradeRankingScrollViewer" Margin="0,8,0,4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <Grid Name="TradeRankingRoot" ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto,Auto">
+            <Border Grid.Row="0" Grid.Column="0" Classes="TradeSection" Margin="0,0,0,8" Padding="12">
+              <StackPanel Spacing="10">
+                <TextBlock Name="TradeProfitRankingTitle" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.TopTransferByProfit}" />
+                <ListBox Name="TradeProfitRankingList" Classes="tradeRankingList" IsHitTestVisible="False" ItemsSource="{Binding Rankings.Profit}" ItemTemplate="{StaticResource TradeTransferRankingEntryTemplate}" />
+              </StackPanel>
             </Border>
-            <Border Name="TradeProfitRankingSeparator"
-                    Height="4" Background="#185D8B" />
-            <Border Margin="0,0,0,10">
-              <Grid RowDefinitions="Auto,*">
-                <TextBlock Name="TradeLossRankingTitle"
-                           FontSize="16" FontWeight="SemiBold"
-                           Foreground="#E9EDF1"
-                           Text="{Binding Text.TopTransferByLoss}" />
-                <ListBox Name="TradeLossRankingList" Grid.Row="1"
-                         Classes="tradeRankingList" Margin="0,12,0,0"
-                         IsHitTestVisible="False"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding Rankings.Loss}"
-                         ItemTemplate="{StaticResource TradeTransferRankingEntryTemplate}" />
-              </Grid>
+
+            <Border Grid.Row="0" Grid.Column="2" Classes="TradeSection" Margin="0,0,0,8" Padding="12">
+              <StackPanel Spacing="10">
+                <TextBlock Name="TradeLossRankingTitle" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.TopTransferByLoss}" />
+                <ListBox Name="TradeLossRankingList" Classes="tradeRankingList" IsHitTestVisible="False" ItemsSource="{Binding Rankings.Loss}" ItemTemplate="{StaticResource TradeTransferRankingEntryTemplate}" />
+              </StackPanel>
             </Border>
-            <Border Name="TradeLossRankingSeparator"
-                    Height="4" Background="#185D8B" />
-            <Border Margin="0,0,0,10">
-              <Grid RowDefinitions="Auto,*">
-                <TextBlock Name="TradeRoiRankingTitle"
-                           FontSize="16" FontWeight="SemiBold"
-                           Foreground="#E9EDF1"
-                           Text="{Binding Text.TopItemsByRoi}" />
-                <ListBox Name="TradeRoiRankingList" Grid.Row="1"
-                         Classes="tradeRankingList" Margin="0,12,0,0"
-                         IsHitTestVisible="False"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding Rankings.Roi}"
-                         ItemTemplate="{StaticResource TradeItemRankingEntryTemplate}" />
-              </Grid>
+
+            <Border Grid.Row="1" Grid.Column="0" Classes="TradeSection" Margin="0,0,0,8" Padding="12">
+              <StackPanel Spacing="10">
+                <TextBlock Name="TradeSoldVolumeRankingTitle" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.TopSoldItemsByVolume}" />
+                <ListBox Name="TradeSoldVolumeRankingList" Classes="tradeRankingList" IsHitTestVisible="False" ItemsSource="{Binding Rankings.SoldVolume}" ItemTemplate="{StaticResource TradeVolumeRankingEntryTemplate}" />
+              </StackPanel>
             </Border>
-            <Border Name="TradeRoiRankingSeparator"
-                    Height="4" Background="#185D8B" />
-            <Border Margin="0,0,0,10">
-              <Grid RowDefinitions="Auto,*">
-                <TextBlock Name="TradeSoldVolumeRankingTitle"
-                           FontSize="16" FontWeight="SemiBold"
-                           Foreground="#E9EDF1"
-                           Text="{Binding Text.TopSoldItemsByVolume}" />
-                <ListBox Name="TradeSoldVolumeRankingList" Grid.Row="1"
-                         Classes="tradeRankingList" Margin="0,12,0,0"
-                         IsHitTestVisible="False"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding Rankings.SoldVolume}"
-                         ItemTemplate="{StaticResource TradeVolumeRankingEntryTemplate}" />
-              </Grid>
+
+            <Border Grid.Row="1" Grid.Column="2" Classes="TradeSection" Margin="0,0,0,8" Padding="12">
+              <StackPanel Spacing="10">
+                <TextBlock Name="TradeBoughtVolumeRankingTitle" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.TopBoughtItemsByVolume}" />
+                <ListBox Name="TradeBoughtVolumeRankingList" Classes="tradeRankingList" IsHitTestVisible="False" ItemsSource="{Binding Rankings.BoughtVolume}" ItemTemplate="{StaticResource TradeVolumeRankingEntryTemplate}" />
+              </StackPanel>
             </Border>
-            <Border Name="TradeSoldVolumeRankingSeparator"
-                    Height="4" Background="#185D8B" />
-            <Border>
-              <Grid RowDefinitions="Auto,*">
-                <TextBlock Name="TradeBoughtVolumeRankingTitle"
-                           FontSize="16" FontWeight="SemiBold"
-                           Foreground="#E9EDF1"
-                           Text="{Binding Text.TopBoughtItemsByVolume}" />
-                <ListBox Name="TradeBoughtVolumeRankingList" Grid.Row="1"
-                         Classes="tradeRankingList" Margin="0,12,0,0"
-                         IsHitTestVisible="False"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         ItemsSource="{Binding Rankings.BoughtVolume}"
-                         ItemTemplate="{StaticResource TradeVolumeRankingEntryTemplate}" />
-              </Grid>
+
+            <Border Grid.Row="2" Grid.ColumnSpan="3" Classes="TradeSection" Padding="12">
+              <StackPanel Spacing="10">
+                <TextBlock Name="TradeRoiRankingTitle" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.TopItemsByRoi}" />
+                <ListBox Name="TradeRoiRankingList" Classes="tradeRankingList" IsHitTestVisible="False" ItemsSource="{Binding Rankings.Roi}" ItemTemplate="{StaticResource TradeItemRankingEntryTemplate}" />
+              </StackPanel>
             </Border>
-          </StackPanel>
+          </Grid>
         </ScrollViewer>
       </TabItem>
 
-      <!-- Tab 3: v10.0.6 Locations (12-location consolidated sortable statistics) -->
+      <!-- TAB 3: LOCATIONS (06d) -->
       <TabItem Name="TradeLocationsTab" Header="{Binding Text.Locations}">
-        <ScrollViewer Name="TradeLocationsScrollViewer"
-                      Margin="8"
-                      HorizontalScrollBarVisibility="Auto"
-                      VerticalScrollBarVisibility="Auto">
-          <Border MinWidth="980"
-                  Padding="12"
-                  Background="#171C22"
-                  BorderBrush="#27303A"
-                  BorderThickness="1"
-                  CornerRadius="8">
+        <ScrollViewer Name="TradeLocationsScrollViewer" Margin="0,8,0,4" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <Border Classes="TradeSection" Padding="12">
             <Grid RowDefinitions="Auto,Auto,*">
-              <TextBlock Grid.Row="0"
-                         Margin="0,0,0,10"
-                         FontSize="16"
-                         FontWeight="SemiBold"
-                         Foreground="#E9EDF1"
-                         Text="{Binding Text.TradingActivityByLocation}" />
+              <TextBlock Grid.Row="0" Margin="0,0,0,10" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" Text="{Binding Text.TradingActivityByLocation}" />
 
-              <Border Grid.Row="1"
-                      Padding="10,8"
-                      Background="#1E252E"
-                      BorderBrush="#2E3845"
-                      BorderThickness="1">
+              <Border Grid.Row="1" Padding="10,8" Background="{DynamicResource SolidColorBrush.Background.3}" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="1">
                 <Grid ColumnDefinitions="155,145,145,120,90,115,*">
-                  <Button Grid.Column="0"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Left"
-                          Tag="LocationName"
-                          Click="TradeLocationColumnHeader_Click">
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding Text.Location}" />
+                  <Button Grid.Column="0" Classes="tradeLocationHeader" HorizontalContentAlignment="Left" Tag="LocationName" Click="TradeLocationColumnHeader_Click">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Text.Location}" />
                   </Button>
-
-                  <Button Grid.Column="1"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Center"
-                          Tag="SalesCount"
-                          Click="TradeLocationColumnHeader_Click">
+                  <Button Grid.Column="1" Classes="tradeLocationHeader" HorizontalContentAlignment="Center" Tag="SalesCount" Click="TradeLocationColumnHeader_Click">
                     <StackPanel HorizontalAlignment="Center">
-                      <TextBlock HorizontalAlignment="Center"
-                                 FontWeight="SemiBold"
-                                 Text="{Binding Text.Sales}" />
-                      <TextBlock HorizontalAlignment="Center"
-                                 FontSize="10"
-                                 Foreground="#9AA6B2">
+                      <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="{Binding Text.Sales}" />
+                      <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{DynamicResource SolidColorBrush.Text.3}">
                         <TextBlock.Text>
                           <MultiBinding StringFormat="{}({0} / {1})">
                             <Binding Path="Text.Count" />
@@ -1058,19 +565,10 @@
                       </TextBlock>
                     </StackPanel>
                   </Button>
-
-                  <Button Grid.Column="2"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Center"
-                          Tag="PurchasesCount"
-                          Click="TradeLocationColumnHeader_Click">
+                  <Button Grid.Column="2" Classes="tradeLocationHeader" HorizontalContentAlignment="Center" Tag="PurchasesCount" Click="TradeLocationColumnHeader_Click">
                     <StackPanel HorizontalAlignment="Center">
-                      <TextBlock HorizontalAlignment="Center"
-                                 FontWeight="SemiBold"
-                                 Text="{Binding Text.Purchases}" />
-                      <TextBlock HorizontalAlignment="Center"
-                                 FontSize="10"
-                                 Foreground="#9AA6B2">
+                      <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="{Binding Text.Purchases}" />
+                      <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{DynamicResource SolidColorBrush.Text.3}">
                         <TextBlock.Text>
                           <MultiBinding StringFormat="{}({0} / {1})">
                             <Binding Path="Text.Count" />
@@ -1080,105 +578,39 @@
                       </TextBlock>
                     </StackPanel>
                   </Button>
-
-                  <Button Grid.Column="3"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Right"
-                          Tag="NetProfit"
-                          Click="TradeLocationColumnHeader_Click">
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding Text.NetProfit}" />
+                  <Button Grid.Column="3" Classes="tradeLocationHeader" HorizontalContentAlignment="Right" Tag="NetProfit" Click="TradeLocationColumnHeader_Click">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Text.NetProfit}" />
                   </Button>
-
-                  <Button Grid.Column="4"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Right"
-                          Tag="Margin"
-                          Click="TradeLocationColumnHeader_Click">
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding Text.Margin}" />
+                  <Button Grid.Column="4" Classes="tradeLocationHeader" HorizontalContentAlignment="Right" Tag="Margin" Click="TradeLocationColumnHeader_Click">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Text.Margin}" />
                   </Button>
-
-                  <Button Grid.Column="5"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Right"
-                          Tag="TaxPaid"
-                          Click="TradeLocationColumnHeader_Click">
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding Text.TaxPaid}" />
+                  <Button Grid.Column="5" Classes="tradeLocationHeader" HorizontalContentAlignment="Right" Tag="TaxPaid" Click="TradeLocationColumnHeader_Click">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Text.TaxPaid}" />
                   </Button>
-
-                  <Button Grid.Column="6"
-                          Margin="18,0,0,0"
-                          Classes="tradeLocationHeader"
-                          HorizontalContentAlignment="Left"
-                          Tag="MostTradedCategory"
-                          Click="TradeLocationColumnHeader_Click">
-                    <TextBlock FontWeight="SemiBold"
-                               Text="{Binding Text.MostTradedCategory}" />
+                  <Button Grid.Column="6" Margin="18,0,0,0" Classes="tradeLocationHeader" HorizontalContentAlignment="Left" Tag="MostTradedCategory" Click="TradeLocationColumnHeader_Click">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Text.MostTradedCategory}" />
                   </Button>
                 </Grid>
               </Border>
 
-              <ItemsControl Name="TradeLocationStatisticsList"
-                            Grid.Row="2"
-                            ItemsSource="{Binding LocationStatistics}">
+              <ItemsControl Name="TradeLocationStatisticsList" Grid.Row="2" ItemsSource="{Binding LocationStatistics}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:TradeLocationStatisticsRowViewModel">
-                    <Border Padding="10,8"
-                            BorderBrush="#2E3845"
-                            BorderThickness="1,0,1,1">
+                    <Border Padding="10,9" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="1,0,1,1">
                       <Grid ColumnDefinitions="155,145,145,120,90,115,*">
-                        <TextBlock Grid.Column="0"
-                                   VerticalAlignment="Center"
-                                   FontWeight="SemiBold"
-                                   Foreground="{Binding LocationColor}"
-                                   Text="{Binding LocationName}" />
-
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding LocationColor}" Text="{Binding LocationName}" />
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                          <TextBlock HorizontalAlignment="Right"
-                                     Foreground="#DDE3E9"
-                                     Text="{Binding SalesCountText}" />
-                          <TextBlock HorizontalAlignment="Right"
-                                     FontSize="11"
-                                     Foreground="#9AA6B2"
-                                     Text="{Binding SalesValueText}" />
+                          <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding SalesCountText}" />
+                          <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="{Binding SalesValueText}" />
                         </StackPanel>
-
                         <StackPanel Grid.Column="2" HorizontalAlignment="Right">
-                          <TextBlock HorizontalAlignment="Right"
-                                     Foreground="#DDE3E9"
-                                     Text="{Binding PurchasesCountText}" />
-                          <TextBlock HorizontalAlignment="Right"
-                                     FontSize="11"
-                                     Foreground="#9AA6B2"
-                                     Text="{Binding PurchasesValueText}" />
+                          <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding PurchasesCountText}" />
+                          <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="{Binding PurchasesValueText}" />
                         </StackPanel>
-
-                        <TextBlock Grid.Column="3"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   Foreground="{Binding NetProfitColor}"
-                                   Text="{Binding NetProfitText}" />
-
-                        <TextBlock Grid.Column="4"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   Foreground="{Binding MarginColor}"
-                                   Text="{Binding MarginText}" />
-
-                        <TextBlock Grid.Column="5"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   Foreground="#FA494C"
-                                   Text="{Binding TaxPaidText}" />
-
-                        <TextBlock Grid.Column="6"
-                                   Margin="18,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="#DDE3E9"
-                                   Text="{Binding MostTradedCategory}"
-                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{Binding NetProfitColor}" Text="{Binding NetProfitText}" />
+                        <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{Binding MarginColor}" Text="{Binding MarginText}" />
+                        <TextBlock Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" Text="{Binding TaxPaidText}" />
+                        <TextBlock Grid.Column="6" Margin="18,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding MostTradedCategory}" TextTrimming="CharacterEllipsis" />
                       </Grid>
                     </Border>
                   </DataTemplate>
@@ -1188,24 +620,83 @@
           </Border>
         </ScrollViewer>
       </TabItem>
+
+      <!-- TAB 4: SETTINGS (06e_Trade_Monitoring__Settings.png — NEW 5th Tab!) -->
+      <TabItem Name="TradeSettingsTab" Header="{Binding Text.Settings}">
+        <ScrollViewer Margin="0,8,0,4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <Border Classes="TradeSection" Padding="12">
+            <StackPanel Spacing="12">
+              <TextBlock Text="{Binding Text.Settings}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+              <UniformGrid Columns="3" ColumnSpacing="8">
+                <Border Classes="TradeSubCard" Padding="12">
+                  <StackPanel VerticalAlignment="Center" Spacing="12">
+                    <CheckBox Name="TradeMonitoringActiveSetting"
+                              HorizontalAlignment="Left"
+                              Content="{Binding Text.TradeMonitoringActive}"
+                              IsChecked="{Binding Current.Settings.IsTradeMonitoringActive, Mode=OneWay}"
+                              Click="TradeSettings_Click" />
+                    <CheckBox Name="TradeIgnoreZeroMailSetting"
+                              HorizontalAlignment="Left"
+                              Content="{Binding Text.IgnoreMailsWithZeroValues}"
+                              IsChecked="{Binding Current.Settings.IgnoreMailsWithZeroValues, Mode=OneWay}"
+                              Click="TradeSettings_Click" />
+                  </StackPanel>
+                </Border>
+
+                <Border Classes="TradeSubCard" Padding="12">
+                  <Grid ColumnDefinitions="*,90" RowDefinitions="Auto,12,Auto" VerticalAlignment="Center">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="WpfFilterLabel" VerticalAlignment="Center" Text="{Binding Text.MarketTaxRate}" />
+                    <TextBox Name="TradeMarketTaxRate" Grid.Row="0" Grid.Column="1" Height="30" Text="{Binding Current.Settings.MarketTaxRate, Mode=OneWay}" LostFocus="TradeMarketTaxRate_LostFocus" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="WpfFilterLabel" VerticalAlignment="Center" Text="{Binding Text.MarketTaxSetupRate}" />
+                    <TextBox Name="TradeMarketTaxSetupRate" Grid.Row="2" Grid.Column="1" Height="30" Text="{Binding Current.Settings.MarketTaxSetupRate, Mode=OneWay}" LostFocus="TradeMarketTaxRate_LostFocus" />
+                  </Grid>
+                </Border>
+
+                <Border Classes="TradeSubCard" Padding="12">
+                  <StackPanel VerticalAlignment="Center" Spacing="12">
+                    <ComboBox Name="TradeRetentionSelector"
+                              MinWidth="220"
+                              HorizontalAlignment="Left"
+                              ItemsSource="{Binding RetentionOptions}"
+                              SelectedItem="{Binding SelectedRetentionOption, Mode=OneWay}"
+                              SelectionChanged="TradeRetentionSelector_SelectionChanged">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox Name="TradePlayerMonitoringActiveSetting"
+                              HorizontalAlignment="Left"
+                              Content="{Binding Text.PlayerTradeMonitoringActive}"
+                              IsChecked="{Binding Current.Settings.IsPlayerTradeMonitoringActive, Mode=OneWay}"
+                              Click="TradeSettings_Click" />
+                  </StackPanel>
+                </Border>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
     </TabControl>
 
-    <Grid Name="TradeInformationOverlay"
-          Grid.Row="0" Grid.RowSpan="3" ZIndex="20"
-          Margin="0,35,0,0" Background="#1A1D21"
-          IsVisible="{Binding IsInformationVisible}">
-      <StackPanel Margin="10,0">
+    <!-- Row 2: Splitter -->
+    <GridSplitter Name="TradeOverviewSplitter" Grid.Row="2" Height="5" Margin="12,0" Background="{DynamicResource SolidColorBrush.Background.4}" ResizeDirection="Rows" HorizontalAlignment="Stretch" />
+
+    <!-- Row 3: Persistent Trade History List + 0 / 0 Footer Bar -->
+    <Border Grid.Row="3" Classes="TradeSection" Margin="12,0,12,4">
+      <Grid RowDefinitions="*,32">
+        <ListBox Name="TradeHistoryList" Grid.Row="0" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource TradeHistoryRowTemplate}" />
+        <Border Grid.Row="1" Padding="10,0" Background="{DynamicResource SolidColorBrush.Background.3}" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,1,0,0">
+          <StackPanel Name="TradeCountOverlay" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="8">
+            <TextBlock Name="TradeCountText" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="{Binding CountText}" VerticalAlignment="Center" />
+            <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" FontSize="15" Foreground="{DynamicResource SolidColorBrush.Text.3}" Text="&#xF022;" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <Grid Name="TradeInformationOverlay" Grid.Row="0" Grid.RowSpan="4" ZIndex="20" Margin="12,140,12,0" Background="{DynamicResource SolidColorBrush.Background.2}" IsVisible="{Binding IsInformationVisible}">
+      <StackPanel Margin="12">
         <DockPanel Margin="0,0,0,16">
-          <Grid DockPanel.Dock="Left" Width="16" Height="16"
-                Margin="0,3,10,0" VerticalAlignment="Top">
-            <Ellipse Width="14" Height="14" Stroke="#3498DB"
-                     StrokeThickness="1" />
-            <Ellipse Width="4" Height="4" Fill="#3498DB" />
-          </Grid>
-          <TextBlock Name="TradeInformationText"
-                     Foreground="#E9EDF1" FontSize="16"
-                     TextWrapping="Wrap"
-                     Text="{Binding Text.TradeMonitoringDescription}" />
+          <TextBlock DockPanel.Dock="Left" FontFamily="{DynamicResource FontAwesomeRegular}" Text="&#xF192;" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" FontSize="15" Margin="0,3,10,0" VerticalAlignment="Top" />
+          <TextBlock Name="TradeInformationText" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" TextWrapping="Wrap" Text="{Binding Text.TradeMonitoringDescription}" />
         </DockPanel>
       </StackPanel>
     </Grid>

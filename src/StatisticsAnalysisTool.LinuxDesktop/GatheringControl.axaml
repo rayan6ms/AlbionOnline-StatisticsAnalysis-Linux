@@ -4,200 +4,256 @@
              x:Class="StatisticsAnalysisTool.LinuxDesktop.GatheringControl"
              Background="Transparent">
   <UserControl.Resources>
+    <!-- Exact WPF GatheringStyles.xaml category template (07b-07g: Wood, Fiber, Ore, Hide, Rock, Fishing) -->
     <DataTemplate x:Key="GatheringCategoryTabTemplate">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,8,4,8">
-        <StackPanel Spacing="10">
-          <!-- Category KPI Strip -->
-          <UniformGrid Columns="5" ColumnSpacing="8">
-            <Border Classes="GatherCard">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="GatherLabel" Text="{Binding $parent[UserControl].DataContext.Translations.ResourceValue}" />
-                <TextBlock Classes="GatherKpiValue" Foreground="{Binding AccentColorHex}" Text="{Binding TotalValueText}" />
-                <TextBlock Text="{Binding ValuePerHourText}" Foreground="#2ECC71" FontSize="11" />
-              </StackPanel>
-            </Border>
-            <Border Classes="GatherCard">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="GatherLabel" Text="{Binding $parent[UserControl].DataContext.Translations.Total}" />
-                <TextBlock Classes="GatherKpiValue" Text="{Binding TotalAmountText}" />
-                <TextBlock Text="{Binding ProcessesText}" Foreground="#9BA7B4" FontSize="11" />
-              </StackPanel>
-            </Border>
-            <Border Classes="GatherCard">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="GatherLabel" Text="{Binding $parent[UserControl].DataContext.Translations.Standard}" />
-                <TextBlock Classes="GatherKpiValue" Text="{Binding StandardAmountText}" />
-              </StackPanel>
-            </Border>
-            <Border Classes="GatherCard">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="GatherLabel" Text="{Binding $parent[UserControl].DataContext.Translations.Bonus}" />
-                <TextBlock Classes="GatherKpiValue" Foreground="#3498DB" Text="{Binding BonusAmountText}" />
-              </StackPanel>
-            </Border>
-            <Border Classes="GatherCard">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="GatherLabel" Text="{Binding $parent[UserControl].DataContext.Translations.Premium}" />
-                <TextBlock Classes="GatherKpiValue" Foreground="#F1C40F" Text="{Binding PremiumAmountText}" />
-              </StackPanel>
-            </Border>
-          </UniformGrid>
-
-          <!-- Grouped Resource Rows Table -->
-          <Border Classes="GatherCard">
-            <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="*,56,70,70,70,70,70,95,*" ColumnSpacing="6" Margin="4,0">
-                <TextBlock Grid.Column="0" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.ResourceLabel}" />
-                <TextBlock Grid.Column="1" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.Tier}" />
-                <TextBlock Grid.Column="2" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.Standard}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="3" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.Bonus}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="4" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.Premium}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="5" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.Total}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="6" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.TimesGathered}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="7" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.TotalMarketValue}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="8" Classes="GatherTableHeader" Text="{Binding $parent[UserControl].DataContext.Translations.CurrentMap}" />
-              </Grid>
-              <Border Height="1" Background="#343D48" />
-              <ItemsControl ItemsSource="{Binding Rows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border Padding="4,5" BorderBrush="#2C343F" BorderThickness="0,0,0,1">
-                      <Grid ColumnDefinitions="*,56,70,70,70,70,70,95,*" ColumnSpacing="6">
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                          <Image Source="{Binding Icon}" Width="22" Height="22" VerticalAlignment="Center" />
-                          <TextBlock Text="{Binding Name}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1" Text="{Binding TierLevel}" Foreground="#9BA7B4" FontSize="12" />
-                        <TextBlock Grid.Column="2" Text="{Binding StandardText}" Foreground="#D8E1E8" FontSize="12" TextAlignment="Right" />
-                        <TextBlock Grid.Column="3" Text="{Binding BonusText}" Foreground="#64B5F6" FontSize="12" TextAlignment="Right" />
-                        <TextBlock Grid.Column="4" Text="{Binding PremiumText}" Foreground="#FFD54F" FontSize="12" TextAlignment="Right" />
-                        <TextBlock Grid.Column="5" Text="{Binding TotalText}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" />
-                        <TextBlock Grid.Column="6" Text="{Binding ProcessesText}" Foreground="#C8D2DC" FontSize="12" TextAlignment="Right" />
-                        <TextBlock Grid.Column="7" Text="{Binding ValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" />
-                        <TextBlock Grid.Column="8" Text="{Binding MapName}" Foreground="#9BA7B4" FontSize="12" TextTrimming="CharacterEllipsis" />
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+      <DockPanel LastChildFill="True" Margin="0,8,0,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+          <StackPanel Orientation="Vertical" Width="200">
+            <TextBlock Classes="GatherStatsTitle" Text="{Binding $parent[UserControl].DataContext.Translations.ResourceValue}" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="20" Height="20" Margin="0,0,0,2" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding TotalValueText}" Classes="GatherStatsNumber" />
             </StackPanel>
-          </Border>
+          </StackPanel>
+          <StackPanel Orientation="Vertical">
+            <TextBlock Classes="GatherStatsTitle" Text="{Binding $parent[UserControl].DataContext.Translations.PerHour}" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="20" Height="20" Margin="0,0,0,2" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding ValuePerHourText}" Classes="GatherStatsNumber" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
-      </ScrollViewer>
+
+        <ScrollViewer Margin="0,8,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Height="50" Margin="0,0,0,4" Background="{DynamicResource SolidColorBrush.Background.T.2}" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="1" CornerRadius="3" Padding="6,2">
+                  <DockPanel LastChildFill="True">
+                    <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="44" Height="44" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding TierLevel}" FontWeight="Bold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
+                        <TextBlock Text="{Binding MapName}" Foreground="{DynamicResource SolidColorBrush.Text.3}" Margin="6,0,0,0" />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <StackPanel Orientation="Horizontal" Width="90" Spacing="4">
+                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_box.png" Width="20" Height="20" />
+                          <TextBlock Text="{Binding TotalText}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Width="90" Spacing="4">
+                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe.png" Width="18" Height="18" />
+                          <TextBlock Text="{Binding StandardText}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Width="100" Spacing="4">
+                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_bonus.png" Width="20" Height="20" />
+                          <TextBlock Text="{Binding BonusText}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Width="100" Spacing="4">
+                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_premium.png" Width="20" Height="20" />
+                          <TextBlock Text="{Binding PremiumText}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Width="100" Spacing="4">
+                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_repeat.png" Width="20" Height="20" />
+                          <TextBlock Text="{Binding ProcessesText}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Width="130" Spacing="4">
+                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="18" Height="18" />
+                          <TextBlock Text="{Binding ValueText}" FontSize="16" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </StackPanel>
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
     </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
-    <Style Selector="Border.GatherCard">
-      <Setter Property="Background" Value="#252A31" />
-      <Setter Property="BorderBrush" Value="#343D48" />
+    <Style Selector="Border.GatherSummaryCard">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="12" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="10,8" />
     </Style>
-    <Style Selector="TextBlock.GatherLabel">
-      <Setter Property="Foreground" Value="#9BA7B4" />
-      <Setter Property="FontSize" Value="11" />
+    <Style Selector="Border.GatherDetailCard">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="MinHeight" Value="230" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="Border.GatherChartCard">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="MinHeight" Value="330" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="Border.GatherListCard">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="MinHeight" Value="285" />
+      <Setter Property="Padding" Value="0,10,0,0" />
+    </Style>
+    <Style Selector="TextBlock.GatherSummaryTitle">
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.2}" />
+      <Setter Property="FontSize" Value="11.5" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style Selector="TextBlock.GatherCardTitle">
-      <Setter Property="Foreground" Value="#3498DB" />
-      <Setter Property="FontSize" Value="13" />
+    <Style Selector="TextBlock.GatherSummaryValue">
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
+      <Setter Property="FontSize" Value="20" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="TextBlock.GatherKpiValue">
-      <Setter Property="Foreground" Value="#F1F5F9" />
-      <Setter Property="FontSize" Value="19" />
+    <Style Selector="TextBlock.GatherCardTitle">
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
+      <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,9" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Border.GatherDetailRow">
+      <Setter Property="MinHeight" Value="31" />
+      <Setter Property="Padding" Value="2,4" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="TextBlock.GatherDetailLabel">
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.2}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.GatherDetailValue">
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
     <Style Selector="TextBlock.GatherTableHeader">
-      <Setter Property="Foreground" Value="#9BA7B4" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.3}" />
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="TabControl.GatherTabs > TabItem">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Padding" Value="14,6" />
-      <Setter Property="MinHeight" Value="32" />
+    <Style Selector="TextBlock.GatherStatsTitle">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="Light" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.3}" />
+      <Setter Property="Margin" Value="0,5,0,2" />
+    </Style>
+    <Style Selector="TextBlock.GatherStatsNumber">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="Margin" Value="5,0,5,5" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*" Margin="8" RowSpacing="8">
-    <!-- Top Filter Bar (matches WPF App.TopFilterCard) -->
-    <Border x:Name="GatheringTopFilterCard" Grid.Row="0" Classes="GatherCard" Padding="10,8">
-      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+  <Grid RowDefinitions="Auto,*" Margin="12,10,12,18">
+    <!-- Top Filter Bar (exact WPF App.TopFilterCard matching 07a-07g) -->
+    <Border x:Name="GatheringTopFilterCard" Grid.Row="0" Classes="WpfTopFilterCard" Margin="0,0,0,10">
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Top">
         <!-- Activation Toggle -->
-        <StackPanel Spacing="3" Margin="0,0,14,2">
-          <TextBlock Classes="GatherLabel" Text="{Binding Translations.Gathering}" />
-          <Button x:Name="GatheringActivationToggle"
-                  Width="180"
-                  Height="30"
-                  Command="{Binding ToggleGatheringActiveCommand}"
-                  ToolTip.Tip="{Binding Translations.GatheringActive}">
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-              <TextBlock FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                         Text="{Binding TrackingToggleGlyph}"
-                         Foreground="{Binding TrackingToggleAccent}"
-                         FontSize="14"
-                         VerticalAlignment="Center" />
-              <TextBlock Text="{Binding TrackingToggleText}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
+        <Border Classes="WpfFilterGroup">
+          <StackPanel>
+            <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Gathering}" />
+            <Button x:Name="GatheringActivationToggle"
+                    Classes="Neutral"
+                    Width="180"
+                    Height="32"
+                    Command="{Binding ToggleGatheringActiveCommand}"
+                    ToolTip.Tip="{Binding Translations.GatheringActive}">
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                           Text="{Binding TrackingToggleGlyph}"
+                           Foreground="{Binding TrackingToggleAccent}"
+                           FontSize="15"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding TrackingToggleText}" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
 
         <!-- Time Range -->
-        <StackPanel Spacing="3" Margin="0,0,14,2">
-          <TextBlock Classes="GatherLabel" Text="{Binding Translations.TimeRange}" />
-          <ComboBox x:Name="GatheringTimeRangeComboBox"
-                    Width="150"
-                    Height="30"
-                    ItemsSource="{Binding TimeRanges}"
-                    SelectedItem="{Binding SelectedTimeRange}" />
-        </StackPanel>
-
-        <!-- Session Selector + Delete -->
-        <StackPanel Spacing="3" Margin="0,0,14,2">
-          <TextBlock Classes="GatherLabel" Text="{Binding Translations.Session}" />
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <ComboBox x:Name="GatheringSessionComboBox"
-                      Width="250"
-                      Height="30"
-                      ItemsSource="{Binding SessionFilters}"
-                      SelectedItem="{Binding SelectedSessionFilter}" />
-            <Button x:Name="GatheringDeleteSessionButton"
-                    Width="30"
-                    Height="30"
-                    Padding="0"
-                    Content="✕"
-                    Command="{Binding DeleteSessionCommand}"
-                    IsEnabled="{Binding CanDeleteSelectedSession}"
-                    ToolTip.Tip="{Binding Translations.DeleteSession}" />
+        <Border Classes="WpfFilterGroup">
+          <StackPanel>
+            <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.TimeRange}" />
+            <ComboBox x:Name="GatheringTimeRangeComboBox"
+                      Width="170"
+                      Height="32"
+                      ItemsSource="{Binding TimeRanges}"
+                      SelectedItem="{Binding SelectedTimeRange}" />
           </StackPanel>
-        </StackPanel>
+        </Border>
+
+        <!-- Session Selector + Delete (only shown when deletable, matching 07a) -->
+        <Border Classes="WpfFilterGroup">
+          <StackPanel>
+            <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Session}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ComboBox x:Name="GatheringSessionComboBox"
+                        Width="330"
+                        Height="32"
+                        ItemsSource="{Binding SessionFilters}"
+                        SelectedItem="{Binding SelectedSessionFilter}" />
+              <Button x:Name="GatheringDeleteSessionButton"
+                      Classes="Neutral"
+                      Width="32"
+                      Height="32"
+                      Padding="0"
+                      Content="✕"
+                      Command="{Binding DeleteSessionCommand}"
+                      IsVisible="{Binding CanDeleteSelectedSession}"
+                      IsEnabled="{Binding CanDeleteSelectedSession}"
+                      ToolTip.Tip="{Binding Translations.DeleteSession}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
 
         <!-- Reset Session -->
-        <StackPanel Spacing="3" Margin="0,0,0,2">
-          <TextBlock Classes="GatherLabel" Text="{Binding Translations.ResetSession}" />
-          <Button x:Name="GatheringResetSessionButton"
-                  Height="30"
-                  MinWidth="140"
-                  Padding="10,0"
-                  Content="{Binding Translations.ResetSession}"
-                  Command="{Binding ResetSessionCommand}" />
-        </StackPanel>
+        <Border Classes="WpfFilterGroup" Margin="0">
+          <StackPanel>
+            <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.ResetSession}" />
+            <Button x:Name="GatheringResetSessionButton"
+                    Classes="Primary"
+                    Height="32"
+                    MinWidth="160"
+                    Padding="12,0"
+                    Command="{Binding ResetSessionCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF021;" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Translations.ResetSession}" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
       </WrapPanel>
     </Border>
 
-    <!-- 7 Inner Tabs matching WPF GatheringControl.xaml -->
+    <!-- 7 Boxed Tabs matching WPF GatheringControl.xaml -->
     <TabControl x:Name="GatheringInnerTabs"
                 Grid.Row="1"
-                Classes="GatherTabs"
-                SelectedIndex="{Binding SelectedTabIndex}">
+                SelectedIndex="{Binding SelectedTabIndex}"
+                Background="Transparent"
+                Padding="0">
 
-      <!-- TAB 1: GENERALLY -->
+      <!-- TAB 1: GENERALLY (07a_Gathering__Generally.png) -->
       <TabItem x:Name="GatheringGenerallyTab" Header="{Binding Translations.Generally}">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,8,4,8">
-          <StackPanel Spacing="10">
+        <ScrollViewer Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="8">
             <TextBlock Text="{Binding StatusMessage}"
                        Foreground="#E67E22"
                        FontSize="12"
@@ -207,138 +263,142 @@
             <!-- Row 1: 5 Summary KPI Cards -->
             <UniformGrid Columns="5" ColumnSpacing="8">
               <!-- Resource Value -->
-              <Border Classes="GatherCard">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <Image Grid.Column="0" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="28" Height="28" VerticalAlignment="Top" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Classes="GatherLabel" Text="{Binding Translations.ResourceValue}" />
-                    <TextBlock x:Name="GatheringTotalValueText" Classes="GatherKpiValue" Text="{Binding TotalValueText}" />
-                    <TextBlock Text="{Binding TotalValuePerHourText}" Foreground="#2ECC71" FontSize="11" />
+              <Border Classes="GatherSummaryCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" Width="30" Height="30" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Classes="GatherSummaryTitle" Text="{Binding Translations.ResourceValue}" />
+                    <TextBlock x:Name="GatheringTotalValueText" Classes="GatherSummaryValue" Text="{Binding TotalValueText}" />
+                    <TextBlock Text="{Binding TotalValuePerHourText}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.2}" FontSize="11.5" />
                   </StackPanel>
                 </Grid>
               </Border>
 
               <!-- Total Resources -->
-              <Border Classes="GatherCard">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <Image Grid.Column="0" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_box.png" Width="28" Height="28" VerticalAlignment="Top" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Classes="GatherLabel" Text="{Binding Translations.TotalResources}" />
-                    <TextBlock x:Name="GatheringTotalResourcesText" Classes="GatherKpiValue" Text="{Binding TotalResourcesText}" />
-                    <TextBlock Text="{Binding UniqueResourceTypesSubtitle}" Foreground="#9BA7B4" FontSize="11" TextTrimming="CharacterEllipsis" />
+              <Border Classes="GatherSummaryCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_box.png" Width="30" Height="30" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Classes="GatherSummaryTitle" Text="{Binding Translations.TotalResources}" />
+                    <TextBlock x:Name="GatheringTotalResourcesText" Classes="GatherSummaryValue" Text="{Binding TotalResourcesText}" />
+                    <TextBlock Text="{Binding UniqueResourceTypesSubtitle}" Foreground="{DynamicResource SolidColorBrush.Text.3}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                 </Grid>
               </Border>
 
               <!-- Total Gathering Processes -->
-              <Border Classes="GatherCard">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <Image Grid.Column="0" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_repeat.png" Width="28" Height="28" VerticalAlignment="Top" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Classes="GatherLabel" Text="{Binding Translations.TotalGatheringProcesses}" />
-                    <TextBlock x:Name="GatheringProcessesText" Classes="GatherKpiValue" Text="{Binding TotalGatheringProcessesText}" />
+              <Border Classes="GatherSummaryCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/pickaxe_repeat.png" Width="30" Height="30" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Classes="GatherSummaryTitle" Text="{Binding Translations.TotalGatheringProcesses}" />
+                    <TextBlock x:Name="GatheringProcessesText" Classes="GatherSummaryValue" Text="{Binding TotalGatheringProcessesText}" />
+                    <TextBlock Text="{Binding Translations.TotalGatheringProcesses}" Foreground="{DynamicResource SolidColorBrush.Text.3}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
                 </Grid>
               </Border>
 
               <!-- Best Resource -->
-              <Border Classes="GatherCard">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <Image Grid.Column="0" Source="{Binding BestResourceIcon}" Width="28" Height="28" VerticalAlignment="Top" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Classes="GatherLabel" Text="{Binding Translations.BestResource}" />
-                    <TextBlock x:Name="GatheringBestResourceNameText" Foreground="#F1F5F9" FontSize="15" FontWeight="SemiBold" Text="{Binding BestResourceName}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding BestResourceValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" />
+              <Border Classes="GatherSummaryCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding BestResourceIcon}" Width="34" Height="34" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Classes="GatherSummaryTitle" Text="{Binding Translations.BestResource}" />
+                    <TextBlock x:Name="GatheringBestResourceNameText" Classes="GatherSummaryValue" Text="{Binding BestResourceName}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding BestResourceValueText}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.2}" FontSize="11.5" />
                   </StackPanel>
                 </Grid>
               </Border>
 
               <!-- Top Map -->
-              <Border Classes="GatherCard">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <Image Grid.Column="0" Source="{Binding BestMapIcon}" Width="26" Height="26" VerticalAlignment="Top" />
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Classes="GatherLabel" Text="{Binding Translations.TopMap}" />
-                    <TextBlock x:Name="GatheringBestMapNameText" Foreground="#F1F5F9" FontSize="15" FontWeight="SemiBold" Text="{Binding BestMapName}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding BestMapValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" />
+              <Border Classes="GatherSummaryCard">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <Image Grid.Column="0" Source="{Binding BestMapIcon}" Width="34" Height="34" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Classes="GatherSummaryTitle" Text="{Binding Translations.TopMap}" />
+                    <TextBlock x:Name="GatheringBestMapNameText" Classes="GatherSummaryValue" Text="{Binding BestMapName}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding BestMapValueText}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.2}" FontSize="11.5" />
                   </StackPanel>
                 </Grid>
               </Border>
             </UniformGrid>
 
-            <!-- Row 2: 3 Detail Cards (Overview, Most Gathered Resource, Best Gathering Map) -->
+            <!-- Row 2: 3 Detail Cards (Overview, Most gathered resource, Best gathering map) -->
             <Grid ColumnDefinitions="1*,1.1*,1.1*" ColumnSpacing="8">
               <!-- Overview -->
-              <Border Grid.Column="0" Classes="GatherCard">
-                <StackPanel Spacing="6">
+              <Border Grid.Column="0" Classes="GatherDetailCard">
+                <StackPanel>
                   <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.TotalOverview}" />
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.TotalResourcesGathered}" /><TextBlock Grid.Column="1" Text="{Binding TotalResourcesText}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.TotalGatheringProcesses}" /><TextBlock Grid.Column="1" Text="{Binding TotalGatheringProcessesText}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.UniqueResourceTypes}" /><TextBlock Grid.Column="1" Text="{Binding UniqueResourceTypesCountText}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.AverageResourceValue}" /><TextBlock Grid.Column="1" Text="{Binding AverageResourceValueText}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.BestSingleGathering}" /><TextBlock Grid.Column="1" Text="{Binding BestSingleGatheringValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" /></Grid>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.TotalResourcesGathered}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding TotalResourcesText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.TotalGatheringProcesses}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding TotalGatheringProcessesText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.UniqueResourceTypes}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding UniqueResourceTypesCountText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.AverageResourceValue}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding AverageResourceValueText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.BestSingleGathering}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding BestSingleGatheringValueText}" /></Grid></Border>
                 </StackPanel>
               </Border>
 
-              <!-- Most Gathered Resource -->
-              <Border Grid.Column="1" Classes="GatherCard">
-                <StackPanel Spacing="6">
+              <!-- Most gathered resource -->
+              <Border Grid.Column="1" Classes="GatherDetailCard">
+                <StackPanel>
                   <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.MostGatheredResource}" />
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Image Source="{Binding MostGatheredIcon}" Width="24" Height="24" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding MostGatheredTierLevel}" Foreground="#9BA7B4" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding MostGatheredName}" Foreground="#63B0E3" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Image Source="{Binding MostGatheredIcon}" Width="58" Height="58" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding MostGatheredTierLevel}" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                      <TextBlock Text="{Binding MostGatheredName}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                   </StackPanel>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.TimesGathered}" /><TextBlock Grid.Column="1" Text="{Binding MostGatheredTimesText}" Foreground="#F1F5F9" FontSize="12" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.Total}" /><TextBlock Grid.Column="1" Text="{Binding MostGatheredAmountText}" Foreground="#F1F5F9" FontSize="12" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.TotalMarketValue}" /><TextBlock Grid.Column="1" Text="{Binding MostGatheredValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.AverageValuePerGather}" /><TextBlock Grid.Column="1" Text="{Binding MostGatheredAvgPerGatherText}" Foreground="#F1F5F9" FontSize="12" /></Grid>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.TimesGathered}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding MostGatheredTimesText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.Total}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding MostGatheredAmountText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.TotalMarketValue}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding MostGatheredValueText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.AverageValuePerGather}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding MostGatheredAvgPerGatherText}" /></Grid></Border>
                 </StackPanel>
               </Border>
 
-              <!-- Best Gathering Map -->
-              <Border Grid.Column="2" Classes="GatherCard">
-                <StackPanel Spacing="6">
+              <!-- Best gathering map -->
+              <Border Grid.Column="2" Classes="GatherDetailCard">
+                <StackPanel>
                   <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.BestGatheringMap}" />
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Image Source="{Binding BestMapIcon}" Width="22" Height="22" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding BestMapName}" Foreground="#F1F5F9" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Image Source="{Binding BestMapIcon}" Width="48" Height="48" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding BestMapName}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.TimesGathered}" /><TextBlock Grid.Column="1" Text="{Binding BestMapTimesText}" Foreground="#F1F5F9" FontSize="12" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.TotalMarketValue}" /><TextBlock Grid.Column="1" Text="{Binding BestMapValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.UniqueResourceTypes}" /><TextBlock Grid.Column="1" Text="{Binding BestMapResourceTypeCountText}" Foreground="#F1F5F9" FontSize="12" /></Grid>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherLabel" Text="{Binding Translations.MostGatheredResource}" /><TextBlock Grid.Column="1" Text="{Binding BestMapMostGatheredResourceName}" Foreground="#63B0E3" FontSize="12" TextTrimming="CharacterEllipsis" /></Grid>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.TimesGathered}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding BestMapTimesText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.TotalMarketValue}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding BestMapValueText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.UniqueResourceTypes}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding BestMapResourceTypeCountText}" /></Grid></Border>
+                  <Border Classes="GatherDetailRow"><Grid ColumnDefinitions="*,Auto"><TextBlock Classes="GatherDetailLabel" Text="{Binding Translations.MostGatheredResource}" /><TextBlock Grid.Column="1" Classes="GatherDetailValue" Text="{Binding BestMapMostGatheredResourceName}" TextTrimming="CharacterEllipsis" /></Grid></Border>
                 </StackPanel>
               </Border>
             </Grid>
 
             <!-- Row 3: 3 LiveChartsCore Charts -->
             <Grid ColumnDefinitions="1*,1.35*,1*" ColumnSpacing="8">
-              <!-- Resource Value by Type PieChart -->
-              <Border Grid.Column="0" Classes="GatherCard" Height="260">
+              <!-- Resource value by type -->
+              <Border Grid.Column="0" Classes="GatherChartCard" Height="330">
                 <Grid RowDefinitions="Auto,*">
-                  <TextBlock Grid.Row="0" Classes="GatherCardTitle" Text="{Binding Translations.ResourceValueByType}" Margin="0,0,0,6" />
+                  <TextBlock Grid.Row="0" Classes="GatherCardTitle" Text="{Binding Translations.ResourceValueByType}" />
                   <lvc:PieChart x:Name="GatheringValueByTypePieChart"
                                 Grid.Row="1"
                                 Series="{Binding ResourceValueByTypeSeries}"
                                 LegendPosition="Right"
-                                LegendTextPaint="{Binding ChartLegendTextPaint}" />
+                                LegendTextPaint="{Binding ChartLegendTextPaint}"
+                                Background="Transparent" />
                 </Grid>
               </Border>
 
-              <!-- Gathering Activity Over Time CartesianChart -->
-              <Border Grid.Column="1" Classes="GatherCard" Height="260">
+              <!-- Gathering activity over time -->
+              <Border Grid.Column="1" Classes="GatherChartCard" Height="330">
                 <Grid RowDefinitions="Auto,Auto,*">
-                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Classes="GatherCardTitle" Text="{Binding Translations.GatheringActivityOverTime}" VerticalAlignment="Center" />
                     <ComboBox x:Name="GatheringChartValueComboBox"
                               Grid.Column="1"
-                              Width="165"
+                              Width="155"
                               Height="26"
                               ItemsSource="{Binding ChartValueTypes}"
                               SelectedItem="{Binding SelectedChartValueType}" />
                   </Grid>
-                  <ItemsControl Grid.Row="1" ItemsSource="{Binding ChartSeriesFilters}" Margin="0,0,0,4">
+                  <ItemsControl Grid.Row="1" ItemsSource="{Binding ChartSeriesFilters}" Margin="0,4,0,3">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
                         <WrapPanel Orientation="Horizontal" />
@@ -346,7 +406,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <CheckBox Margin="0,0,10,2"
+                        <CheckBox Margin="0,0,10,3"
                                   Content="{Binding DisplayName}"
                                   IsChecked="{Binding IsSelected}"
                                   Foreground="{Binding ColorHex}" />
@@ -356,102 +416,108 @@
                   <lvc:CartesianChart x:Name="GatheringActivityChart"
                                       Grid.Row="2"
                                       Series="{Binding ActivitySeries}"
-                                      XAxes="{Binding ActivityXAxes}" />
+                                      XAxes="{Binding ActivityXAxes}"
+                                      LegendPosition="Hidden"
+                                      Background="Transparent" />
                 </Grid>
               </Border>
 
-              <!-- Gathering Activity by Location PieChart -->
-              <Border Grid.Column="2" Classes="GatherCard" Height="260">
+              <!-- Gathering activity by location -->
+              <Border Grid.Column="2" Classes="GatherChartCard" Height="330">
                 <Grid RowDefinitions="Auto,*">
-                  <TextBlock Grid.Row="0" Classes="GatherCardTitle" Text="{Binding Translations.GatheringActivityByLocation}" Margin="0,0,0,6" />
+                  <TextBlock Grid.Row="0" Classes="GatherCardTitle" Text="{Binding Translations.GatheringActivityByLocation}" />
                   <lvc:PieChart x:Name="GatheringActivityByLocationPieChart"
                                 Grid.Row="1"
                                 Series="{Binding ActivityByLocationSeries}"
                                 LegendPosition="Right"
-                                LegendTextPaint="{Binding ChartLegendTextPaint}" />
+                                LegendTextPaint="{Binding ChartLegendTextPaint}"
+                                Background="Transparent" />
                 </Grid>
               </Border>
             </Grid>
 
             <!-- Row 4: 3 Summary Tables -->
-            <Grid ColumnDefinitions="0.9*,0.9*,1.5*" ColumnSpacing="8">
-              <!-- Resource Types Gathered -->
-              <Border Grid.Column="0" Classes="GatherCard">
-                <StackPanel Spacing="6">
-                  <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.ResourceTypesGathered}" />
-                  <Grid ColumnDefinitions="*,60,75,55" ColumnSpacing="4">
+            <Grid ColumnDefinitions="0.9*,0.9*,1.65*" ColumnSpacing="8">
+              <!-- Resource types gathered -->
+              <Border Grid.Column="0" Classes="GatherListCard">
+                <StackPanel>
+                  <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.ResourceTypesGathered}" Margin="12,0,12,9" />
+                  <Grid Margin="12,0,12,5" ColumnDefinitions="*,65,80,70">
                     <TextBlock Grid.Column="0" Classes="GatherTableHeader" Text="{Binding Translations.ResourceType}" />
-                    <TextBlock Grid.Column="1" Classes="GatherTableHeader" Text="{Binding Translations.Total}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="2" Classes="GatherTableHeader" Text="{Binding Translations.TotalMarketValue}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="1" Classes="GatherTableHeader" Text="Amount" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Classes="GatherTableHeader" Text="Value" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="3" Classes="GatherTableHeader" Text="{Binding Translations.PercentOfTotal}" HorizontalAlignment="Right" />
                   </Grid>
                   <ItemsControl ItemsSource="{Binding ResourceTypeSummaries}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Grid ColumnDefinitions="*,60,75,55" ColumnSpacing="4" Margin="0,3">
-                          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                            <Border Width="10" Height="10" CornerRadius="2" Background="{Binding ColorHex}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Name}" Foreground="#E9EDF1" FontSize="12" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <TextBlock Grid.Column="1" Text="{Binding AmountText}" Foreground="#D8E1E8" FontSize="12" TextAlignment="Right" />
-                          <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" />
-                          <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="#9BA7B4" FontSize="11" TextAlignment="Right" />
-                        </Grid>
+                        <Border Classes="GatherDetailRow" Padding="12,4">
+                          <Grid ColumnDefinitions="*,65,80,70">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="7">
+                              <Border Width="13" Height="13" CornerRadius="2" Background="{Binding ColorHex}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding AmountText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding ShareText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
               </Border>
 
-              <!-- Top Gathered Resources -->
-              <Border Grid.Column="1" Classes="GatherCard">
-                <StackPanel Spacing="6">
-                  <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.TopGatheredResources}" />
+              <!-- Top gathered resources -->
+              <Border Grid.Column="1" Classes="GatherListCard">
+                <StackPanel>
+                  <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.TopGatheredResources}" Margin="12,0,12,9" />
                   <ItemsControl ItemsSource="{Binding TopGatheredResources}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Grid ColumnDefinitions="22,24,*,55,75" ColumnSpacing="6" Margin="0,3">
-                          <TextBlock Grid.Column="0" Text="{Binding Rank}" Foreground="#3498DB" FontWeight="Bold" FontSize="12" VerticalAlignment="Center" />
-                          <Image Grid.Column="1" Source="{Binding Icon}" Width="22" Height="22" VerticalAlignment="Center" />
-                          <StackPanel Grid.Column="2">
-                            <TextBlock Text="{Binding Name}" Foreground="#F1F5F9" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding TopLocation}" Foreground="#9BA7B4" FontSize="10" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                          <TextBlock Grid.Column="3" Text="{Binding AmountText}" Foreground="#D8E1E8" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="4" Text="{Binding ValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
-                        </Grid>
+                        <Border Classes="GatherDetailRow" Padding="8,5">
+                          <Grid ColumnDefinitions="22,36,*,65,80">
+                            <TextBlock Grid.Column="0" Text="{Binding Rank}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                            <Image Grid.Column="1" Source="{Binding Icon}" Width="32" Height="32" />
+                            <StackPanel Grid.Column="2" Margin="6,0">
+                              <TextBlock Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Text="{Binding TopLocation}" Foreground="{DynamicResource SolidColorBrush.Text.3}" FontSize="10" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="3" Text="{Binding AmountText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="4" Text="{Binding ValueText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
               </Border>
 
-              <!-- Recent Gatherings -->
-              <Border Grid.Column="2" Classes="GatherCard">
-                <StackPanel Spacing="6">
-                  <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.RecentGatherings}" />
-                  <Grid ColumnDefinitions="*,48,55,75,*,95" ColumnSpacing="6">
+              <!-- Recent gatherings -->
+              <Border Grid.Column="2" Classes="GatherListCard">
+                <StackPanel>
+                  <TextBlock Classes="GatherCardTitle" Text="{Binding Translations.RecentGatherings}" Margin="12,0,12,9" />
+                  <Grid Margin="12,0,12,5" ColumnDefinitions="60,48,60,100,*,112">
                     <TextBlock Grid.Column="0" Classes="GatherTableHeader" Text="{Binding Translations.ResourceLabel}" />
                     <TextBlock Grid.Column="1" Classes="GatherTableHeader" Text="{Binding Translations.Tier}" />
-                    <TextBlock Grid.Column="2" Classes="GatherTableHeader" Text="{Binding Translations.Total}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="3" Classes="GatherTableHeader" Text="{Binding Translations.TotalMarketValue}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="4" Classes="GatherTableHeader" Text="{Binding Translations.CurrentMap}" />
+                    <TextBlock Grid.Column="2" Classes="GatherTableHeader" Text="Amount" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Classes="GatherTableHeader" Text="Value" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="4" Classes="GatherTableHeader" Text="Map" Margin="16,0,0,0" />
                     <TextBlock Grid.Column="5" Classes="GatherTableHeader" Text="{Binding Translations.Time}" />
                   </Grid>
                   <ItemsControl ItemsSource="{Binding RecentGatherings}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Grid ColumnDefinitions="*,48,55,75,*,95" ColumnSpacing="6" Margin="0,3">
-                          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Image Source="{Binding Icon}" Width="20" Height="20" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Name}" Foreground="#F1F5F9" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                          </StackPanel>
-                          <TextBlock Grid.Column="1" Text="{Binding TierLevel}" Foreground="#9BA7B4" FontSize="11" />
-                          <TextBlock Grid.Column="2" Text="{Binding AmountText}" Foreground="#D8E1E8" FontSize="12" TextAlignment="Right" />
-                          <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="#2ECC71" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" />
-                          <TextBlock Grid.Column="4" Text="{Binding MapName}" Foreground="#C8D2DC" FontSize="11" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="5" Text="{Binding TimeText}" Foreground="#7E8A97" FontSize="11" />
-                        </Grid>
+                        <Border Classes="GatherDetailRow" Padding="12,4">
+                          <Grid ColumnDefinitions="60,48,60,100,*,112">
+                            <Image Grid.Column="0" Source="{Binding Icon}" Width="28" Height="28" HorizontalAlignment="Left" ToolTip.Tip="{Binding Name}" />
+                            <TextBlock Grid.Column="1" Text="{Binding TierLevel}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11.5" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding AmountText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="4" Text="{Binding MapName}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11.5" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="5" Text="{Binding TimeText}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11.5" VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -462,7 +528,7 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- TABS 2-7: WOOD, FIBER, ORE, HIDE, ROCK, FISHING -->
+      <!-- TABS 2-7: WOOD, FIBER, ORE, HIDE, ROCK, FISHING (07b-07g) -->
       <TabItem x:Name="GatheringWoodTab" Header="{Binding Translations.Wood}">
         <ContentControl Content="{Binding WoodTab}" ContentTemplate="{StaticResource GatheringCategoryTabTemplate}" />
       </TabItem>

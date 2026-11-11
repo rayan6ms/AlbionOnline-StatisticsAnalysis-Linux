@@ -540,7 +540,7 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
         _cancellationToken = cancellationToken;
         _saveSplitterPosition = saveSplitterPosition;
         _saveSettings = saveSettings;
-        InitialTabIndex = initialTabIndex is >= 0 and <= 3
+        InitialTabIndex = initialTabIndex is >= 0 and <= 4
             ? initialTabIndex
             : 0;
         IsInformationVisible = showInformation && InitialTabIndex == 2;
@@ -593,6 +593,33 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
 
     public bool IsFixture => _fixtureMode is not null;
     public int InitialTabIndex { get; }
+    private bool _isFilterCardExpanded;
+    public bool IsFilterCardExpanded
+    {
+        get => _isFilterCardExpanded;
+        set
+        {
+            if (_isFilterCardExpanded != value)
+            {
+                _isFilterCardExpanded = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(FilterCardGlyph));
+            }
+        }
+    }
+    public string FilterCardGlyph => IsFilterCardExpanded ? "\uF068" : "\uF067";
+    public string TradeTrackingGlyph => Current.Settings.IsTradeMonitoringActive ? "\uF205" : "\uF204";
+    public string TradeTrackingBrush => Current.Settings.IsTradeMonitoringActive ? "#3AA6E8" : "#E8EEF5";
+    public string TradeTrackingStatusText => Current.Settings.IsTradeMonitoringActive
+        ? _translations.TrackingIsActive
+        : _translations.TrackingIsNotActive;
+    public string TotalSalesSummaryText => OverviewPeriods.LastOrDefault()?.SoldText ?? "0";
+    public string TotalPurchasesSummaryText => OverviewPeriods.LastOrDefault()?.BoughtText ?? "0";
+    public string TradeVolumeSummaryText => PeriodComparison.CurrentVolumeText;
+    public string NetProfitSummaryText => OverviewPeriods.LastOrDefault()?.NetProfitText ?? "0";
+    public string NetProfitSummaryColor => (OverviewPeriods.LastOrDefault()?.NetProfit ?? 0) < 0 ? "#FC6163" : "#7BF0A4";
+    public string NetProfitDeltaText => PeriodComparison.NetProfitDeltaText;
+    public string VolumeDeltaText => PeriodComparison.VolumeDeltaText;
     public TradeTextViewModel Text => Current.Text;
     public IReadOnlyList<TradeRowViewModel> Rows => Current.Rows;
     public IReadOnlyList<TradeOverviewPeriodViewModel> OverviewPeriods =>
@@ -2488,6 +2515,16 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
     private void RaisePresentationProperties()
     {
         OnPropertyChanged(nameof(Current));
+        OnPropertyChanged(nameof(TradeTrackingGlyph));
+        OnPropertyChanged(nameof(TradeTrackingBrush));
+        OnPropertyChanged(nameof(TradeTrackingStatusText));
+        OnPropertyChanged(nameof(TotalSalesSummaryText));
+        OnPropertyChanged(nameof(TotalPurchasesSummaryText));
+        OnPropertyChanged(nameof(TradeVolumeSummaryText));
+        OnPropertyChanged(nameof(NetProfitSummaryText));
+        OnPropertyChanged(nameof(NetProfitSummaryColor));
+        OnPropertyChanged(nameof(NetProfitDeltaText));
+        OnPropertyChanged(nameof(VolumeDeltaText));
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(OverviewPeriods));

@@ -5,24 +5,24 @@
              x:Class="StatisticsAnalysisTool.LinuxDesktop.CraftingControl">
   <UserControl.Styles>
     <Style Selector="Border.CraftingTopFilterCard">
-      <Setter Property="Background" Value="#1E2126" />
-      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="2" />
-      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="12,10" />
     </Style>
     <Style Selector="TextBlock.CraftingFilterLabel">
-      <Setter Property="Foreground" Value="#A9B5C1" />
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Margin" Value="0,0,0,3" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.2}" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
     <Style Selector="TextBlock.CraftingSectionHeader">
-      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
       <Setter Property="FontSize" Value="16" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.CraftingEditorLabel">
-      <Setter Property="Foreground" Value="#CBD4DC" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.2}" />
       <Setter Property="Margin" Value="0,0,6,0" />
       <Setter Property="Width" Value="155" />
       <Setter Property="TextWrapping" Value="Wrap" />
@@ -30,8 +30,8 @@
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="Border.CraftingResultTile">
-      <Setter Property="Background" Value="#1E2126" />
-      <Setter Property="BorderBrush" Value="#323B43" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="1" />
       <Setter Property="Height" Value="55" />
@@ -40,15 +40,15 @@
       <Setter Property="Margin" Value="0,0,5,5" />
     </Style>
     <Style Selector="TextBlock.CraftingResultLabel">
-      <Setter Property="Foreground" Value="#96A3B0" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.4}" />
+      <Setter Property="FontSize" Value="11.5" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="TextBlock.CraftingResultValue">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,2,0,0" />
@@ -56,59 +56,56 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="TextBlock.CraftingCostValue">
-      <Setter Property="Foreground" Value="#E25B5B" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Red.2}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
     <Style Selector="TextBlock.CraftingRevenueValue">
-      <Setter Property="Foreground" Value="#3EB35D" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Green.2}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
     <Style Selector="TextBlock.CraftingInfoValue">
-      <Setter Property="Foreground" Value="#63B0E3" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
     <Style Selector="TextBlock.CraftingBreakEvenValue">
-      <Setter Property="Foreground" Value="#D9B64E" />
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Yellow.1}" />
+      <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
     <Style Selector="TextBlock.CraftingTableHeader">
-      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.3}" />
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="Button.CraftingDangerButton">
-      <Setter Property="Background" Value="#7A2828" />
-      <Setter Property="BorderBrush" Value="#A13636" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-    </Style>
-    <Style Selector="Button.CraftingDangerButton:pointerover">
-      <Setter Property="Background" Value="#9E3434" />
-      <Setter Property="BorderBrush" Value="#C94A4A" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
+    <Style Selector="Border.CraftingColHeader">
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Accent.Blue.4}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+      <Setter Property="Padding" Value="6,4" />
     </Style>
   </UserControl.Styles>
 
   <TabControl x:Name="CraftingInnerTabControl"
               SelectedIndex="{Binding SelectedInnerTabIndex, Mode=TwoWay}"
               Background="Transparent"
-              BorderThickness="0">
+              BorderThickness="0"
+              Margin="12,8,12,0"
+              Padding="0">
     <!-- TAB 0: ITEM CRAFTING -->
     <TabItem x:Name="ItemCraftingTab"
              Header="{Binding Translations.ItemCrafting}">
-      <Grid RowDefinitions="2*,5,*">
+      <Grid RowDefinitions="3*,5,*">
         <ScrollViewer Grid.Row="0"
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto">
@@ -139,15 +136,17 @@
                              VerticalContentAlignment="Center" />
                     <Button x:Name="CraftingItemFilterResetButton"
                             Grid.Column="2"
-                            Width="30"
-                            Height="30"
+                            Classes="Neutral"
+                            Width="32"
+                            Height="32"
                             Margin="6,0,0,0"
                             Padding="0"
                             ToolTip.Tip="{Binding Translations.ResetFilters}"
                             Command="{Binding ResetItemFiltersCommand}">
                       <TextBlock Text="&#xF01E;"
-                                 FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                                 FontFamily="{DynamicResource FontAwesomeSolid}"
                                  FontSize="13"
+                                 Foreground="{DynamicResource SolidColorBrush.Text.1}"
                                  HorizontalAlignment="Center"
                                  VerticalAlignment="Center" />
                     </Button>
@@ -397,22 +396,25 @@
 
               <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,6,0,4">
                 <Button x:Name="CraftingNewButton"
+                        Classes="Primary"
                         Content="{Binding Translations.NewLabel}"
                         Width="80"
                         Height="26"
                         Command="{Binding NewCommand}" />
                 <Button x:Name="CraftingSaveButton"
+                        Classes="Primary"
                         Content="{Binding Translations.Save}"
                         Width="80"
                         Height="26"
                         Command="{Binding SaveCommand}" />
                 <Button x:Name="CraftingDeleteButton"
+                        Classes="Danger"
                         Content="{Binding Translations.DeleteLabel}"
                         Width="80"
                         Height="26"
-                        Classes="CraftingDangerButton"
                         Command="{Binding DeleteCommand}" />
                 <Button x:Name="CraftingPricesButton"
+                        Classes="Primary"
                         Content="{Binding Translations.Prices}"
                         Width="80"
                         Height="26"
@@ -421,7 +423,7 @@
 
               <TextBlock x:Name="CraftingStatusTextBlock"
                          Text="{Binding StatusText}"
-                         Foreground="#A9B5C1"
+                         Foreground="{DynamicResource SolidColorBrush.Text.3}"
                          FontSize="12"
                          TextWrapping="Wrap" />
             </StackPanel>
@@ -432,29 +434,28 @@
                          Text="{Binding Translations.Resources}"
                          Margin="0,0,0,6" />
 
-              <Border Background="#181B20" BorderBrush="#323B43" BorderThickness="1">
+              <Border Background="Transparent" BorderThickness="0">
                 <StackPanel>
-                  <Grid ColumnDefinitions="42,210,110,75,105,75,95,110"
-                        Background="#22272E"
-                        Height="28"
-                        Margin="4,0">
-                    <TextBlock Grid.Column="0" Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" />
-                    <TextBlock Grid.Column="1" Classes="CraftingTableHeader" Text="{Binding Translations.Resource}" />
-                    <TextBlock Grid.Column="2" Classes="CraftingTableHeader" Text="{Binding Translations.Type}" />
-                    <TextBlock Grid.Column="3" Classes="CraftingTableHeader" Text="{Binding Translations.Gross}" />
-                    <TextBlock Grid.Column="4" Classes="CraftingTableHeader" Text="{Binding Translations.ExpectedReturn}" />
-                    <TextBlock Grid.Column="5" Classes="CraftingTableHeader" Text="{Binding Translations.Net}" />
-                    <TextBlock Grid.Column="6" Classes="CraftingTableHeader" Text="{Binding Translations.Price}" />
-                    <TextBlock Grid.Column="7" Classes="CraftingTableHeader" Text="{Binding Translations.NetCost}" />
-                  </Grid>
+                  <Border BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.4}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="45,250,125,80,115,80,110,125,*" Height="26">
+                      <Border Grid.Column="0" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" /></Border>
+                      <Border Grid.Column="1" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Resource}" /></Border>
+                      <Border Grid.Column="2" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Type}" /></Border>
+                      <Border Grid.Column="3" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Gross}" /></Border>
+                      <Border Grid.Column="4" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.ExpectedReturn}" /></Border>
+                      <Border Grid.Column="5" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Net}" /></Border>
+                      <Border Grid.Column="6" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Price}" /></Border>
+                      <Border Grid.Column="7" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.NetCost}" /></Border>
+                    </Grid>
+                  </Border>
 
                   <ItemsControl x:Name="CraftingResourcesList"
                                 ItemsSource="{Binding Resources}"
                                 MinHeight="120">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Border BorderBrush="#283038" BorderThickness="0,0,0,1" Padding="4,3">
-                          <Grid ColumnDefinitions="42,210,110,75,105,75,95,110">
+                        <Border BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,0,0,1" Padding="4,3">
+                          <Grid ColumnDefinitions="45,250,125,80,115,80,110,125,*">
                             <Image Grid.Column="0" Source="{Binding Icon}" Width="28" Height="28" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding DisplayName}"
@@ -723,19 +724,19 @@
                      Classes="CraftingSectionHeader"
                      Text="{Binding Translations.SavedCraftings}"
                      Margin="0,0,0,6" />
-          <Border Grid.Row="1" Background="#22272E" BorderBrush="#323B43" BorderThickness="1,1,1,0" Padding="6,4">
-            <Grid ColumnDefinitions="50,200,240,56,95,95,105,78,100,130,*">
-              <TextBlock Grid.Column="0" Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" />
-              <TextBlock Grid.Column="1" Classes="CraftingTableHeader" Text="{Binding Translations.Item}" />
-              <TextBlock Grid.Column="2" Classes="CraftingTableHeader" Text="{Binding Translations.Details}" />
-              <TextBlock Grid.Column="3" Classes="CraftingTableHeader" Text="{Binding Translations.Focus}" HorizontalAlignment="Center" />
-              <TextBlock Grid.Column="4" Classes="CraftingTableHeader" Text="{Binding Translations.TotalCosts}" />
-              <TextBlock Grid.Column="5" Classes="CraftingTableHeader" Text="{Binding Translations.Profit}" />
-              <TextBlock Grid.Column="6" Classes="CraftingTableHeader" Text="{Binding Translations.ProfitPerItem}" />
-              <TextBlock Grid.Column="7" Classes="CraftingTableHeader" Text="{Binding Translations.Roi}" />
-              <TextBlock Grid.Column="8" Classes="CraftingTableHeader" Text="{Binding Translations.BreakEvenPrice}" />
-              <TextBlock Grid.Column="9" Classes="CraftingTableHeader" Text="{Binding Translations.Changed}" />
-              <TextBlock Grid.Column="10" Classes="CraftingTableHeader" Text="{Binding Translations.Notes}" />
+          <Border Grid.Row="1" Background="Transparent" BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.4}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="65,240,280,70,110,110,125,90,120,150,*" Height="26">
+              <Border Grid.Column="0" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Icon}" /></Border>
+              <Border Grid.Column="1" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Item}" /></Border>
+              <Border Grid.Column="2" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Details}" /></Border>
+              <Border Grid.Column="3" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Focus}" HorizontalAlignment="Center" /></Border>
+              <Border Grid.Column="4" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.TotalCosts}" /></Border>
+              <Border Grid.Column="5" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Profit}" /></Border>
+              <Border Grid.Column="6" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.ProfitPerItem}" /></Border>
+              <Border Grid.Column="7" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Roi}" /></Border>
+              <Border Grid.Column="8" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.BreakEvenPrice}" /></Border>
+              <Border Grid.Column="9" Classes="CraftingColHeader"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Changed}" /></Border>
+              <Border Grid.Column="10" Padding="6,4"><TextBlock Classes="CraftingTableHeader" Text="{Binding Translations.Notes}" /></Border>
             </Grid>
           </Border>
           <ListBox x:Name="SavedCraftingsListBox"
@@ -743,12 +744,11 @@
                    ItemsSource="{Binding SavedCraftings}"
                    SelectedItem="{Binding SelectedSavedCrafting, Mode=TwoWay}"
                    SelectionChanged="SavedCraftingsListBox_SelectionChanged"
-                   Background="#181B20"
-                   BorderBrush="#323B43"
-                   BorderThickness="1">
+                   Background="Transparent"
+                   BorderThickness="0">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <Grid ColumnDefinitions="50,200,240,56,95,95,105,78,100,130,*" MinHeight="40">
+                <Grid ColumnDefinitions="65,240,280,70,110,110,125,90,120,150,*" MinHeight="44">
                   <Image Grid.Column="0" Source="{Binding Icon}" Width="36" Height="36" />
                   <TextBlock Grid.Column="1" Text="{Binding ItemName}" Foreground="#E9EDF1" VerticalAlignment="Center" TextWrapping="Wrap" />
                   <TextBlock Grid.Column="2" Text="{Binding Summary}" Foreground="#CBD4DC" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" />

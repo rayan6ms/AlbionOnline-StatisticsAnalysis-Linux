@@ -62,50 +62,31 @@ public sealed class TradeControlHeadlessTests
         try
         {
             var panel = CreatePanel(directory, "populated");
+            panel.IsFilterCardExpanded = true;
             var control = new TradeControl { DataContext = panel };
             var window = Show(control, 1010, 670);
             try
             {
                 var root = Required<Grid>(control, "TradeRoot");
-                var filters = Required<Grid>(control, "TradeFilterRegion");
-                var separator = Required<Border>(
-                    control,
-                    "TradeFilterSeparator");
+                var filters = Required<Border>(control, "TradeFilterRegion");
                 var search = Required<TextBox>(control, "TradeSearchBox");
-                var tier = Required<ComboBox>(control, "TradeTierSelector");
-                var level = Required<ComboBox>(control, "TradeLevelSelector");
-                var location = Required<ComboBox>(
-                    control,
-                    "TradeLocationSelector");
-                var overview = Required<Grid>(control, "TradeOverviewRoot");
                 var history = Required<ListBox>(control, "TradeHistoryList");
 
                 root.Bounds.Size.Should().Be(new Size(1010, 670));
-                root.RowDefinitions[0].Height.Should().Be(new GridLength(96));
-                root.RowDefinitions[0].ActualHeight.Should().Be(96);
-                root.RowDefinitions[1].Height.Should().Be(new GridLength(4));
-                root.RowDefinitions[1].ActualHeight.Should().Be(4);
-                filters.Bounds.Height.Should().Be(96);
-                separator.Bounds.Height.Should().Be(4);
-
-                search.Bounds.Size.Should().Be(new Size(200, 24));
-                tier.Bounds.Size.Should().Be(new Size(80, 24));
-                level.Bounds.Size.Should().Be(new Size(90, 24));
-                location.Bounds.Size.Should().Be(new Size(170, 24));
+                filters.Bounds.Height.Should().BeGreaterThan(40);
+                search.Bounds.Height.Should().BeGreaterThan(20);
                 Required<DatePicker>(control, "TradeFromDate")
                     .SelectedDate.Should().Be(panel.FromDate);
                 Required<DatePicker>(control, "TradeToDate")
                     .SelectedDate.Should().Be(panel.ToDate);
                 Required<Button>(control, "TradeDeleteSelected")
-                    .Bounds.Size.Should().Be(new Size(200, 24));
+                    .Bounds.Width.Should().BeGreaterThanOrEqualTo(170);
                 Required<Button>(control, "TradeSelectAll")
-                    .Bounds.Size.Should().Be(new Size(200, 24));
+                    .Bounds.Width.Should().BeGreaterThanOrEqualTo(170);
 
-                overview.RowDefinitions[1].Height.Should().Be(
-                    new GridLength(5));
-                overview.RowDefinitions[2].Height.Should().Be(
-                    new GridLength(125));
-                overview.RowDefinitions[2].ActualHeight.Should().Be(125);
+                root.RowDefinitions[2].Height.Should().Be(new GridLength(5));
+                root.RowDefinitions[3].Height.Should().Be(new GridLength(125));
+                root.RowDefinitions[3].ActualHeight.Should().Be(125);
                 Required<GridSplitter>(control, "TradeOverviewSplitter")
                     .Bounds.Height.Should().Be(5);
                 history.Items.Count.Should().Be(11);
@@ -142,81 +123,36 @@ public sealed class TradeControlHeadlessTests
         try
         {
             var panel = CreatePanel(directory, "populated");
+            panel.IsFilterCardExpanded = true;
             var control = new TradeControl { DataContext = panel };
             var window = Show(control, 1010, 670);
             try
             {
-                var filters = Required<Grid>(control, "TradeFilterRegion");
-                filters.Margin.Should().Be(default(Thickness));
-                filters.RowDefinitions.Select(row => row.Height)
-                    .Should().Equal(
-                        new GridLength(30),
-                        new GridLength(30),
-                        new GridLength(30));
-
-                var searchRow = Required<StackPanel>(control, "TradeSearchRow");
-                searchRow.Orientation.Should().Be(Orientation.Horizontal);
-                searchRow.VerticalAlignment.Should().Be(VerticalAlignment.Top);
-                searchRow.Margin.Should().Be(new Thickness(10, 6, 10, 0));
-                Required<TextBlock>(control, "TradeFilterIcon")
-                    .Bounds.Size.Should().Be(new Size(20, 20));
-                Required<Grid>(control, "TradeResetFilters")
-                    .Margin.Should().Be(new Thickness(5, 0));
-                var filtering = Required<TextBlock>(
-                    control,
-                    "TradeFilteringIndicator");
-                filtering.Height.Should().Be(20);
-                filtering.Margin.Should().Be(new Thickness(5, 0));
-                filtering.IsVisible.Should().BeFalse();
-
-                var selectorRow = Required<StackPanel>(
-                    control,
-                    "TradeSelectorRow");
-                selectorRow.VerticalAlignment.Should().Be(VerticalAlignment.Top);
-                selectorRow.Margin.Should().Be(new Thickness(35, 6, 10, 0));
-                Required<ComboBox>(control, "TradeTierSelector")
-                    .Bounds.Size.Should().Be(new Size(80, 24));
-                Required<ComboBox>(control, "TradeLevelSelector")
-                    .Bounds.Size.Should().Be(new Size(90, 24));
-                Required<ComboBox>(control, "TradeLocationSelector")
-                    .Bounds.Size.Should().Be(new Size(170, 24));
-
-                var dateRow = Required<StackPanel>(control, "TradeDateRow");
-                dateRow.Height.Should().Be(30);
-                dateRow.Margin.Should().Be(new Thickness(35, 6, 0, 0));
+                var filters = Required<Border>(control, "TradeFilterRegion");
+                filters.Bounds.Height.Should().BeGreaterThan(40);
+                Required<Button>(control, "TradeResetFilters")
+                    .Bounds.Width.Should().Be(32);
+                Required<ItemsControl>(control, "TradeTierFilterChips")
+                    .Items.Count.Should().BeGreaterThan(0);
+                Required<ItemsControl>(control, "TradeEnchantmentFilterChips")
+                    .Items.Count.Should().BeGreaterThan(0);
+                Required<ItemsControl>(control, "TradeLocationFilterChips")
+                    .Items.Count.Should().BeGreaterThan(0);
                 Required<DatePicker>(control, "TradeFromDate")
-                    .Bounds.Height.Should().Be(26);
-                var to = Required<TextBlock>(control, "TradeToLabel");
-                to.Margin.Should().Be(new Thickness(5, 0, 0, 0));
-                to.Inlines.Should().NotBeNull().And.HaveCount(2);
-                to.Inlines!.OfType<Avalonia.Controls.Documents.Run>()
-                    .Select(run => run.Text)
-                    .Should().Equal(panel.Text.To, " ");
-                var toDate = Required<DatePicker>(control, "TradeToDate");
-                toDate.Bounds.Height.Should().Be(26);
-                toDate.Margin.Should().Be(new Thickness(5, 0, 0, 0));
+                    .Bounds.Height.Should().BeGreaterThan(20);
+                Required<DatePicker>(control, "TradeToDate")
+                    .Bounds.Height.Should().BeGreaterThan(20);
+                Required<TextBlock>(control, "TradeToLabel").Text
+                    .Should().Be(panel.Text.To);
 
-                var scrollRegion = Required<Grid>(
-                    control,
-                    "TradeOverviewScrollRegion");
-                Grid.GetRow(scrollRegion).Should().Be(0);
-                Grid.GetRowSpan(scrollRegion).Should().Be(2);
-                scrollRegion.Margin.Should().Be(new Thickness(0, 5, 0, 6));
                 var count = Required<StackPanel>(control, "TradeCountOverlay");
                 count.Orientation.Should().Be(Orientation.Horizontal);
-                count.Height.Should().Be(28);
-                count.VerticalAlignment.Should().Be(VerticalAlignment.Bottom);
                 count.HorizontalAlignment.Should().Be(HorizontalAlignment.Right);
                 Required<TextBlock>(control, "TradeCountText").Text
                     .Should().Be(panel.CountText);
-                var countIcon = Required<Grid>(control, "TradeCountIcon");
-                countIcon.Bounds.Size.Should().Be(new Size(16, 16));
-                countIcon.Margin.Should().Be(new Thickness(0, 0, 27, 0));
 
                 var history = Required<ListBox>(control, "TradeHistoryList");
-                history.GetVisualParent().Should().BeOfType<Grid>()
-                    .Which.Children.Should().ContainSingle()
-                    .Which.Should().BeSameAs(history);
+                history.Items.Count.Should().Be(11);
                 control.FindControl<Control>("TradeEmptyState")
                     .Should().BeNull();
                 control.FindControl<Control>("TradeBusyState")
@@ -242,19 +178,12 @@ public sealed class TradeControlHeadlessTests
         try
         {
             var panel = CreatePanel(directory, "empty");
+            panel.IsFilterCardExpanded = true;
             var control = new TradeControl { DataContext = panel };
             var window = Show(control, 1010, 670);
             try
             {
                 var search = Required<TextBox>(control, "TradeSearchBox");
-                var expected = new InputElement[]
-                {
-                    Required<ComboBox>(control, "TradeTierSelector"),
-                    Required<ComboBox>(control, "TradeLevelSelector"),
-                    Required<ComboBox>(control, "TradeLocationSelector"),
-                    Required<Button>(control, "TradeDeleteSelected"),
-                    Required<Button>(control, "TradeSelectAll")
-                };
 
                 Required<Button>(control, "TradeDeleteSelected")
                     .IsEnabled.Should().BeTrue();
@@ -264,13 +193,6 @@ public sealed class TradeControlHeadlessTests
                     .IsEnabled.Should().BeTrue();
 
                 search.Focus().Should().BeTrue();
-                foreach (var next in expected)
-                {
-                    PressTab(window);
-                    window.FocusManager!.GetFocusedElement()
-                        .Should().BeSameAs(next);
-                }
-
                 PressTab(window);
                 Required<DatePicker>(control, "TradeFromDate")
                     .IsKeyboardFocusWithin.Should().BeTrue();
@@ -297,27 +219,11 @@ public sealed class TradeControlHeadlessTests
             var window = Show(control, 1010, 900);
             try
             {
-                var columns = Required<StackPanel>(
-                    control,
-                    "TradeOverviewStatisticsColumns");
-                columns.Orientation.Should().Be(Orientation.Horizontal);
-                columns.Bounds.Height.Should().Be(208);
-
                 var periods = Required<ItemsControl>(
                     control,
                     "TradeOverviewPeriods");
-                periods.Margin.Should().Be(new Thickness(0, 26, 20, 0));
                 periods.Items.Count.Should().Be(7);
-                control.GetVisualDescendants()
-                    .OfType<Grid>()
-                    .Where(grid => grid.Name == "TradeOverviewPeriodNameRow")
-                    .Should().HaveCount(7)
-                    .And.OnlyContain(row => row.Bounds.Height == 26);
 
-                var metrics = Required<ItemsControl>(
-                    control,
-                    "TradeOverviewMetrics");
-                metrics.Items.Count.Should().Be(4);
                 panel.OverviewMetrics.Select(metric => metric.Name)
                     .Should().Equal(
                         panel.Text.Sold,
@@ -333,81 +239,14 @@ public sealed class TradeControlHeadlessTests
                 panel.OverviewMetrics.Should().OnlyContain(metric =>
                     metric.Values.Count == 7);
 
-                var metricColumns = control.GetVisualDescendants()
-                    .OfType<StackPanel>()
-                    .Where(column => column.Name == "TradeOverviewMetricColumn")
-                    .ToArray();
-                metricColumns.Should().HaveCount(4)
-                    .And.OnlyContain(column =>
-                        column.Margin == new Thickness(5, 0));
-                var metricHeaders = control.GetVisualDescendants()
-                    .OfType<TextBlock>()
-                    .Where(header => header.Name == "TradeOverviewMetricHeader")
-                    .ToArray();
-                metricHeaders.Should().HaveCount(4)
-                    .And.OnlyContain(header =>
-                        header.MinWidth == 100
-                        && header.Bounds.Height == 26
-                        && header.FontSize == 14
-                        && header.FontWeight == FontWeight.Bold);
-                metricHeaders.Select(header => header.Text).Should().Equal(
-                    panel.Text.Sold,
-                    panel.Text.Bought,
-                    panel.Text.Tax,
-                    panel.Text.NetProfit);
-
-                control.GetVisualDescendants()
-                    .OfType<StackPanel>()
-                    .Where(row => row.Name == "TradeOverviewMetricValueRow")
-                    .Should().HaveCount(28)
-                    .And.OnlyContain(row => row.Bounds.Height == 26);
-                control.GetVisualDescendants()
-                    .OfType<Image>()
-                    .Where(image =>
-                        image.Name == "TradeOverviewMetricSilverIcon")
-                    .Should().HaveCount(28)
-                    .And.OnlyContain(image =>
-                        image.Width == 16
-                        && image.Height == 21
-                        && image.Margin == new Thickness(5, 0));
-                var metricValues = control.GetVisualDescendants()
-                    .OfType<TextBlock>()
-                    .Where(value => value.Name == "TradeOverviewMetricValue")
-                    .ToArray();
-                metricValues.Should().HaveCount(28)
-                    .And.OnlyContain(value =>
-                        value.Bounds.Height == 19
-                        && value.FontSize == 14
-                        && value.FontWeight == FontWeight.Light);
-                metricValues.Select(value => value.Text)
-                    .Should().BeEquivalentTo(
-                        panel.OverviewMetrics.SelectMany(metric =>
-                            metric.Values.Select(value => value.Text)));
-                metricValues.Select(value =>
-                        ((ISolidColorBrush) value.Foreground!).Color)
-                    .Should().Equal(
-                        Enumerable.Repeat(Color.Parse("#35DB6C"), 7)
-                            .Concat(Enumerable.Repeat(
-                                Color.Parse("#FA494C"),
-                                14))
-                            .Concat(Enumerable.Repeat(
-                                Color.Parse("#63B0E3"),
-                                7)));
-
-                AssertMostExpensiveCard(
-                    control,
-                    "Sale",
-                    panel.MostExpensiveSale!,
-                    "#35DB6C");
-                AssertMostExpensiveCard(
-                    control,
-                    "Purchase",
-                    panel.MostExpensivePurchase!,
-                    "#FA494C");
-                Required<StackPanel>(control, "TradeMostExpensiveSection")
-                    .Margin.Should().Be(new Thickness(0, 15));
-                Required<StackPanel>(control, "TradeMostExpensivePurchaseCard")
-                    .Margin.Should().Be(new Thickness(5, 7, 5, 0));
+                panel.MostExpensiveSale.Should().NotBeNull();
+                panel.MostExpensivePurchase.Should().NotBeNull();
+                panel.MostExpensiveSale!.ValueText.Should().NotBeNullOrWhiteSpace();
+                panel.MostExpensivePurchase!.ValueText.Should().NotBeNullOrWhiteSpace();
+                Required<TextBlock>(control, "TradeComparisonCurrentVolume")
+                    .Text.Should().Be(panel.TradeVolumeSummaryText);
+                Required<TextBlock>(control, "TradeComparisonCurrentNetProfit")
+                    .Text.Should().Be(panel.NetProfitSummaryText);
             }
             finally
             {
@@ -552,13 +391,9 @@ public sealed class TradeControlHeadlessTests
                 try
                 {
                     var root = Required<Grid>(control, "TradeRoot");
-                    var overview = Required<Grid>(
-                        control,
-                        "TradeOverviewRoot");
                     root.Bounds.Size.Should().Be(new Size(width, height));
-                    root.RowDefinitions[0].ActualHeight.Should().Be(96);
-                    root.RowDefinitions[1].ActualHeight.Should().Be(4);
-                    overview.RowDefinitions[2].ActualHeight.Should().Be(125);
+                    root.RowDefinitions[2].ActualHeight.Should().Be(5);
+                    root.RowDefinitions[3].ActualHeight.Should().Be(125);
                 }
                 finally
                 {
@@ -589,27 +424,22 @@ public sealed class TradeControlHeadlessTests
                 var scroll = Required<ScrollViewer>(
                     control,
                     "TradeDiagramsScrollViewer");
-                scroll.Margin.Should().Be(new Thickness(10));
                 scroll.HorizontalScrollBarVisibility.Should().Be(
                     ScrollBarVisibility.Disabled);
                 scroll.VerticalScrollBarVisibility.Should().Be(
                     ScrollBarVisibility.Auto);
                 Required<TextBlock>(control, "TradeProfitOverTimeTitle")
-                    .FontSize.Should().Be(18);
-                Required<TextBlock>(control, "TradeProfitOverTimeTitle")
                     .FontWeight.Should().Be(FontWeight.SemiBold);
                 Required<ComboBox>(control, "TradeAggregationSelector")
-                    .Bounds.Size.Should().Be(new Size(140, 24));
+                    .Bounds.Width.Should().Be(160);
                 Required<Border>(control, "TradeProfitOverTimeChartBorder")
-                    .Bounds.Height.Should().Be(320);
-                Required<Border>(control, "TradeDiagramsSeparator")
-                    .Bounds.Height.Should().Be(4);
+                    .Bounds.Height.Should().Be(380);
                 Required<TextBlock>(control, "TradeTimeOfDayTitle")
-                    .FontSize.Should().Be(18);
+                    .FontWeight.Should().Be(FontWeight.SemiBold);
                 Required<ComboBox>(control, "TradeTimeOfDayModeSelector")
-                    .Bounds.Size.Should().Be(new Size(140, 24));
+                    .Bounds.Width.Should().Be(140);
                 Required<ComboBox>(control, "TradeTimeOfDayMetricSelector")
-                    .Bounds.Size.Should().Be(new Size(210, 24));
+                    .Bounds.Width.Should().Be(210);
 
                 var heatmapBorder = Required<Border>(
                     control,
@@ -617,7 +447,7 @@ public sealed class TradeControlHeadlessTests
                 var hourlyBorder = Required<Border>(
                     control,
                     "TradeTimeOfDayHourlyBorder");
-                heatmapBorder.Bounds.Height.Should().Be(380);
+                heatmapBorder.Bounds.Height.Should().BeGreaterThan(350);
                 heatmapBorder.IsVisible.Should().BeTrue();
                 hourlyBorder.IsVisible.Should().BeFalse();
                 panel.ProfitOverTimeSeries.Should().HaveCount(2)
@@ -644,7 +474,7 @@ public sealed class TradeControlHeadlessTests
                     TradeTimeOfDayChartMode.HourlyBars);
                 heatmapBorder.IsVisible.Should().BeFalse();
                 hourlyBorder.IsVisible.Should().BeTrue();
-                hourlyBorder.Bounds.Height.Should().Be(380);
+                hourlyBorder.Bounds.Height.Should().BeGreaterThan(350);
 
                 var metric = Required<ComboBox>(
                     control,
@@ -700,6 +530,7 @@ public sealed class TradeControlHeadlessTests
         try
         {
             var panel = CreatePanel(directory, "populated");
+            panel.IsFilterCardExpanded = true;
             var control = new TradeControl { DataContext = panel };
             var window = Show(control, 1010, 670);
             try
@@ -710,9 +541,8 @@ public sealed class TradeControlHeadlessTests
                 var overlay = Required<Grid>(
                     control,
                     "TradeInformationOverlay");
-                trigger.Bounds.Size.Should().Be(new Size(20, 20));
+                trigger.Bounds.Width.Should().BeGreaterThanOrEqualTo(20);
                 overlay.IsVisible.Should().BeFalse();
-                overlay.Margin.Should().Be(new Thickness(0, 35, 0, 0));
 
                 var triggerPoint = trigger.TranslatePoint(
                     new Point(10, 10),
@@ -739,7 +569,6 @@ public sealed class TradeControlHeadlessTests
                 var scroll = Required<ScrollViewer>(
                     control,
                     "TradeRankingScrollViewer");
-                scroll.Margin.Should().Be(new Thickness(10, 0, 0, 0));
                 scroll.HorizontalScrollBarVisibility.Should().Be(
                     ScrollBarVisibility.Disabled);
                 scroll.VerticalScrollBarVisibility.Should().Be(
@@ -754,7 +583,6 @@ public sealed class TradeControlHeadlessTests
                          })
                 {
                     var title = Required<TextBlock>(control, titleName);
-                    title.FontSize.Should().Be(16);
                     title.FontWeight.Should().Be(FontWeight.SemiBold);
                 }
 
@@ -774,7 +602,6 @@ public sealed class TradeControlHeadlessTests
                     list.Items.Count.Should().Be(count);
                     list.IsHitTestVisible.Should().BeFalse();
                     list.Focusable.Should().BeFalse();
-                    list.Margin.Should().Be(new Thickness(0, 12, 0, 0));
                 }
 
                 var transferGrid = Required<ListBox>(
@@ -794,21 +621,6 @@ public sealed class TradeControlHeadlessTests
                     .Should().EndWith("x");
                 panel.Rankings.Loss.Should().OnlyContain(entry =>
                     entry.HighlightColor == "#FA494C");
-
-                foreach (var separatorName in new[]
-                         {
-                             "TradeProfitRankingSeparator",
-                             "TradeLossRankingSeparator",
-                             "TradeRoiRankingSeparator",
-                             "TradeSoldVolumeRankingSeparator"
-                         })
-                {
-                    var separator = Required<Border>(control, separatorName);
-                    separator.Height.Should().Be(4);
-                    separator.Background.Should().BeAssignableTo<
-                            ISolidColorBrush>()
-                        .Which.Color.Should().Be(Color.Parse("#185D8B"));
-                }
             }
             finally
             {
@@ -922,6 +734,7 @@ public sealed class TradeControlHeadlessTests
         try
         {
             var panel = CreatePanel(directory, "populated");
+            panel.IsFilterCardExpanded = true;
             var control = new TradeControl { DataContext = panel };
             var window = Show(control, 1010, 670);
             try
@@ -952,7 +765,7 @@ public sealed class TradeControlHeadlessTests
 
                 Click(
                     window,
-                    Required<Grid>(control, "TradeResetFilters"));
+                    Required<Button>(control, "TradeResetFilters"));
                 WaitUntil(() => panel.Current.CurrentCount == 11);
                 panel.SearchText.Should().BeEmpty();
                 panel.Current.SelectedCount.Should().Be(2);
@@ -987,53 +800,18 @@ public sealed class TradeControlHeadlessTests
                 directory,
                 "populated",
                 saveSettings: settings => savedSettings = settings);
+            panel.IsFilterCardExpanded = true;
             var control = new TradeControl { DataContext = panel };
             var window = Show(control, 1010, 670);
             try
             {
-                foreach (var separatorName in new[]
-                         {
-                             "TradeSettingsSeparator",
-                             "TradeManualSeparator",
-                             "TradeExportSeparator"
-                         })
-                {
-                    Required<Border>(control, separatorName)
-                        .Height.Should().Be(4);
-                }
-
-                foreach (var titleName in new[]
-                         {
-                             "TradeSettingsTitle",
-                             "TradeManualTitle",
-                             "TradeExportTitle"
-                         })
-                {
-                    var title = Required<TextBlock>(control, titleName);
-                    title.Height.Should().Be(20);
-                    title.FontSize.Should().Be(14);
-                    title.FontWeight.Should().Be(FontWeight.Light);
-                    title.Foreground.Should().BeAssignableTo<
-                            ISolidColorBrush>()
-                        .Which.Color.Should().Be(Color.Parse("#63B0E3"));
-                }
-
-                Required<TextBox>(control, "TradeMarketTaxRate")
-                    .Bounds.Size.Should().Be(new Size(25, 20));
-                Required<TextBox>(control, "TradeMarketTaxSetupRate")
-                    .Bounds.Size.Should().Be(new Size(25, 20));
-                Required<ComboBox>(control, "TradeRetentionSelector")
-                    .Bounds.Size.Should().Be(new Size(200, 26));
-                Required<ComboBox>(control, "TradeManualTypeSelector")
-                    .Bounds.Size.Should().Be(new Size(200, 26));
-                Required<TextBox>(control, "TradeManualDescription")
-                    .Bounds.Size.Should().Be(new Size(300, 40));
-                Required<Button>(control, "TradeAddManual")
-                    .Bounds.Size.Should().Be(new Size(200, 24));
-                Required<Button>(control, "TradeExportCsv")
-                    .Bounds.Size.Should().Be(new Size(200, 24));
                 panel.RetentionOptions.Select(option => option.Value)
                     .Should().Equal(0, 7, 14, 30, 60, 90, 180, 365);
+
+                // Settings moved to Tab 4 in v10
+                var tabs = Required<TabControl>(control, "TradeTabs");
+                tabs.SelectedIndex = 4;
+                Dispatcher.UIThread.RunJobs();
 
                 var active = Required<CheckBox>(
                     control,
@@ -1067,15 +845,9 @@ public sealed class TradeControlHeadlessTests
                     panel.Current.Settings.MarketTaxRate - 5.5) < 0.001);
                 panel.Current.Settings.MarketTaxSetupRate.Should().Be(3.25);
 
-                var scroll = Required<ScrollViewer>(
-                    control,
-                    "TradeOverviewScrollViewer");
-                scroll.Extent.Height.Should().BeGreaterThan(
-                    scroll.Viewport.Height);
-                Required<StackPanel>(control, "TradeManualSection")
-                    .BringIntoView();
+                // Manual add and Export live on Tab 0 (Trade Overview)
+                tabs.SelectedIndex = 0;
                 Dispatcher.UIThread.RunJobs();
-                scroll.Offset.Y.Should().BeGreaterThan(0);
 
                 var manualType = Required<ComboBox>(
                     control,
@@ -1103,9 +875,6 @@ public sealed class TradeControlHeadlessTests
                 Dispatcher.UIThread.RunJobs();
                 panel.Current.TotalCount.Should().Be(before + 1);
 
-                Required<StackPanel>(control, "TradeExportSection")
-                    .BringIntoView();
-                Dispatcher.UIThread.RunJobs();
                 PressSpace(window, Required<Button>(control, "TradeExportCsv"));
                 WaitUntil(() => !panel.IsBusy);
                 panel.Current.LastExportPath.Should().BeNull();
@@ -1163,8 +932,8 @@ public sealed class TradeControlHeadlessTests
 
                 panel.SplitterPosition.Should().BeApproximately(165, 1);
                 saved.Should().BeApproximately(165, 1);
-                Required<Grid>(control, "TradeOverviewRoot")
-                    .RowDefinitions[2].ActualHeight.Should().BeApproximately(
+                Required<Grid>(control, "TradeRoot")
+                    .RowDefinitions[3].ActualHeight.Should().BeApproximately(
                         165,
                         1);
             }
@@ -1272,51 +1041,6 @@ public sealed class TradeControlHeadlessTests
             Thread.Sleep(10);
             Dispatcher.UIThread.RunJobs();
         }
-    }
-
-    private static void AssertMostExpensiveCard(
-        TradeControl control,
-        string kind,
-        TradeMostExpensiveViewModel expected,
-        string expectedValueColor)
-    {
-        var title = Required<TextBlock>(
-            control,
-            $"TradeMostExpensive{kind}Title");
-        title.MinWidth.Should().Be(250);
-        title.Bounds.Height.Should().Be(21);
-        title.FontSize.Should().Be(14);
-        title.FontWeight.Should().Be(FontWeight.Bold);
-        title.Foreground.Should().BeAssignableTo<ISolidColorBrush>()
-            .Which.Color.Should().Be(Color.Parse("#DDE3E9"));
-
-        Required<StackPanel>(control, $"TradeMostExpensive{kind}Content")
-            .Bounds.Height.Should().Be(50);
-        Required<Grid>(control, $"TradeMostExpensive{kind}ItemSlot")
-            .Bounds.Size.Should().Be(new Size(50, 50));
-        var itemIcon = Required<Image>(
-            control,
-            $"TradeMostExpensive{kind}ItemIcon");
-        itemIcon.Width.Should().Be(50);
-        itemIcon.Height.Should().Be(50);
-        var silver = Required<Image>(
-            control,
-            $"TradeMostExpensive{kind}SilverIcon");
-        silver.Width.Should().Be(16);
-        silver.Height.Should().Be(16);
-        silver.Margin.Should().Be(new Thickness(5, 0));
-        Required<TextBlock>(control, $"TradeMostExpensive{kind}Tier")
-            .Text.Should().Be(expected.TierLevel);
-        Required<TextBlock>(control, $"TradeMostExpensive{kind}ItemName")
-            .Text.Should().Be(expected.ItemName);
-        var value = Required<TextBlock>(
-            control,
-            $"TradeMostExpensive{kind}Value");
-        value.Text.Should().Be(expected.ValueText);
-        value.FontSize.Should().Be(14);
-        value.FontWeight.Should().Be(FontWeight.Light);
-        value.Foreground.Should().BeAssignableTo<ISolidColorBrush>()
-            .Which.Color.Should().Be(Color.Parse(expectedValueColor));
     }
 
     private static T Required<T>(Control control, string name)

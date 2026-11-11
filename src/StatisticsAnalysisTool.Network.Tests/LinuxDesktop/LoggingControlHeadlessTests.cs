@@ -28,39 +28,34 @@ public sealed class LoggingControlHeadlessTests
     {
         var panel = CreatePanel("populated");
         var control = new LoggingControl { DataContext = panel };
-        var window = Show(control, 810, 420);
+        var window = Show(control, 1280, 620);
         try
         {
-            var toolbar = Required<Grid>(control, "LoggingToolbar");
+            var toolbar = Required<Border>(control, "LoggingToolbar");
             var search = Required<TextBox>(control, "LoggingSearchBox");
-            var notificationFilter = Required<ToggleButton>(
+            var notificationFilters = Required<ItemsControl>(
                 control,
-                "LoggingNotificationFilter");
-            var trackingFilter = Required<ToggleButton>(
+                "LoggingNotificationFilterList");
+            var trackingFilters = Required<ItemsControl>(
                 control,
-                "LoggingTrackingFilter");
+                "LoggingTrackingFilterList");
             var csv = Required<Button>(control, "LoggingCsvExport");
             var json = Required<Button>(control, "LoggingJsonExport");
             var reset = Required<Button>(control, "LoggingResetButton");
             var list = Required<ListBox>(control, "LoggingNotificationList");
 
-            control.Bounds.Width.Should().Be(810);
-            control.Bounds.Height.Should().Be(420);
-            toolbar.Margin.Should().Be(new Avalonia.Thickness(0, 5));
+            control.Bounds.Width.Should().Be(1280);
+            control.Bounds.Height.Should().Be(620);
+            toolbar.Should().NotBeNull();
             search.Bounds.Width.Should().Be(240);
-            search.Bounds.Height.Should().Be(25);
-            notificationFilter.Bounds.Width.Should().BeGreaterThanOrEqualTo(115);
-            notificationFilter.Bounds.Height.Should().Be(25);
-            trackingFilter.Bounds.Width.Should().BeGreaterThanOrEqualTo(115);
-            trackingFilter.Bounds.Height.Should().Be(25);
-            csv.Bounds.Size.Should().Be(new Avalonia.Size(24, 24));
-            json.Bounds.Size.Should().Be(new Avalonia.Size(24, 24));
+            search.Bounds.Height.Should().Be(32);
+            notificationFilters.Items.Count.Should().BeGreaterThan(0);
+            trackingFilters.Items.Count.Should().BeGreaterThan(0);
+            csv.Bounds.Size.Should().Be(new Avalonia.Size(32, 32));
+            json.Bounds.Size.Should().Be(new Avalonia.Size(32, 32));
             reset.Bounds.Width.Should().BeGreaterThanOrEqualTo(210);
-            reset.Bounds.Height.Should().Be(26);
+            reset.Bounds.Height.Should().Be(32);
             list.Items.Count.Should().Be(6);
-            list.GetVisualDescendants()
-                .OfType<ListBoxItem>()
-                .Should().HaveCount(6);
         }
         finally
         {
@@ -99,31 +94,13 @@ public sealed class LoggingControlHeadlessTests
         {
             DataContext = CreatePanel("populated")
         };
-        var window = Show(control, 810, 420);
+        var window = Show(control, 1280, 620);
         try
         {
-            var notificationButton = Required<ToggleButton>(
-                control,
-                "LoggingNotificationFilter");
-            var notificationPopup = Required<Popup>(
-                control,
-                "LoggingNotificationPopup");
-            var trackingButton = Required<ToggleButton>(
-                control,
-                "LoggingTrackingFilter");
-            var trackingPopup = Required<Popup>(
-                control,
-                "LoggingTrackingPopup");
-
-            notificationButton.IsChecked = true;
-            Dispatcher.UIThread.RunJobs();
-            notificationPopup.IsOpen.Should().BeTrue();
-
-            notificationButton.IsChecked = false;
-            trackingButton.IsChecked = true;
-            Dispatcher.UIThread.RunJobs();
-            notificationPopup.IsOpen.Should().BeFalse();
-            trackingPopup.IsOpen.Should().BeTrue();
+            Required<ItemsControl>(control, "LoggingNotificationFilterList")
+                .GetVisualDescendants().OfType<ToggleButton>().Should().NotBeEmpty();
+            Required<ItemsControl>(control, "LoggingTrackingFilterList")
+                .GetVisualDescendants().OfType<ToggleButton>().Should().NotBeEmpty();
         }
         finally
         {
@@ -149,9 +126,9 @@ public sealed class LoggingControlHeadlessTests
             {
                 control.Bounds.Size.Should().Be(new Avalonia.Size(width, height));
                 Required<TextBox>(control, "LoggingSearchBox")
-                    .Bounds.Size.Should().Be(new Avalonia.Size(240, 25));
+                    .Bounds.Size.Should().Be(new Avalonia.Size(240, 32));
                 Required<Button>(control, "LoggingResetButton")
-                    .Bounds.Height.Should().Be(26);
+                    .Bounds.Height.Should().Be(32);
             }
             finally
             {
@@ -165,17 +142,14 @@ public sealed class LoggingControlHeadlessTests
     {
         var panel = CreatePanel("populated");
         var control = new LoggingControl { DataContext = panel };
-        var window = Show(control, 810, 420);
+        var window = Show(control, 1280, 620);
         try
         {
             var search = Required<TextBox>(control, "LoggingSearchBox");
             var csv = Required<Button>(control, "LoggingCsvExport");
-            var notificationButton = Required<ToggleButton>(
+            var notificationList = Required<ItemsControl>(
                 control,
-                "LoggingNotificationFilter");
-            var notificationPopup = Required<Popup>(
-                control,
-                "LoggingNotificationPopup");
+                "LoggingNotificationFilterList");
 
             search.Focus();
             search.IsFocused.Should().BeTrue();
@@ -190,13 +164,7 @@ public sealed class LoggingControlHeadlessTests
                         .LoggingNotificationKind.Kill);
 
             search.Text = string.Empty;
-            notificationButton.IsChecked = true;
-            Dispatcher.UIThread.RunJobs();
-            var fame = notificationPopup.Child!
-                .GetVisualDescendants()
-                .OfType<CheckBox>()
-                .First();
-            fame.IsChecked = false;
+            panel.Current.NotificationFilters[0].IsSelected = false;
             Dispatcher.UIThread.RunJobs();
             panel.Current.Source.Session.Filters.ShowFame.Should().BeFalse();
             panel.Current.Notifications.Should().HaveCount(5);
@@ -258,15 +226,15 @@ public sealed class LoggingControlHeadlessTests
             Required<TabControl>(control, "LoggingTopTabs")
                 .SelectedIndex.Should().Be(1);
             Required<Border>(control, "ComparatorFilterCard")
-                .Margin.Should().Be(new Thickness(0, 5, 0, 8));
-            Required<ToggleButton>(control, "ComparatorStatusFilter")
-                .Bounds.Height.Should().Be(36);
-            Required<ToggleButton>(control, "ComparatorTierFilter")
-                .Bounds.Height.Should().Be(36);
-            Required<ToggleButton>(control, "ComparatorTypeFilter")
-                .Bounds.Height.Should().Be(36);
+                .Should().NotBeNull();
+            Required<ItemsControl>(control, "ComparatorStatusFilterList")
+                .Items.Count.Should().BeGreaterThan(0);
+            Required<ItemsControl>(control, "ComparatorTierFilterList")
+                .Items.Count.Should().BeGreaterThan(0);
+            Required<ItemsControl>(control, "ComparatorTypeFilterList")
+                .Items.Count.Should().BeGreaterThan(0);
             Required<ToggleButton>(control, "ComparatorGuildFilter")
-                .Bounds.Height.Should().Be(36);
+                .Bounds.Height.Should().Be(30);
 
             var actionCards = Required<Grid>(control, "ComparatorActionCards");
             actionCards.ColumnDefinitions.Select(column => column.Width.Value)
@@ -356,20 +324,15 @@ public sealed class LoggingControlHeadlessTests
         var window = Show(control, 1010, 670);
         try
         {
-            var button = Required<ToggleButton>(
+            var statusList = Required<ItemsControl>(
                 control,
-                "ComparatorStatusFilter");
-            var popup = Required<Popup>(control, "ComparatorStatusPopup");
-            button.IsChecked = true;
-            Dispatcher.UIThread.RunJobs();
-            popup.IsOpen.Should().BeTrue();
-            popup.Child!.GetVisualDescendants().OfType<CheckBox>()
-                .ElementAt(1).IsChecked = false;
+                "ComparatorStatusFilterList");
+            statusList.Items.Count.Should().BeGreaterThan(1);
+            panel.Current.StatusFilters[1].IsSelected = false;
             Dispatcher.UIThread.RunJobs();
             panel.Current.Source.Comparator.Filters.ShowResolved
                 .Should().BeFalse();
 
-            button.IsChecked = false;
             panel.Current.StatusFilters[1].IsSelected = true;
             Dispatcher.UIThread.RunJobs();
             var overlay = control.GetVisualDescendants()

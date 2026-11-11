@@ -54,6 +54,41 @@ public partial class TradeControl : UserControl
         }
     }
 
+    private async void TradeResetFiltersButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            await panel.ResetFiltersAsync();
+            SynchronizeFilterControls(panel);
+        }
+    }
+
+    private void TradeFilterCardToggle_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            panel.IsFilterCardExpanded = !panel.IsFilterCardExpanded;
+        }
+    }
+
+    private async void TradeMonitoringActivationToggle_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            var current = panel.Current.Settings;
+            await panel.UpdateSettingsAsync(current with
+            {
+                IsTradeMonitoringActive = !current.IsTradeMonitoringActive
+            });
+        }
+    }
+
     private async void TradeDeleteSelected_Click(
         object? sender,
         RoutedEventArgs e)
@@ -446,9 +481,6 @@ public partial class TradeControl : UserControl
         try
         {
             TradeSearchBox.Text = panel.SearchText;
-            TradeTierSelector.SelectedItem = panel.SelectedTierOption;
-            TradeLevelSelector.SelectedItem = panel.SelectedLevelOption;
-            TradeLocationSelector.SelectedItem = panel.SelectedLocationOption;
             TradeFromDate.SelectedDate = panel.FromDate;
             TradeToDate.SelectedDate = panel.ToDate;
             TradeRetentionSelector.SelectedItem =

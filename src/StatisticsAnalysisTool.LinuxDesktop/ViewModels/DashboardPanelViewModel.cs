@@ -91,30 +91,39 @@ internal sealed class DashboardSummaryCardViewModel
         string formattedValue,
         string formattedPerHour,
         string changeIndicator,
+        string formattedChangeAmount,
         string formattedPercentage,
         string comparisonText,
         string deltaColorHex,
-        IImage? icon = null)
+        IImage? icon = null,
+        bool isDuration = false)
     {
         Title = title;
         FormattedValue = formattedValue;
         FormattedPerHour = formattedPerHour;
         ChangeIndicator = changeIndicator;
+        FormattedChangeAmount = formattedChangeAmount;
         FormattedPercentage = formattedPercentage;
         ComparisonText = comparisonText;
         DeltaColorHex = deltaColorHex;
         Icon = icon;
+        IsDuration = isDuration;
     }
 
     public string Title { get; }
     public string FormattedValue { get; }
     public string FormattedPerHour { get; }
     public string ChangeIndicator { get; }
+    public string FormattedChangeAmount { get; }
     public string FormattedPercentage { get; }
     public string ComparisonText { get; }
     public string DeltaColorHex { get; }
     public IImage? Icon { get; }
-    public string DeltaDisplay => $"{ChangeIndicator} {FormattedPercentage}";
+    public bool IsDuration { get; }
+    public string FormattedPerHourInline => HasPerHour ? $"({FormattedPerHour})" : string.Empty;
+    public string DeltaDisplay => IsDuration
+        ? $"{ChangeIndicator} {FormattedPercentage}"
+        : $"{ChangeIndicator} {FormattedChangeAmount} ({FormattedPercentage})";
     public bool HasPerHour => !string.IsNullOrWhiteSpace(FormattedPerHour);
 }
 
@@ -189,6 +198,8 @@ internal sealed class DashboardLootedChestCardViewModel
     public int Rare { get; }
     public int Legendary { get; }
     public string AveragePerMapText { get; }
+    public bool IsOpenWorld => ContentType == DashboardContentType.OpenWorld;
+    public bool HasContentIconImage => !IsOpenWorld && ContentIcon is not null;
 }
 
 internal sealed class DashboardChartSeriesFilterItem : INotifyPropertyChanged
@@ -384,13 +395,15 @@ internal sealed class DashboardQualityRerollRowViewModel
         string colorHex,
         string countText,
         string successText,
-        string percentageText)
+        string percentageText,
+        IImage? borderImage = null)
     {
         QualityName = qualityName;
         ColorHex = colorHex;
         CountText = countText;
         SuccessText = successText;
         PercentageText = percentageText;
+        BorderImage = borderImage;
     }
 
     public string QualityName { get; }
@@ -398,16 +411,18 @@ internal sealed class DashboardQualityRerollRowViewModel
     public string CountText { get; }
     public string SuccessText { get; }
     public string PercentageText { get; }
+    public IImage? BorderImage { get; }
 }
 
 internal sealed class DashboardMobRowViewModel : INotifyPropertyChanged
 {
     private bool _isExpanded;
 
-    public DashboardMobRowViewModel(DashboardMobItem item, CultureInfo culture)
+    public DashboardMobRowViewModel(DashboardMobItem item, CultureInfo culture, IImage? avatarIcon = null)
     {
         UniqueName = item.UniqueName;
         MobName = item.MobName;
+        AvatarIcon = avatarIcon;
         TierDisplay = item.TierDisplay;
         HasTier = item.HasTier;
         MobTypeCategoryDisplay = item.MobTypeCategoryDisplay;
@@ -420,7 +435,7 @@ internal sealed class DashboardMobRowViewModel : INotifyPropertyChanged
         HasAttackType = item.HasAttackType;
         Kills = item.Kills;
         KillsText = item.Kills.ToString("N0", culture);
-        KillsPerHourText = $"{item.KillsPerHour.ToString("N1", culture)} / h";
+        KillsPerHourText = $"{item.KillsPerHour.ToString("N1", culture)}/h";
         FirstAttackedDisplay = item.FirstAttackedDisplay;
         LastKilledDisplay = item.LastKilledDisplay;
         OverviewStats = item.OverviewStats;
@@ -434,6 +449,7 @@ internal sealed class DashboardMobRowViewModel : INotifyPropertyChanged
 
     public string UniqueName { get; }
     public string MobName { get; }
+    public IImage? AvatarIcon { get; }
     public string TierDisplay { get; }
     public bool HasTier { get; }
     public string MobTypeCategoryDisplay { get; }
@@ -482,6 +498,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     private static readonly IImage? SilverIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png");
     private static readonly IImage? MightIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/might.png");
     private static readonly IImage? FavorIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/favor.png");
+    private static readonly IImage? EmptyIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/empty_icon.png");
+    private static readonly IImage? DefaultChestIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/goldchest.png");
+    private static readonly IImage? QualityGoodBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_good.png");
+    private static readonly IImage? QualityOutstandingBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_outstanding.png");
+    private static readonly IImage? QualityExcellentBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_excellent.png");
+    private static readonly IImage? QualityMasterpieceBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_masterpiece.png");
 
     private readonly Func<DateTime> _utcNow;
     private readonly TimeZoneInfo _timeZone;
@@ -517,11 +539,17 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     // Collapsible sections
     private bool _isFactionSectionExpanded = true;
     private bool _isContentRankingExpanded = true;
+    private bool _isSilverRankingExpanded = true;
     private bool _isLootedChestsExpanded = true;
+    private bool _isImportantLootExpanded = true;
+    private bool _isLootValueDistributionExpanded = true;
+    private bool _isLootTierEnchantmentExpanded = true;
+    private bool _isTopLootAreasExpanded = true;
     private bool _isHistoryChartExpanded = true;
     private bool _isKillLocationsExpanded = true;
     private bool _isDeathLocationsExpanded = true;
     private bool _isRecentCombatExpanded = true;
+    private bool _isKillsDeathsExpanded = true;
     private bool _isEconomyReSpecExpanded = true;
     private bool _isEconomyRepairExpanded = true;
     private bool _isEconomyRefineExpanded = true;
@@ -570,22 +598,30 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     private bool _economyShowSpentReSpec;
     private string _economyRepairTotalText = "0";
     private string _economyRepairAvgPerSessionText = "0";
+    private string _economyRepairHighestText = "0";
     private string _economyRepairTodayText = "0";
     private string _economyRepair7DaysText = "0";
     private string _economyRepair30DaysText = "0";
     private string _economyQualityRerollCostsText = "0";
     private string _economyTotalRerollCountText = "0";
     private string _economyAwakenWeaponCostsText = "0";
-    private string _economyAwakenWeaponDeltaText = "— 0.00%";
+    private string _economyAwakenWeaponDeltaText = "→ 0 (0.0%)";
+    private string _economyAwakenTraitsUpgradedText = "0";
+    private string _economyAwakenTraitProcsText = "0";
+    private string _economyReSpecDeltaText = "→ 0 (0.0%)";
+    private string _economyRepairDeltaText = "→ 0 (0.0%)";
+    private string _economyQualityDeltaText = "→ 0 (0.0%)";
 
     // Mobs KPIs
     private string _mostKilledMobName = "—";
     private string _mostKilledMobCountText = "0";
+    private IImage? _mostKilledMobAvatar = EmptyIcon;
     private string _lastKilledMobName = "—";
-    private string _lastKilledMobTimeText = "—";
+    private string _lastKilledMobTimeText = "-";
+    private IImage? _lastKilledMobAvatar = EmptyIcon;
     private string _totalMobsKilledText = "0";
     private string _totalMobsKilledPerHourText = "0 / h";
-    private string _totalMobsKilledDeltaText = "— 0.00%";
+    private string _totalMobsKilledDeltaText = "→ 0 (0.0%)";
     private string _mobCountText = "0 / 0";
 
     private string _statusMessage = string.Empty;
@@ -629,13 +665,13 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         ChartSeriesFilters = new[]
         {
-            new DashboardChartSeriesFilterItem(0, Translations.Fame, "#4A90E2", true, RefreshProjection),
-            new DashboardChartSeriesFilterItem(2, Translations.Silver, "#F1C40F", true, RefreshProjection),
-            new DashboardChartSeriesFilterItem(1, Translations.ReSpec, "#9B59B6", true, RefreshProjection),
-            new DashboardChartSeriesFilterItem(5, Translations.Might, "#E67E22", false, RefreshProjection),
-            new DashboardChartSeriesFilterItem(6, Translations.Favor, "#2ECC71", false, RefreshProjection),
-            new DashboardChartSeriesFilterItem(3, Translations.FactionPoints, "#E74C3C", false, RefreshProjection),
-            new DashboardChartSeriesFilterItem(4, Translations.FactionStanding, "#1ABC9C", false, RefreshProjection)
+            new DashboardChartSeriesFilterItem(0, Translations.Fame, "#CF2026", true, RefreshProjection),
+            new DashboardChartSeriesFilterItem(2, Translations.Silver, "#B7B7B7", true, RefreshProjection),
+            new DashboardChartSeriesFilterItem(1, Translations.ReSpec, "#FBBA00", true, RefreshProjection),
+            new DashboardChartSeriesFilterItem(4, Translations.FactionStanding, "#A1434F", false, RefreshProjection),
+            new DashboardChartSeriesFilterItem(3, Translations.FactionPoints, "#80436C", false, RefreshProjection),
+            new DashboardChartSeriesFilterItem(5, Translations.Might, "#60AEE2", false, RefreshProjection),
+            new DashboardChartSeriesFilterItem(6, Translations.Favor, "#1D70A2", false, RefreshProjection)
         };
 
         _resetSessionCommand = new DelegateCommand(ExecuteResetSession);
@@ -643,11 +679,17 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         ToggleFactionSectionCommand = new DelegateCommand(() => IsFactionSectionExpanded = !IsFactionSectionExpanded);
         ToggleContentRankingCommand = new DelegateCommand(() => IsContentRankingExpanded = !IsContentRankingExpanded);
+        ToggleSilverRankingCommand = new DelegateCommand(() => IsSilverRankingExpanded = !IsSilverRankingExpanded);
         ToggleLootedChestsCommand = new DelegateCommand(() => IsLootedChestsExpanded = !IsLootedChestsExpanded);
+        ToggleImportantLootCommand = new DelegateCommand(() => IsImportantLootExpanded = !IsImportantLootExpanded);
+        ToggleLootValueDistributionCommand = new DelegateCommand(() => IsLootValueDistributionExpanded = !IsLootValueDistributionExpanded);
+        ToggleLootTierEnchantmentCommand = new DelegateCommand(() => IsLootTierEnchantmentExpanded = !IsLootTierEnchantmentExpanded);
+        ToggleTopLootAreasCommand = new DelegateCommand(() => IsTopLootAreasExpanded = !IsTopLootAreasExpanded);
         ToggleHistoryChartCommand = new DelegateCommand(() => IsHistoryChartExpanded = !IsHistoryChartExpanded);
         ToggleKillLocationsCommand = new DelegateCommand(() => IsKillLocationsExpanded = !IsKillLocationsExpanded);
         ToggleDeathLocationsCommand = new DelegateCommand(() => IsDeathLocationsExpanded = !IsDeathLocationsExpanded);
         ToggleRecentCombatCommand = new DelegateCommand(() => IsRecentCombatExpanded = !IsRecentCombatExpanded);
+        ToggleKillsDeathsCommand = new DelegateCommand(() => IsKillsDeathsExpanded = !IsKillsDeathsExpanded);
         ToggleEconomyReSpecCommand = new DelegateCommand(() => IsEconomyReSpecExpanded = !IsEconomyReSpecExpanded);
         ToggleEconomyRepairCommand = new DelegateCommand(() => IsEconomyRepairExpanded = !IsEconomyRepairExpanded);
         ToggleEconomyRefineCommand = new DelegateCommand(() => IsEconomyRefineExpanded = !IsEconomyRefineExpanded);
@@ -714,11 +756,17 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     public ICommand DeleteSessionCommand => _deleteSessionCommand;
     public ICommand ToggleFactionSectionCommand { get; }
     public ICommand ToggleContentRankingCommand { get; }
+    public ICommand ToggleSilverRankingCommand { get; }
     public ICommand ToggleLootedChestsCommand { get; }
+    public ICommand ToggleImportantLootCommand { get; }
+    public ICommand ToggleLootValueDistributionCommand { get; }
+    public ICommand ToggleLootTierEnchantmentCommand { get; }
+    public ICommand ToggleTopLootAreasCommand { get; }
     public ICommand ToggleHistoryChartCommand { get; }
     public ICommand ToggleKillLocationsCommand { get; }
     public ICommand ToggleDeathLocationsCommand { get; }
     public ICommand ToggleRecentCombatCommand { get; }
+    public ICommand ToggleKillsDeathsCommand { get; }
     public ICommand ToggleEconomyReSpecCommand { get; }
     public ICommand ToggleEconomyRepairCommand { get; }
     public ICommand ToggleEconomyRefineCommand { get; }
@@ -838,29 +886,41 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(_statusMessage);
 
-    // Collapsible sections
+    // Collapsible sections (FontAwesome SolidMinus / SolidPlus matching WPF)
     public bool IsFactionSectionExpanded { get => _isFactionSectionExpanded; set { if (SetField(ref _isFactionSectionExpanded, value)) OnPropertyChanged(nameof(FactionSectionGlyph)); } }
-    public string FactionSectionGlyph => IsFactionSectionExpanded ? "▾" : "▸";
+    public string FactionSectionGlyph => IsFactionSectionExpanded ? "\uF068" : "\uF067";
     public bool IsContentRankingExpanded { get => _isContentRankingExpanded; set { if (SetField(ref _isContentRankingExpanded, value)) OnPropertyChanged(nameof(ContentRankingGlyph)); } }
-    public string ContentRankingGlyph => IsContentRankingExpanded ? "▾" : "▸";
+    public string ContentRankingGlyph => IsContentRankingExpanded ? "\uF068" : "\uF067";
+    public bool IsSilverRankingExpanded { get => _isSilverRankingExpanded; set { if (SetField(ref _isSilverRankingExpanded, value)) OnPropertyChanged(nameof(SilverRankingGlyph)); } }
+    public string SilverRankingGlyph => IsSilverRankingExpanded ? "\uF068" : "\uF067";
     public bool IsLootedChestsExpanded { get => _isLootedChestsExpanded; set { if (SetField(ref _isLootedChestsExpanded, value)) OnPropertyChanged(nameof(LootedChestsGlyph)); } }
-    public string LootedChestsGlyph => IsLootedChestsExpanded ? "▾" : "▸";
+    public string LootedChestsGlyph => IsLootedChestsExpanded ? "\uF068" : "\uF067";
+    public bool IsImportantLootExpanded { get => _isImportantLootExpanded; set { if (SetField(ref _isImportantLootExpanded, value)) OnPropertyChanged(nameof(ImportantLootGlyph)); } }
+    public string ImportantLootGlyph => IsImportantLootExpanded ? "\uF068" : "\uF067";
+    public bool IsLootValueDistributionExpanded { get => _isLootValueDistributionExpanded; set { if (SetField(ref _isLootValueDistributionExpanded, value)) OnPropertyChanged(nameof(LootValueDistributionGlyph)); } }
+    public string LootValueDistributionGlyph => IsLootValueDistributionExpanded ? "\uF068" : "\uF067";
+    public bool IsLootTierEnchantmentExpanded { get => _isLootTierEnchantmentExpanded; set { if (SetField(ref _isLootTierEnchantmentExpanded, value)) OnPropertyChanged(nameof(LootTierEnchantmentGlyph)); } }
+    public string LootTierEnchantmentGlyph => IsLootTierEnchantmentExpanded ? "\uF068" : "\uF067";
+    public bool IsTopLootAreasExpanded { get => _isTopLootAreasExpanded; set { if (SetField(ref _isTopLootAreasExpanded, value)) OnPropertyChanged(nameof(TopLootAreasGlyph)); } }
+    public string TopLootAreasGlyph => IsTopLootAreasExpanded ? "\uF068" : "\uF067";
     public bool IsHistoryChartExpanded { get => _isHistoryChartExpanded; set { if (SetField(ref _isHistoryChartExpanded, value)) OnPropertyChanged(nameof(HistoryChartGlyph)); } }
-    public string HistoryChartGlyph => IsHistoryChartExpanded ? "▾" : "▸";
+    public string HistoryChartGlyph => IsHistoryChartExpanded ? "\uF068" : "\uF067";
     public bool IsKillLocationsExpanded { get => _isKillLocationsExpanded; set { if (SetField(ref _isKillLocationsExpanded, value)) OnPropertyChanged(nameof(KillLocationsGlyph)); } }
-    public string KillLocationsGlyph => IsKillLocationsExpanded ? "▾" : "▸";
+    public string KillLocationsGlyph => IsKillLocationsExpanded ? "\uF068" : "\uF067";
     public bool IsDeathLocationsExpanded { get => _isDeathLocationsExpanded; set { if (SetField(ref _isDeathLocationsExpanded, value)) OnPropertyChanged(nameof(DeathLocationsGlyph)); } }
-    public string DeathLocationsGlyph => IsDeathLocationsExpanded ? "▾" : "▸";
+    public string DeathLocationsGlyph => IsDeathLocationsExpanded ? "\uF068" : "\uF067";
     public bool IsRecentCombatExpanded { get => _isRecentCombatExpanded; set { if (SetField(ref _isRecentCombatExpanded, value)) OnPropertyChanged(nameof(RecentCombatGlyph)); } }
-    public string RecentCombatGlyph => IsRecentCombatExpanded ? "▾" : "▸";
+    public string RecentCombatGlyph => IsRecentCombatExpanded ? "\uF068" : "\uF067";
+    public bool IsKillsDeathsExpanded { get => _isKillsDeathsExpanded; set { if (SetField(ref _isKillsDeathsExpanded, value)) OnPropertyChanged(nameof(KillsDeathsGlyph)); } }
+    public string KillsDeathsGlyph => IsKillsDeathsExpanded ? "\uF068" : "\uF067";
     public bool IsEconomyReSpecExpanded { get => _isEconomyReSpecExpanded; set { if (SetField(ref _isEconomyReSpecExpanded, value)) OnPropertyChanged(nameof(EconomyReSpecGlyph)); } }
-    public string EconomyReSpecGlyph => IsEconomyReSpecExpanded ? "▾" : "▸";
+    public string EconomyReSpecGlyph => IsEconomyReSpecExpanded ? "\uF068" : "\uF067";
     public bool IsEconomyRepairExpanded { get => _isEconomyRepairExpanded; set { if (SetField(ref _isEconomyRepairExpanded, value)) OnPropertyChanged(nameof(EconomyRepairGlyph)); } }
-    public string EconomyRepairGlyph => IsEconomyRepairExpanded ? "▾" : "▸";
+    public string EconomyRepairGlyph => IsEconomyRepairExpanded ? "\uF068" : "\uF067";
     public bool IsEconomyRefineExpanded { get => _isEconomyRefineExpanded; set { if (SetField(ref _isEconomyRefineExpanded, value)) OnPropertyChanged(nameof(EconomyRefineGlyph)); } }
-    public string EconomyRefineGlyph => IsEconomyRefineExpanded ? "▾" : "▸";
+    public string EconomyRefineGlyph => IsEconomyRefineExpanded ? "\uF068" : "\uF067";
     public bool IsEconomyAwakenExpanded { get => _isEconomyAwakenExpanded; set { if (SetField(ref _isEconomyAwakenExpanded, value)) OnPropertyChanged(nameof(EconomyAwakenGlyph)); } }
-    public string EconomyAwakenGlyph => IsEconomyAwakenExpanded ? "▾" : "▸";
+    public string EconomyAwakenGlyph => IsEconomyAwakenExpanded ? "\uF068" : "\uF067";
 
     // Tab 1 (Overview) properties
     public DashboardSummaryCardViewModel FameCard { get => _fameCard; private set => SetField(ref _fameCard, value); }
@@ -908,6 +968,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     public bool EconomyShowSpentReSpec { get => _economyShowSpentReSpec; private set => SetField(ref _economyShowSpentReSpec, value); }
     public string EconomyRepairTotalText { get => _economyRepairTotalText; private set => SetField(ref _economyRepairTotalText, value); }
     public string EconomyRepairAvgPerSessionText { get => _economyRepairAvgPerSessionText; private set => SetField(ref _economyRepairAvgPerSessionText, value); }
+    public string EconomyRepairHighestText { get => _economyRepairHighestText; private set => SetField(ref _economyRepairHighestText, value); }
     public string EconomyRepairTodayText { get => _economyRepairTodayText; private set => SetField(ref _economyRepairTodayText, value); }
     public string EconomyRepair7DaysText { get => _economyRepair7DaysText; private set => SetField(ref _economyRepair7DaysText, value); }
     public string EconomyRepair30DaysText { get => _economyRepair30DaysText; private set => SetField(ref _economyRepair30DaysText, value); }
@@ -915,17 +976,27 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     public string EconomyTotalRerollCountText { get => _economyTotalRerollCountText; private set => SetField(ref _economyTotalRerollCountText, value); }
     public string EconomyAwakenWeaponCostsText { get => _economyAwakenWeaponCostsText; private set => SetField(ref _economyAwakenWeaponCostsText, value); }
     public string EconomyAwakenWeaponDeltaText { get => _economyAwakenWeaponDeltaText; private set => SetField(ref _economyAwakenWeaponDeltaText, value); }
+    public string EconomyAwakenTraitsUpgradedText { get => _economyAwakenTraitsUpgradedText; private set => SetField(ref _economyAwakenTraitsUpgradedText, value); }
+    public string EconomyAwakenTraitProcsText { get => _economyAwakenTraitProcsText; private set => SetField(ref _economyAwakenTraitProcsText, value); }
+    public string EconomyReSpecDeltaText { get => _economyReSpecDeltaText; private set => SetField(ref _economyReSpecDeltaText, value); }
+    public string EconomyRepairDeltaText { get => _economyRepairDeltaText; private set => SetField(ref _economyRepairDeltaText, value); }
+    public string EconomyQualityDeltaText { get => _economyQualityDeltaText; private set => SetField(ref _economyQualityDeltaText, value); }
+    public int EconomyReSpecDetailColumns => EconomyShowSpentReSpec ? 3 : 2;
 
     // Tab 5 (Mobs) properties
     public string MostKilledMobName { get => _mostKilledMobName; private set => SetField(ref _mostKilledMobName, value); }
     public string MostKilledMobCountText { get => _mostKilledMobCountText; private set => SetField(ref _mostKilledMobCountText, value); }
+    public IImage? MostKilledMobAvatar { get => _mostKilledMobAvatar; private set => SetField(ref _mostKilledMobAvatar, value); }
     public string LastKilledMobName { get => _lastKilledMobName; private set => SetField(ref _lastKilledMobName, value); }
     public string LastKilledMobTimeText { get => _lastKilledMobTimeText; private set => SetField(ref _lastKilledMobTimeText, value); }
+    public IImage? LastKilledMobAvatar { get => _lastKilledMobAvatar; private set => SetField(ref _lastKilledMobAvatar, value); }
     public string TotalMobsKilledText { get => _totalMobsKilledText; private set => SetField(ref _totalMobsKilledText, value); }
     public string TotalMobsKilledPerHourText { get => _totalMobsKilledPerHourText; private set => SetField(ref _totalMobsKilledPerHourText, value); }
+    public string TotalMobsKilledPerHourInline => $"({TotalMobsKilledPerHourText})";
     public string TotalMobsKilledDeltaText { get => _totalMobsKilledDeltaText; private set => SetField(ref _totalMobsKilledDeltaText, value); }
     public string MobCountText { get => _mobCountText; private set => SetField(ref _mobCountText, value); }
     public bool HasVisibleMobs => VisibleMobs.Count > 0;
+    public string LootPerHourInline => $"({LootPerHourText})";
 
     public string MobSearchText
     {
@@ -1388,10 +1459,11 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         if (loot is null)
         {
             LootTotalValueText = "0";
-            LootDeltaText = "— 0.00%";
-            LootDeltaColorHex = "#A9B5C1";
+            LootDeltaText = "→ 0 (0.0%)";
+            LootDeltaColorHex = "#B3BDC7";
             LootAverageValueText = "0";
-            LootPerHourText = $"0 / {Translations.HourAbbreviation}";
+            LootPerHourText = $"0/{Translations.HourAbbreviation}";
+            OnPropertyChanged(nameof(LootPerHourInline));
             ValueDistribution.Clear();
             TierDistribution.Clear();
             EnchantmentDistribution.Clear();
@@ -1402,10 +1474,11 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         else
         {
             LootTotalValueText = FormatShort(loot.TotalValueSummary.Value, culture);
-            LootDeltaText = $"{loot.TotalValueSummary.ChangeIndicator} {loot.TotalValueSummary.PercentageText(culture)}";
+            LootDeltaText = FormatDeltaWithAmount(loot.TotalValueSummary, culture);
             LootDeltaColorHex = ResolveDeltaColor(loot.TotalValueSummary);
             LootAverageValueText = FormatShort(loot.AverageValue, culture);
-            LootPerHourText = $"{FormatShort(loot.LootPerHour, culture)} / {Translations.HourAbbreviation}";
+            LootPerHourText = $"{FormatShort(loot.LootPerHour, culture)}/{Translations.HourAbbreviation}";
+            OnPropertyChanged(nameof(LootPerHourInline));
 
             ReplaceCollection(ValueDistribution, loot.ValueDistribution.Select(x =>
                 new DashboardLootBreakdownRowViewModel(
@@ -1526,13 +1599,20 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             EconomyShowSpentReSpec = false;
             EconomyRepairTotalText = "0";
             EconomyRepairAvgPerSessionText = "0";
+            EconomyRepairHighestText = "0";
             EconomyRepairTodayText = "0";
             EconomyRepair7DaysText = "0";
             EconomyRepair30DaysText = "0";
             EconomyQualityRerollCostsText = "0";
             EconomyTotalRerollCountText = "0";
             EconomyAwakenWeaponCostsText = "0";
-            EconomyAwakenWeaponDeltaText = "— 0.00%";
+            EconomyAwakenWeaponDeltaText = "→ 0 (0.0%)";
+            EconomyAwakenTraitsUpgradedText = "0";
+            EconomyAwakenTraitProcsText = "0";
+            EconomyReSpecDeltaText = "→ 0 (0.0%)";
+            EconomyRepairDeltaText = "→ 0 (0.0%)";
+            EconomyQualityDeltaText = "→ 0 (0.0%)";
+            OnPropertyChanged(nameof(EconomyReSpecDetailColumns));
             QualityRerollRows.Clear();
             return;
         }
@@ -1543,39 +1623,44 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         EconomyReSpecAvgPerSessionText = FormatShort(economy.AverageReSpecSilverCostPerSession, culture);
         EconomySpentReSpecText = FormatShort(economy.Values.SpentReSpec, culture);
         EconomyShowSpentReSpec = economy.ShowSpentReSpec;
+        OnPropertyChanged(nameof(EconomyReSpecDetailColumns));
+        EconomyReSpecDeltaText = FormatDeltaWithAmount(summaries.GetValueOrDefault(1), culture);
 
         EconomyRepairTotalText = FormatShort(economy.Values.RepairCosts, culture);
         EconomyRepairAvgPerSessionText = FormatShort(economy.AverageRepairCostPerSession, culture);
+        EconomyRepairHighestText = FormatShort(economy.Values.HighestRepairCost, culture);
         EconomyRepairTodayText = economy.RepairCounters.Today.ToString("N0", culture);
         EconomyRepair7DaysText = economy.RepairCounters.Last7Days.ToString("N0", culture);
         EconomyRepair30DaysText = economy.RepairCounters.Last30Days.ToString("N0", culture);
+        EconomyRepairDeltaText = FormatDeltaWithAmount(summaries.GetValueOrDefault(7), culture);
 
         EconomyQualityRerollCostsText = FormatShort(economy.Values.ItemQualityRerollCosts, culture);
         EconomyTotalRerollCountText = economy.TotalItemQualityRerollCount.ToString("N0", culture);
+        EconomyQualityDeltaText = FormatDeltaWithAmount(summaries.GetValueOrDefault(12), culture);
 
         ReplaceCollection(QualityRerollRows, economy.QualityRerolls.Select(q =>
         {
-            var (label, color) = q.ItemQuality switch
+            var (label, color, borderImage) = q.ItemQuality switch
             {
-                1 => (Translations.GoodQuality, "#64B5F6"),
-                2 => (Translations.OutstandingQuality, "#B388FF"),
-                3 => (Translations.ExcellentQuality, "#FFB74D"),
-                4 => (Translations.MasterpieceQuality, "#FFD54F"),
-                _ => ($"Q{q.ItemQuality}", "#A9B5C1")
+                1 => (Translations.GoodQuality, "#64B5F6", QualityGoodBorder),
+                2 => (Translations.OutstandingQuality, "#B388FF", QualityOutstandingBorder),
+                3 => (Translations.ExcellentQuality, "#FFB74D", QualityExcellentBorder),
+                4 => (Translations.MasterpieceQuality, "#FFD54F", QualityMasterpieceBorder),
+                _ => ($"Q{q.ItemQuality}", "#A9B5C1", QualityGoodBorder)
             };
             return new DashboardQualityRerollRowViewModel(
                 label,
                 color,
                 q.Count.ToString("N0", culture),
                 $"{q.Successful} / {q.Eligible}",
-                $"{q.Percentage.ToString("0.0", culture)}%");
+                $"{q.Percentage.ToString("0.0", culture)}%",
+                borderImage);
         }));
 
         EconomyAwakenWeaponCostsText = FormatShort(economy.Values.AwakenedWeaponCosts, culture);
-        var awakenMetric = summaries.GetValueOrDefault(15);
-        EconomyAwakenWeaponDeltaText = awakenMetric is null
-            ? "— 0.00%"
-            : $"{awakenMetric.ChangeIndicator} {awakenMetric.PercentageText(culture)}";
+        EconomyAwakenTraitsUpgradedText = economy.Values.AwakenedWeaponTraitUpgradeCount.ToString("N0", culture);
+        EconomyAwakenTraitProcsText = economy.Values.AwakenedWeaponTraitUpgradeProcCount.ToString("N0", culture);
+        EconomyAwakenWeaponDeltaText = FormatDeltaWithAmount(summaries.GetValueOrDefault(15), culture);
     }
 
     private void UpdateMobsTab(DashboardMobsSnapshot? mobs, CultureInfo culture)
@@ -1584,11 +1669,14 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         {
             MostKilledMobName = "—";
             MostKilledMobCountText = "0";
+            MostKilledMobAvatar = EmptyIcon;
             LastKilledMobName = "—";
-            LastKilledMobTimeText = "—";
+            LastKilledMobTimeText = "-";
+            LastKilledMobAvatar = EmptyIcon;
             TotalMobsKilledText = "0";
-            TotalMobsKilledPerHourText = $"0 / {Translations.HourAbbreviation}";
-            TotalMobsKilledDeltaText = "— 0.00%";
+            TotalMobsKilledPerHourText = $"0 /{Translations.HourAbbreviation}";
+            OnPropertyChanged(nameof(TotalMobsKilledPerHourInline));
+            TotalMobsKilledDeltaText = "→ 0 (0.0%)";
             MobCountText = "0 / 0";
             VisibleMobs.Clear();
             OnPropertyChanged(nameof(HasVisibleMobs));
@@ -1597,11 +1685,14 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         MostKilledMobName = string.IsNullOrWhiteSpace(mobs.MostKilledMob.MobName) ? "—" : mobs.MostKilledMob.MobName;
         MostKilledMobCountText = mobs.MostKilledMob.Kills.ToString("N0", culture);
+        MostKilledMobAvatar = ResolveMobAvatar(mobs.MostKilledMob.UniqueName, mobs.MostKilledMob.FactionDisplay);
         LastKilledMobName = string.IsNullOrWhiteSpace(mobs.LastKilledMob.MobName) ? "—" : mobs.LastKilledMob.MobName;
-        LastKilledMobTimeText = mobs.LastKilledMob.LastKilledDisplay;
+        LastKilledMobTimeText = string.IsNullOrWhiteSpace(mobs.LastKilledMob.LastKilledDisplay) ? "-" : mobs.LastKilledMob.LastKilledDisplay;
+        LastKilledMobAvatar = ResolveMobAvatar(mobs.LastKilledMob.UniqueName, mobs.LastKilledMob.FactionDisplay);
         TotalMobsKilledText = mobs.TotalKillsSummary.Value.ToString("N0", culture);
-        TotalMobsKilledPerHourText = $"{mobs.TotalKillsSummary.ValuePerHour.ToString("N1", culture)} / {Translations.HourAbbreviation}";
-        TotalMobsKilledDeltaText = $"{mobs.TotalKillsSummary.ChangeIndicator} {mobs.TotalKillsSummary.PercentageText(culture)}";
+        TotalMobsKilledPerHourText = $"{mobs.TotalKillsSummary.ValuePerHour.ToString("N0", culture)} /{Translations.HourAbbreviation}";
+        OnPropertyChanged(nameof(TotalMobsKilledPerHourInline));
+        TotalMobsKilledDeltaText = FormatDeltaWithAmount(mobs.TotalKillsSummary, culture);
         MobCountText = mobs.MobCountText;
 
         _suppressSelectionCallbacks = true;
@@ -1624,8 +1715,33 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             _suppressSelectionCallbacks = false;
         }
 
-        ReplaceCollection(VisibleMobs, mobs.VisibleMobs.Select(x => new DashboardMobRowViewModel(x, culture)));
+        ReplaceCollection(VisibleMobs, mobs.VisibleMobs.Select(x =>
+            new DashboardMobRowViewModel(x, culture, ResolveMobAvatar(x.UniqueName, x.FactionDisplay))));
         OnPropertyChanged(nameof(HasVisibleMobs));
+    }
+
+    private static IImage? ResolveMobAvatar(string? uniqueName, string? faction)
+    {
+        var key = (uniqueName ?? string.Empty).ToUpperInvariant();
+        var fac = (faction ?? string.Empty).ToUpperInvariant();
+        string? file = null;
+        if (key.Contains("UNDEAD") || fac.Contains("UNDEAD")) file = "undead.png";
+        else if (key.Contains("MORGANA") || fac.Contains("MORGANA")) file = "morgana.png";
+        else if (key.Contains("KEEPER") || fac.Contains("KEEPER")) file = "keeper.png";
+        else if (key.Contains("HERETIC") || fac.Contains("HERETIC")) file = "heretic.png";
+        else if (key.Contains("AVALON") || fac.Contains("AVALON")) file = "avalon.png";
+        else if (key.Contains("MISTS") || fac.Contains("MISTS")) file = "mists.png";
+        else if (key.Contains("DEMON") || key.Contains("HELLGATE") || fac.Contains("DEMON")) file = "demon.png";
+        else if (key.Contains("CORRUPTED")) file = "corrupted.png";
+        if (file is not null)
+        {
+            var img = TryLoadAsset($"avares://StatisticsAnalysisTool.LinuxDesktop/Assets/MobAvatars/{file}");
+            if (img is not null)
+            {
+                return img;
+            }
+        }
+        return EmptyIcon;
     }
 
     private DashboardLootCatalogItem? ResolveLootCatalogItem(int itemIndex)
@@ -1681,8 +1797,9 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         return new DashboardSummaryCardViewModel(
             title,
             FormatShort(metric.Value, culture),
-            $"{FormatShort(metric.ValuePerHour, culture)} / {Translations.HourAbbreviation}",
-            metric.ChangeIndicator,
+            $"{FormatShort(metric.ValuePerHour, culture)} /{Translations.HourAbbreviation}",
+            NormalizeIndicator(metric.ChangeIndicator),
+            FormatShort(metric.ChangeAmount, culture),
             metric.PercentageText(culture),
             comparisonText,
             ResolveDeltaColor(metric),
@@ -1697,21 +1814,36 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     {
         var span = TimeSpan.FromSeconds(Math.Max(0, metric.Value));
         var formatted = span.TotalHours >= 1
-            ? $"{(int)span.TotalHours:D2}:{span.Minutes:D2}:{span.Seconds:D2}"
-            : $"{span.Minutes:D2}:{span.Seconds:D2}";
+            ? $"{(int)span.TotalHours}h {span.Minutes}m"
+            : $"{span.Minutes}m";
         return new DashboardSummaryCardViewModel(
             title,
             formatted,
             string.Empty,
-            metric.ChangeIndicator,
+            NormalizeIndicator(metric.ChangeIndicator),
+            string.Empty,
             metric.PercentageText(culture),
             comparisonText,
             ResolveDeltaColor(metric),
-            null);
+            null,
+            isDuration: true);
     }
 
     private static DashboardSummaryCardViewModel CreateEmptyCard(string title, IImage? icon)
-        => new(title, "0", "0 / h", "—", "0.00%", string.Empty, "#A9B5C1", icon);
+        => new(title, "0", "0 /h", "→", "0", "0.0%", string.Empty, "#B3BDC7", icon);
+
+    private static string NormalizeIndicator(string indicator)
+        => string.IsNullOrWhiteSpace(indicator) || indicator == "—" || indicator == "-" ? "→" : indicator;
+
+    private static string FormatDeltaWithAmount(DashboardMetric? metric, CultureInfo culture)
+    {
+        if (metric is null)
+        {
+            return "→ 0 (0.0%)";
+        }
+
+        return $"{NormalizeIndicator(metric.ChangeIndicator)} {FormatShort(metric.ChangeAmount, culture)} ({metric.PercentageText(culture)})";
+    }
 
     private DashboardContentRankingRowViewModel BuildRankingRow(
         DashboardContentRanking ranking,
@@ -1734,10 +1866,10 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             chest.ContentType,
             TranslateContentType(chest.ContentType),
             TryLoadRelativeAsset(chest.ContentIconSource),
-            TryLoadRelativeAsset(chest.ChestIconSource),
-            chest.ChestIconSize,
+            TryLoadRelativeAsset(chest.ChestIconSource) ?? DefaultChestIcon,
+            chest.ChestIconSize > 0 ? chest.ChestIconSize : 32,
             chest.TotalSummary.Value.ToString("N0", culture),
-            $"{chest.TotalSummary.ChangeIndicator} {chest.TotalSummary.PercentageText(culture)}",
+            FormatDeltaWithAmount(chest.TotalSummary, culture),
             ResolveDeltaColor(chest.TotalSummary),
             chest.Common,
             chest.Uncommon,
@@ -1806,7 +1938,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     }
 
     private static string ResolveDeltaColor(DashboardMetric metric) =>
-        metric.IsIncrease ? "#2ECC71" : metric.IsDecrease ? "#E74C3C" : "#A9B5C1";
+        metric.IsIncrease ? "#35DB6C" : metric.IsDecrease ? "#FC6163" : "#B3BDC7";
 
     private static string ResolveContentBrushHex(DashboardContentType content) => content switch
     {

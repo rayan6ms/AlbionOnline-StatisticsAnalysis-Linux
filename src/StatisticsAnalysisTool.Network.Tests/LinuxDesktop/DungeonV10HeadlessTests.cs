@@ -40,7 +40,7 @@ public class DungeonV10HeadlessTests
 
             control.FindControl<StackPanel>("DungeonV10AnalyticsSection").Should().NotBeNull();
             control.FindControl<ItemsControl>("DungeonEfficiencyList").Should().NotBeNull();
-            control.FindControl<CheckBox>("DungeonTrackingToggle").Should().NotBeNull();
+            control.FindControl<Avalonia.Controls.Primitives.ToggleButton>("DungeonTrackingToggle").Should().NotBeNull();
 
             panel.V10Analytics.TotalRuns.ValueText.Should().NotBe("0");
             panel.V10Analytics.TotalFame.ValueText.Should().NotBe("0");

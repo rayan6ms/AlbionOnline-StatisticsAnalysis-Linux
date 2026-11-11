@@ -1339,6 +1339,17 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     public IBrush ParserErrorBrush => ParserErrors == "0" ? Brushes.ForestGreen : Brushes.Firebrick;
 
+    public int PartyMemberCount => PartyPanel.Members.Count;
+    private bool _isStatsDropDownOpen;
+    public bool IsStatsDropDownOpen
+    {
+        get => _isStatsDropDownOpen;
+        private set => SetField(ref _isStatsDropDownOpen, value);
+    }
+    public ICommand ToggleStatsDropDownCommand =>
+        _toggleStatsDropDownCommand ??= new DelegateCommand(() => IsStatsDropDownOpen = !IsStatsDropDownOpen);
+    private DelegateCommand? _toggleStatsDropDownCommand;
+
     public bool IsInGame =>
         _trackingStatus == TrackingSessionStatus.Capturing
         && _snapshot?.CurrentPlayer is not null;
@@ -2651,8 +2662,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private static IBrush StatusBrush(bool isDetected)
     {
         return isDetected
-            ? new SolidColorBrush(Color.Parse("#5DBB63"))
-            : new SolidColorBrush(Color.Parse("#FBBA00"));
+            ? new SolidColorBrush(Color.Parse("#35DB6C"))
+            : new SolidColorBrush(Color.Parse("#F2B83B"));
     }
 
     private string GetServerDisplayName(AlbionServerLocation server)

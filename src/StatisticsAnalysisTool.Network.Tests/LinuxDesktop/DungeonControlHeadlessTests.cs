@@ -36,10 +36,10 @@ public class DungeonControlHeadlessTests
                 var splitter = Required<GridSplitter>(control, "DungeonSplitter");
                 var history = Required<Grid>(control, "DungeonHistoryRegion");
                 var time = Required<ComboBox>(control, "DungeonTimeSelector");
-                var type = Required<ComboBox>(control, "DungeonTypeSelector");
+                var type = Required<ListBox>(control, "DungeonTypeSelector");
                 var tiers = Required<ItemsControl>(control, "DungeonTierFilters");
-                var levels = Required<StackPanel>(control, "DungeonLevelFilters");
-                var statistics = Required<StackPanel>(control, "DungeonStatisticsPresenter");
+                var levels = Required<ItemsControl>(control, "DungeonLevelFilters");
+                var analytics = Required<StackPanel>(control, "DungeonV10AnalyticsSection");
                 var status = Required<StackPanel>(control, "DungeonStatusPanel");
                 var deleteSelected = Required<Button>(control, "DungeonDeleteSelected");
 
@@ -55,15 +55,13 @@ public class DungeonControlHeadlessTests
                 splitter.Height.Should().Be(5);
                 history.Bounds.Height.Should().Be(125);
 
-                time.Width.Should().Be(200);
-                time.Height.Should().Be(26);
-                type.Width.Should().Be(200);
-                type.Height.Should().Be(26);
-                tiers.Height.Should().Be(30);
-                levels.Height.Should().Be(30);
-                statistics.Height.Should().Be(420);
+                time.Width.Should().Be(155);
+                type.Items.Count.Should().BeGreaterThanOrEqualTo(10);
+                tiers.Items.Count.Should().Be(9);
+                levels.Items.Count.Should().Be(6);
+                analytics.Should().NotBeNull();
                 status.Width.Should().Be(250);
-                deleteSelected.Height.Should().Be(26);
+                deleteSelected.Height.Should().Be(30);
             }
             finally
             {
@@ -157,7 +155,7 @@ public class DungeonControlHeadlessTests
                     .IsEnabled.Should().BeTrue();
 
                 var tierSix = control.GetVisualDescendants()
-                    .OfType<CheckBox>()
+                    .OfType<Avalonia.Controls.Primitives.ToggleButton>()
                     .Single(candidate => ReferenceEquals(
                         candidate.DataContext,
                         panel.TierFilters[6]));

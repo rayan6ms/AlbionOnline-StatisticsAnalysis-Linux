@@ -93,24 +93,27 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="40,0,30,1,*">
+  <Grid RowDefinitions="40,0,30,1,*" Margin="12,4,12,0">
     <StackPanel Grid.Row="0"
                 Orientation="Horizontal"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Height="40">
       <Button x:Name="BtnCopySelectedMapHistoryToClipboard"
+              Classes="Neutral"
               Content="{Binding Translations.CopyToClipboard}"
-              Padding="12,6"
+              Height="30"
+              Padding="12,0"
               Margin="5,0"
               VerticalAlignment="Center"
               IsEnabled="{Binding CanCopySelected}"
               Click="BtnCopySelectedMapHistoryToClipboard_Click" />
       <Button x:Name="BtnDeleteAllMapHistoryEntries"
-              Classes="MapHistoryDangerButton"
+              Classes="Danger"
               Content="{Binding Translations.DeleteAllMapHistoryEntries}"
-              Padding="12,6"
-              Margin="5,0"
+              Height="30"
+              Padding="12,0"
+              Margin="5,0,0,0"
               VerticalAlignment="Center"
               Click="BtnDeleteAllMapHistoryEntries_Click" />
     </StackPanel>

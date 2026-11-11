@@ -11,7 +11,7 @@
         MinHeight="500"
         WindowDecorations="None"
         CanResize="True"
-        Background="#1E2126">
+        Background="#1D2329">
   <Window.Resources>
     <DataTemplate x:Key="ChestCategoryTemplate">
       <StackPanel MinWidth="200" Margin="20,5">
@@ -53,26 +53,26 @@
   </Window.Resources>
   <Window.Styles>
     <Style Selector="Border.TopBar">
-      <Setter Property="Background" Value="#800D0F11" />
+      <Setter Property="Background" Value="#800D1115" />
     </Style>
     <Style Selector="TextBlock.WindowTitle">
-      <Setter Property="Foreground" Value="#edf2f5" />
+      <Setter Property="Foreground" Value="#F3F6F8" />
       <Setter Property="FontSize" Value="20" />
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="TextBlock.HeaderTitle">
-      <Setter Property="Foreground" Value="#9fbfd2" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#F3F6F8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Light" />
       <Setter Property="Margin" Value="0,0,3,0" />
     </Style>
     <Style Selector="TextBlock.HeaderValue">
-      <Setter Property="Foreground" Value="#edf2f5" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#F3F6F8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="TextBlock.StatusTitle">
-      <Setter Property="Foreground" Value="#A9B5C1" />
+      <Setter Property="Foreground" Value="#C8D1D9" />
       <Setter Property="FontSize" Value="10" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Margin" Value="0,0,0,1" />
@@ -89,7 +89,13 @@
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Foreground" Value="#F3F6F8" />
+      <Setter Property="FontSize" Value="16" />
+    </Style>
+    <Style Selector="Button.WindowButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="#A2AFBA" />
     </Style>
     <Style Selector="TabControl.MainTabs">
       <Setter Property="TabStripPlacement" Value="Left" />
@@ -112,10 +118,13 @@
                         Margin="0,0,0,4"
                         Padding="0"
                         Background="Transparent"
-                        BorderBrush="#677683"
+                        BorderBrush="#343D45"
                         BorderThickness="0,0,0,1"
-                        Foreground="#3498DB"
-                        FontSize="20"
+                        CornerRadius="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Foreground="#2389C8"
+                        FontSize="16"
                         Content="{Binding NavigationToggleGlyph}"
                         Command="{Binding ToggleNavigationCommand}"
                         AutomationProperties.Name="Toggle navigation menu" />
@@ -137,24 +146,27 @@
         </ControlTemplate>
       </Setter>
     </Style>
-    <Style Selector="TabItem">
+    <Style Selector="TabControl.MainTabs > TabItem">
       <Setter Property="Width" Value="{Binding NavigationMenuWidth}" />
-      <Setter Property="Foreground" Value="#677683" />
+      <Setter Property="Foreground" Value="#71808D" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
       <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Template">
         <ControlTemplate>
           <Grid Margin="0,2" Background="Transparent" ColumnDefinitions="14,42,*">
-            <StackPanel Grid.Column="0" Width="14">
+            <StackPanel Grid.Column="0" Width="14" VerticalAlignment="Center">
               <Border x:Name="SelectedPipe"
                       IsVisible="False"
-                      Background="#2280BF"
+                      Background="#2389C8"
                       Width="2"
-                      Height="26"
+                      Height="20"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center"
-                      Margin="10,7,0,0" />
+                      Margin="8,0,0,0" />
             </StackPanel>
             <Image x:Name="HeaderIcon"
                    Grid.Column="1"
@@ -169,24 +181,37 @@
                        Grid.ColumnSpan="2"
                        Text="{TemplateBinding Header}"
                        IsVisible="{Binding IsNavigationMenuOpen}"
-                       Foreground="#677683"
-                       FontSize="16"
-                       Height="40"
+                       Foreground="{TemplateBinding Foreground}"
+                       FontSize="15"
+                       FontWeight="Normal"
+                       Height="38"
                        VerticalAlignment="Center"
-                       Margin="9,0,0,0"
+                       Margin="8,10,0,0"
                        TextWrapping="NoWrap" />
           </Grid>
         </ControlTemplate>
       </Setter>
     </Style>
-    <Style Selector="TabItem:pointerover /template/ TextBlock#HeaderText">
-      <Setter Property="Foreground" Value="#CBD4DC" />
+    <Style Selector="TabControl.MainTabs > TabItem:pointerover">
+      <Setter Property="Foreground" Value="#C8D1D9" />
     </Style>
-    <Style Selector="TabItem:selected /template/ TextBlock#HeaderText">
-      <Setter Property="Foreground" Value="#E9EDF1" />
+    <Style Selector="TabControl.MainTabs > TabItem:selected">
+      <Setter Property="Foreground" Value="#F3F6F8" />
     </Style>
-    <Style Selector="TabItem:selected /template/ Border#SelectedPipe">
+    <Style Selector="TabControl.MainTabs > TabItem:selected /template/ Border#SelectedPipe">
       <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="TabControl.MainTabs > TabItem.NavDonations">
+      <Setter Property="Foreground" Value="#8E7538" />
+    </Style>
+    <Style Selector="TabControl.MainTabs > TabItem.NavDonations:selected">
+      <Setter Property="Foreground" Value="#F2B83B" />
+    </Style>
+    <Style Selector="TabControl.MainTabs > TabItem.NavThanks">
+      <Setter Property="Foreground" Value="#8D5155" />
+    </Style>
+    <Style Selector="TabControl.MainTabs > TabItem.NavThanks:selected">
+      <Setter Property="Foreground" Value="#FF8082" />
     </Style>
     <Style Selector="Border.Panel">
       <Setter Property="Background" Value="#CC1A1D21" />
@@ -222,33 +247,6 @@
       <Setter Property="Width" Value="180" />
       <Setter Property="Height" Value="26" />
       <Setter Property="Margin" Value="5" />
-    </Style>
-    <Style Selector="ComboBox">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#323B43" />
-      <Setter Property="BorderBrush" Value="#444F5A" />
-    </Style>
-    <Style Selector="ComboBox:pointerover">
-      <Setter Property="Background" Value="#444F5A" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-    </Style>
-    <Style Selector="ComboBoxItem">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#1E2126" />
-    </Style>
-    <Style Selector="ComboBoxItem:pointerover">
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="Background" Value="#2280BF" />
-    </Style>
-    <Style Selector="Button">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#323B43" />
-      <Setter Property="BorderBrush" Value="#444F5A" />
-    </Style>
-    <Style Selector="Button:pointerover">
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="Background" Value="#2280BF" />
-      <Setter Property="BorderBrush" Value="#3498DB" />
     </Style>
     <Style Selector="Button.FooterLink">
       <Setter Property="Width" Value="22" />
@@ -404,13 +402,51 @@
                      IsVisible="{Binding IsLocationDetected}" />
         </StackPanel>
 
+        <!-- Party counter row matching WPF MainWindow.xaml Row 2 -->
+        <StackPanel Margin="10,58,0,0"
+                    Height="28"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Orientation="Horizontal"
+                    Spacing="6">
+          <TextBlock Text="{Binding PartyMemberCount}"
+                     Foreground="#F3F6F8"
+                     FontSize="14"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="&#xF0C0;"
+                     FontFamily="{StaticResource FontAwesomeSolid}"
+                     FontSize="16"
+                     Foreground="#F3F6F8"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Center stats dropdown chevron matching WPF MainWindow.xaml -->
+        <Button Width="28"
+                Height="18"
+                Padding="0"
+                Background="Transparent"
+                BorderThickness="0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,2"
+                Command="{Binding ToggleStatsDropDownCommand}"
+                AutomationProperties.Name="Toggle session stats bar">
+          <TextBlock Text="&#xF103;"
+                     FontFamily="{StaticResource FontAwesomeSolid}"
+                     FontSize="10"
+                     Foreground="#F3F6F8"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+        </Button>
+
         <TextBlock Text="{Binding SessionElapsed}"
-                   Margin="0,38,5,0"
+                   Margin="0,58,10,0"
                    Height="20"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Top"
-                   Foreground="#E9EDF1"
-                   FontSize="14"
+                   Foreground="#F3F6F8"
+                   FontSize="12"
                    FontWeight="Bold" />
 
         <StackPanel Margin="0,4,90,0"
@@ -510,81 +546,65 @@
       <TabItem Header="{Binding Translations.Crafting}"
                Tag="{Binding Navigation[Crafting]}"
                IsVisible="{Binding IsCraftingTabVisible}">
-        <Border Classes="Panel" Margin="0">
-          <local:CraftingControl x:Name="CraftingControl"
-                                 DataContext="{Binding CraftingPanel}" />
-        </Border>
+        <local:CraftingControl x:Name="CraftingControl"
+                               DataContext="{Binding CraftingPanel}" />
       </TabItem>
       <TabItem Header="{Binding Translations.Party}"
                Tag="{Binding Navigation[Party]}"
                IsVisible="{Binding IsPartyTabVisible}">
-        <Border Classes="Panel" Margin="0">
-          <local:PartyControl x:Name="PartyControl"
-                              DataContext="{Binding PartyPanel}" />
-        </Border>
+        <local:PartyControl x:Name="PartyControl"
+                            DataContext="{Binding PartyPanel}" />
       </TabItem>
       <TabItem Header="{Binding Translations.Guild}"
                Tag="{Binding Navigation[Guild]}"
                IsVisible="{Binding IsGuildTabVisible}">
-        <Border Classes="Panel" Margin="0">
-          <local:GuildControl x:Name="GuildControl"
-                              DataContext="{Binding GuildPanel}" />
-        </Border>
+        <local:GuildControl x:Name="GuildControl"
+                            DataContext="{Binding GuildPanel}" />
       </TabItem>
       <TabItem Header="{Binding Translations.StorageHistory}"
                Tag="{Binding Navigation[StorageHistory]}"
                IsVisible="{Binding IsStorageHistoryTabVisible}">
-        <Border Classes="Panel" Margin="0">
-          <local:StorageHistoryControl x:Name="StorageHistoryControl"
-                                       DataContext="{Binding StorageHistoryPanel}" />
-        </Border>
+        <local:StorageHistoryControl x:Name="StorageHistoryControl"
+                                     DataContext="{Binding StorageHistoryPanel}" />
       </TabItem>
       <TabItem Header="{Binding Translations.MapHistory}"
                Tag="{Binding Navigation[MapHistory]}"
                IsVisible="{Binding IsMapHistoryTabVisible}">
-        <Border Classes="Panel" Margin="0">
-          <local:MapHistoryControl x:Name="MapHistoryControl"
-                                   DataContext="{Binding MapHistoryPanel}" />
-        </Border>
+        <local:MapHistoryControl x:Name="MapHistoryControl"
+                                 DataContext="{Binding MapHistoryPanel}" />
       </TabItem>
       <TabItem Header="{Binding Translations.PlayerInformation}"
                Tag="{Binding Navigation[PlayerInformation]}"
                IsVisible="{Binding IsPlayerInformationTabVisible}">
-        <Border Classes="Panel" Margin="0">
-          <local:PlayerInformationControl x:Name="PlayerInformationControl"
-                                          DataContext="{Binding PlayerInformationPanel}" />
-        </Border>
+        <local:PlayerInformationControl x:Name="PlayerInformationControl"
+                                        DataContext="{Binding PlayerInformationPanel}" />
       </TabItem>
-      <TabItem Header="{Binding Translations.Donations}"
+      <TabItem Classes="NavDonations"
+               Header="{Binding Translations.Donations}"
                Tag="{Binding Navigation[Donations]}">
-        <Border Classes="Panel" Margin="0">
-          <local:DonationControl x:Name="DonationsControl"
-                                 DataContext="{Binding DonationsPanel}"
-                                 ExternalLinkRequested="DonationControl_ExternalLinkRequested" />
-        </Border>
+        <local:DonationControl x:Name="DonationsControl"
+                               DataContext="{Binding DonationsPanel}"
+                               ExternalLinkRequested="DonationControl_ExternalLinkRequested" />
       </TabItem>
-      <TabItem Header="{Binding Translations.Thanks}"
+      <TabItem Classes="NavThanks"
+               Header="{Binding Translations.Thanks}"
                Tag="{Binding Navigation[Thanks]}">
-        <Border Classes="Panel" Margin="0">
-          <local:ThanksControl x:Name="ThanksControl"
-                               DataContext="{Binding ThanksPanel}" />
-        </Border>
+        <local:ThanksControl x:Name="ThanksControl"
+                             DataContext="{Binding ThanksPanel}" />
       </TabItem>
       <TabItem Header="{Binding Translations.Settings}"
                Tag="{Binding Navigation[Settings]}">
-        <Border Classes="Panel" Margin="0">
-          <local:SettingsControl x:Name="SettingsControl"
-                                 DataContext="{Binding SettingsPanel}"
-                                 GameFolderRequested="SettingsGameFolder_PointerPressed"
-                                 PrepareGameDataRequested="SettingsPrepareGameData_Click"
-                                 CheckCaptureSetupRequested="SettingsCaptureStatus_Click"
-                                 CheckForUpdateRequested="SettingsCheckForUpdate_Click"
-                                 OpenToolDirectoryRequested="SettingsOpenToolDirectory_Click"
-                                 OpenUserDataDirectoryRequested="SettingsOpenUserDataDirectory_Click"
-                                 BackupNowRequested="SettingsBackupNow_Click"
-                                 OpenDebugConsoleRequested="SettingsOpenDebugConsole_Click"
-                                 SaveRequested="SettingsSave_Click" />
-        </Border>
+        <local:SettingsControl x:Name="SettingsControl"
+                               DataContext="{Binding SettingsPanel}"
+                               GameFolderRequested="SettingsGameFolder_PointerPressed"
+                               PrepareGameDataRequested="SettingsPrepareGameData_Click"
+                               CheckCaptureSetupRequested="SettingsCaptureStatus_Click"
+                               CheckForUpdateRequested="SettingsCheckForUpdate_Click"
+                               OpenToolDirectoryRequested="SettingsOpenToolDirectory_Click"
+                               OpenUserDataDirectoryRequested="SettingsOpenUserDataDirectory_Click"
+                               BackupNowRequested="SettingsBackupNow_Click"
+                               OpenDebugConsoleRequested="SettingsOpenDebugConsole_Click"
+                               SaveRequested="SettingsSave_Click" />
       </TabItem>
     </TabControl>
 

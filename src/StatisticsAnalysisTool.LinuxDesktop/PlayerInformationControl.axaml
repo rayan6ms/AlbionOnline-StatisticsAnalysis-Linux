@@ -5,8 +5,7 @@
     <DataTemplate x:Key="PlayerProfileTemplate">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="8,0,8,12"
-                    IsVisible="{Binding HasData}">
+        <StackPanel Margin="8,0,8,12">
           <!-- Hero Card -->
           <Border Classes="PlayerInfoHeroCard">
             <Grid ColumnDefinitions="155,*,Auto">
@@ -364,32 +363,32 @@
 
   <UserControl.Styles>
     <Style Selector="Border.PlayerInfoTopCard">
-      <Setter Property="Background" Value="#DD181E24" />
-      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Padding" Value="12,10" />
       <Setter Property="Margin" Value="12,10,12,8" />
     </Style>
     <Style Selector="Border.PlayerInfoCard">
-      <Setter Property="Background" Value="#DD181E24" />
-      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Margin" Value="4" />
       <Setter Property="Padding" Value="14,12" />
     </Style>
     <Style Selector="Border.PlayerInfoHeroCard">
-      <Setter Property="Background" Value="#DD181E24" />
-      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Margin" Value="4" />
       <Setter Property="Padding" Value="18" />
     </Style>
     <Style Selector="Border.PlayerInfoMetricCard">
-      <Setter Property="Background" Value="#DD181E24" />
-      <Setter Property="BorderBrush" Value="#FF10151A" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Margin" Value="4" />

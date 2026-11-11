@@ -165,10 +165,11 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid>
+  <Grid Margin="12,8,12,0">
     <TabControl x:Name="PartyInnerTabControl"
                 Background="Transparent"
-                BorderThickness="0">
+                BorderThickness="0"
+                Padding="0">
       <TabItem Header="{Binding Translations.DeathAlert}">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Visible">
@@ -179,7 +180,7 @@
       </TabItem>
 
       <TabItem Header="{Binding Translations.PartyBuilder}">
-        <Grid RowDefinitions="*,5,*">
+        <Grid RowDefinitions="*,5,125">
           <ScrollViewer Grid.Row="0"
                         Margin="0,5,0,6"
                         HorizontalScrollBarVisibility="Disabled"

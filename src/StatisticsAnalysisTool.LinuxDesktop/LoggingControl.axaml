@@ -8,15 +8,15 @@
              Background="Transparent">
   <UserControl.Styles>
     <Style Selector="TextBlock.logText">
-      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.logMuted">
-      <Setter Property="Foreground" Value="#DDE3E9" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.2}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.logPve">
-      <Setter Property="Foreground" Value="#57B6E0" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Image.logIcon">
@@ -25,27 +25,19 @@
       <Setter Property="Margin" Value="2,0" />
       <Setter Property="Stretch" Value="Uniform" />
     </Style>
-    <Style Selector="ToggleButton.logDropDown">
-      <Setter Property="MinWidth" Value="115" />
-      <Setter Property="MinHeight" Value="25" />
-      <Setter Property="Height" Value="25" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#1A1D21" />
-      <Setter Property="BorderBrush" Value="#101215" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Padding" Value="7,2" />
-      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    </Style>
     <Style Selector="Button.logExport">
-      <Setter Property="Width" Value="24" />
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinWidth" Value="24" />
-      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinWidth" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.logExport:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#242C33" />
     </Style>
     <Style Selector="Border.statsSection">
       <Setter Property="BorderThickness" Value="0,1,0,0" />
@@ -57,7 +49,7 @@
       <Setter Property="Margin" Value="0,0,0,5" />
     </Style>
     <Style Selector="TextBlock.statsName">
-      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="FontSize" Value="15" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
@@ -67,63 +59,40 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Border.comparatorCard">
-      <Setter Property="Background" Value="#1A1D21" />
-      <Setter Property="BorderBrush" Value="#101215" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Padding" Value="12" />
     </Style>
     <Style Selector="TextBlock.comparatorTitle">
-      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="FontSize" Value="15" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.comparatorGlyph">
-      <Setter Property="FontFamily" Value="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="FontFamily" Value="{DynamicResource FontAwesomeSolid}" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="FontSize" Value="15" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ToggleButton.comparatorDropDown">
-      <Setter Property="Height" Value="36" />
-      <Setter Property="MinHeight" Value="36" />
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="Background" Value="#1A1D21" />
-      <Setter Property="BorderBrush" Value="#101215" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.5}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Background.4}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="8,2" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    </Style>
-    <Style Selector="Button.comparatorButton">
-      <Setter Property="Foreground" Value="#E9EDF1" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="MinHeight" Value="18" />
-      <Setter Property="MinWidth" Value="40" />
-      <Setter Property="Padding" Value="2" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.comparatorBlue">
-      <Setter Property="Background" Value="#185D8B" />
-    </Style>
-    <Style Selector="Button.comparatorRed">
-      <Setter Property="Background" Value="#9F2630" />
-    </Style>
-    <Style Selector="Button.comparatorYellow">
-      <Setter Property="Background" Value="#B57900" />
-    </Style>
-    <Style Selector="Button.comparatorOrange">
-      <Setter Property="Background" Value="#C54D24" />
-    </Style>
-    <Style Selector="Button.comparatorNeutral">
-      <Setter Property="Background" Value="#323B43" />
     </Style>
     <Style Selector="Border.comparatorOverlay:pointerover">
       <Setter Property="Opacity" Value="0" />
     </Style>
     <Style Selector="TextBlock.infoHeader">
-      <Setter Property="Foreground" Value="#63B0E3" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
       <Setter Property="FontSize" Value="20" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Margin" Value="0,16,0,10" />
@@ -135,13 +104,13 @@
       <StackPanel Margin="0,0,0,5">
         <Grid ColumnDefinitions="24,*,120">
           <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}"
-                     Foreground="#DDE3E9" FontSize="15" FontWeight="Bold" />
+                     Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="15" FontWeight="Bold" />
           <TextBlock Grid.Column="1" Classes="statsName" Text="{Binding Name}" />
           <TextBlock Grid.Column="2" Text="{Binding Value}"
                      Foreground="{Binding $parent[ItemsControl].Foreground}"
                      HorizontalAlignment="Right" FontSize="15" FontWeight="Bold" />
         </Grid>
-        <TextBlock Margin="24,-1,0,0" Foreground="#CBD4DC" FontSize="13"
+        <TextBlock Margin="24,-1,0,0" Foreground="{DynamicResource SolidColorBrush.Text.3}" FontSize="13"
                    Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
       </StackPanel>
     </DataTemplate>
@@ -149,15 +118,15 @@
     <DataTemplate x:Key="StatisticsDetailEntryTemplate" DataType="vm:LoggingStatisticsEntryViewModel">
       <Grid ColumnDefinitions="20,46,*,120">
         <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}"
-                   Foreground="#DDE3E9" FontSize="20" FontWeight="Bold"
+                   Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="20" FontWeight="Bold"
                    VerticalAlignment="Center" />
         <Image Grid.Column="1"
                Source="{Binding Image.Icon}"
                Width="36" Height="36" Stretch="Fill" Margin="0,4,0,0" />
         <StackPanel Grid.Column="2" VerticalAlignment="Center">
-          <TextBlock Text="{Binding Name}" Foreground="#E9EDF1"
+          <TextBlock Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.1}"
                      FontSize="16" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Detail}" Foreground="#97CAED"
+          <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.1}"
                      FontSize="12" TextTrimming="CharacterEllipsis" />
         </StackPanel>
         <TextBlock Grid.Column="3" Text="{Binding Value}"
@@ -180,7 +149,7 @@
         <Border HorizontalAlignment="Right" VerticalAlignment="Bottom">
           <Viewbox Width="16" Height="16" Margin="0,0,12,14"
                    Stretch="Uniform" StretchDirection="DownOnly">
-            <TextBlock Text="{Binding QuantityText}" Foreground="#E9EDF1" />
+            <TextBlock Text="{Binding QuantityText}" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
           </Viewbox>
         </Border>
       </Grid>
@@ -190,7 +159,7 @@
       <StackPanel Classes="comparatorPlayer" Margin="0,0,0,25">
         <StackPanel Orientation="Horizontal" Height="22">
           <TextBlock Text="{Binding DisplayName}"
-                     Foreground="#2280BF" FontSize="16" FontWeight="Bold"
+                     Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" FontSize="16" FontWeight="Bold"
                      VerticalAlignment="Center" />
           <StackPanel Orientation="Horizontal" Height="18" Margin="8,2,0,0"
                       IsVisible="{Binding ShowEstimatedMarketValue}">
@@ -198,7 +167,7 @@
                    Width="14" Height="14" Margin="0,1,4,0"
                    ToolTip.Tip="{Binding #LoggingRoot.DataContext.Text.EstimatedMarketValue}" />
             <TextBlock Text="{Binding TotalEstimatedMarketValueText}"
-                       Foreground="#E9EDF1" FontSize="13"
+                       Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="13"
                        VerticalAlignment="Center" />
           </StackPanel>
           <Button Width="18" Height="18" Margin="6,1,0,0" Padding="0"
@@ -207,7 +176,7 @@
                   ToolTip.Tip="{Binding #LoggingRoot.DataContext.Text.RemoveComparatorPlayer}"
                   Click="ComparatorRemovePlayer_Click">
             <TextBlock Classes="comparatorGlyph" Text="&#xF00D;"
-                       Foreground="#C5242E" FontSize="10"
+                       Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" FontSize="10"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Button>
         </StackPanel>
@@ -223,673 +192,642 @@
     </DataTemplate>
   </UserControl.Resources>
 
-  <Grid>
-  <TabControl x:Name="LoggingTopTabs"
-              Background="Transparent"
-              BorderThickness="0"
-              SelectedIndex="{Binding InitialTopTabIndex}">
-    <TabItem Header="{Binding Text.Logging}">
-      <Grid RowDefinitions="Auto,*">
-        <Grid x:Name="LoggingToolbar" Grid.Row="0" Margin="0,5,0,5">
-          <WrapPanel Orientation="Horizontal"
-                     VerticalAlignment="Top"
-                     Margin="0,0,285,0">
-            <Button x:Name="LoggingActivationToggle"
-                    Height="25"
-                    Margin="0,0,6,0"
-                    Padding="8,0"
-                    Background="#21262D"
-                    BorderBrush="#353E49"
-                    BorderThickness="1"
-                    Foreground="#E9EDF1"
-                    ToolTip.Tip="{Binding Text.Logging}"
-                    Click="LoggingActivationToggle_Click">
-              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Current.LoggingTrackingToggleGlyph}"
-                           Foreground="{Binding Current.LoggingTrackingToggleColor}"
-                           FontSize="14"
-                           FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                           VerticalAlignment="Center" />
-                <TextBlock Text="{Binding LoggingTrackingStatusText}"
-                           FontSize="12"
-                           VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-
-            <TextBox x:Name="LoggingSearchBox"
-                     Width="240" Height="25" MinHeight="25" MaxHeight="25"
-                     Margin="0,0,6,0" Padding="5,0"
-                     PlaceholderText="{Binding Text.Search}"
-                     Text="{Binding SearchText, Mode=TwoWay}" />
-
-            <StackPanel Margin="0,0,6,0">
-              <ToggleButton x:Name="LoggingNotificationFilter"
-                            Classes="logDropDown">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding Current.NotificationFilterSummary}" />
-                  <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" />
-                </Grid>
-              </ToggleButton>
-              <Popup x:Name="LoggingNotificationPopup"
-                     IsOpen="{Binding #LoggingNotificationFilter.IsChecked}"
-                     PlacementTarget="{Binding #LoggingNotificationFilter}"
-                     Placement="Bottom"
-                     IsLightDismissEnabled="True">
-                <Border Background="#1A1D21" BorderBrush="#2280BF"
-                        BorderThickness="1" Padding="8" MinWidth="190">
-                  <ItemsControl ItemsSource="{Binding Current.NotificationFilters}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
-                        <CheckBox Content="{Binding Name}"
-                                  IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-              </Popup>
-            </StackPanel>
-
-            <StackPanel Margin="0,0,6,0">
-              <ToggleButton x:Name="LoggingTrackingFilter"
-                            Classes="logDropDown">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding Current.TrackingSummary}" />
-                  <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" />
-                </Grid>
-              </ToggleButton>
-              <Popup x:Name="LoggingTrackingPopup"
-                     IsOpen="{Binding #LoggingTrackingFilter.IsChecked}"
-                     PlacementTarget="{Binding #LoggingTrackingFilter}"
-                     Placement="Bottom"
-                     IsLightDismissEnabled="True">
-                <Border Background="#1A1D21" BorderBrush="#2280BF"
-                        BorderThickness="1" Padding="8" MinWidth="180">
-                  <ItemsControl ItemsSource="{Binding Current.TrackingFilters}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
-                        <CheckBox Content="{Binding Name}"
-                                  IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Border>
-              </Popup>
-            </StackPanel>
-
-            <Button x:Name="LoggingCsvExport" Classes="logExport"
-                    Margin="5,0" VerticalAlignment="Center"
-                    IsEnabled="{Binding Current.CanExport}"
-                    ToolTip.Tip="{Binding Text.ExportCsv}"
-                    Click="LoggingCsvExport_Click">
-              <TextBlock Text="&#xF6DD;" Foreground="#22BF57" FontSize="18"
-                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center" />
-            </Button>
-            <Button x:Name="LoggingJsonExport" Classes="logExport"
-                    Margin="5,0,0,0" VerticalAlignment="Center"
-                    IsEnabled="{Binding Current.CanExport}"
-                    ToolTip.Tip="{Binding Text.ExportJson}"
-                    Click="LoggingJsonExport_Click">
-              <TextBlock Text="&#xF1C9;" Foreground="#22BF57" FontSize="18"
-                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center" />
-            </Button>
-          </WrapPanel>
-
-          <Button x:Name="LoggingResetButton"
-                  Content="{Binding Text.Reset}"
-                  Height="26" MinWidth="210" MaxWidth="500"
-                  Padding="10,0"
-                  VerticalContentAlignment="Center"
-                  Margin="0,0,5,5"
-                  HorizontalAlignment="Right"
-                  VerticalAlignment="Top"
-                  Background="#CD3638" Foreground="#E9EDF1"
-                  Click="LoggingResetButton_Click" />
-        </Grid>
-
-        <TabControl x:Name="LoggingContentTabs"
-                    Grid.Row="1"
-                    SelectedIndex="{Binding InitialContentTabIndex, Mode=OneTime}"
-                    Background="Transparent"
-                    BorderThickness="0">
-          <TabItem Header="{Binding Text.Notifications}">
-            <ListBox x:Name="LoggingNotificationList"
-                     ItemsSource="{Binding Current.Notifications}"
-                     Background="Transparent" BorderThickness="0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.VerticalScrollBarVisibility="Visible">
-              <ListBox.ItemTemplate>
-                <DataTemplate DataType="vm:LoggingNotificationRowViewModel">
-                  <Grid ColumnDefinitions="Auto,Auto,*">
-                    <TextBlock Grid.Column="0" Margin="3" Classes="logText"
-                               Text="{Binding Time}" />
-                    <TextBlock Grid.Column="1" Margin="3" Classes="logMuted"
-                               Text="{Binding ClusterText}"
-                               IsVisible="{Binding HasCluster}" />
-                    <Grid Grid.Column="2" Margin="3">
-                      <StackPanel Orientation="Horizontal" IsVisible="{Binding IsFame}">
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png" />
-                        <TextBlock Classes="logText" Text="{Binding Fame.TotalGainedFame, StringFormat={} {0} }" />
-                        <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.Fame, StringFormat={}{0} }" />
-                        <TextBlock Classes="logText" Text="(" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/zone.png" />
-                        <TextBlock Classes="logText" Text="{Binding Fame.ZoneFame, StringFormat={}{0} }" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/crown.png" />
-                        <TextBlock Classes="logText" Text="{Binding Fame.PremiumFame, StringFormat={}{0} }" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/satchel.png" />
-                        <TextBlock Classes="logText" Text="{Binding Fame.SatchelFame, StringFormat={}{0} }" />
-                        <TextBlock Classes="logText" IsVisible="{Binding Fame.IsBonusFactorActive}"
-                                   Text="{Binding Fame.BonusFactorPercent, StringFormat={}+{0}%}" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained, StringFormat={}) {0}}" />
-                      </StackPanel>
-
-                      <StackPanel Orientation="Horizontal" IsVisible="{Binding IsSilver}">
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" />
-                        <TextBlock Classes="logText" Text="{Binding Silver.TotalGainedSilver, StringFormat={} {0} }" />
-                        <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.Silver, StringFormat={}{0} }" />
-                        <TextBlock Classes="logText" Text="(" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/zone.png" />
-                        <TextBlock Classes="logText" Text="{Binding Silver.ClusterBonus, StringFormat={}{0} }" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/crown.png" />
-                        <TextBlock Classes="logText" Text="{Binding Silver.PremiumBonus, StringFormat={}{0}  }" />
-                        <TextBlock Classes="logText" Text="-" />
-                        <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/shields.png" />
-                        <TextBlock Classes="logText" Text="{Binding Silver.ClusterTax, StringFormat={}{0}) }" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained}" />
-                      </StackPanel>
-
-                      <StackPanel Orientation="Horizontal" IsVisible="{Binding IsFactionPoints}">
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
-                        <Image Classes="logIcon" Source="{Binding Faction.CoinImageUri}" />
-                        <TextBlock Classes="logText" Text="{Binding Faction.GainedPoints, StringFormat={} {0} }" />
-                        <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.FactionPoints, StringFormat={}{0} }" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained}" />
-                      </StackPanel>
-
-                      <StackPanel Orientation="Horizontal" IsVisible="{Binding IsFactionStanding}">
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
-                        <Image Classes="logIcon" Source="{Binding Faction.FlagImageUri}" />
-                        <TextBlock Classes="logText" Text="{Binding Faction.GainedPoints, StringFormat={} {0} }" />
-                        <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.FactionStanding, StringFormat={}{0} }" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained}" />
-                      </StackPanel>
-
-                      <StackPanel Orientation="Horizontal" IsVisible="{Binding IsLoot}">
-                        <TextBlock Classes="logPve" Text="{Binding Loot.LootedByName, StringFormat={}{0} }" />
-                        <TextBlock Classes="logMuted"
-                                   IsVisible="{Binding Loot.HasLootedByAffiliation}"
-                                   Text="{Binding Loot.LootedByAffiliation, StringFormat={}({0}) }" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Looted, StringFormat={}{0} }" />
-                        <TextBlock Classes="logText" Text="{Binding Loot.QuantityText, StringFormat={}{0}x }" />
-                        <Image Width="25" Height="25" Stretch="Fill"
-                               Source="{Binding Loot.Image.Icon}" />
-                        <TextBlock Classes="logText" Text="{Binding Loot.DisplayName, StringFormat={} {0} }" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.From, StringFormat={}{0} }" />
-                        <TextBlock Foreground="#E05761" VerticalAlignment="Center"
-                                   Text="{Binding Loot.LootedFromName}" />
-                        <Image Width="14" Height="14" Margin="10,-10,5,0"
-                               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" />
-                        <TextBlock Classes="logText" Text="{Binding Loot.EstimatedMarketValue}" />
-                      </StackPanel>
-
-                      <StackPanel Height="24" Orientation="Horizontal" IsVisible="{Binding IsKill}">
-                        <TextBlock Foreground="#E05761" VerticalAlignment="Center"
-                                   Text="{Binding Kill.DiedName, StringFormat={}{0} }" />
-                        <TextBlock Classes="logMuted"
-                                   IsVisible="{Binding Kill.HasDiedAffiliation}"
-                                   Text="{Binding Kill.DiedAffiliation, StringFormat={}({0}) }" />
-                        <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.WasKilledBy, StringFormat={}{0} }" />
-                        <TextBlock Classes="logPve" Text="{Binding Kill.KilledBy, StringFormat={}{0} }" />
-                        <TextBlock Classes="logMuted"
-                                   IsVisible="{Binding Kill.HasKilledByAffiliation}"
-                                   Text="{Binding Kill.KilledByAffiliation, StringFormat={}({0})}" />
-                        <Image Width="24" Height="24" Margin="0,-5,0,0"
-                               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/skull.png" />
-                      </StackPanel>
-                    </Grid>
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </TabItem>
-
-          <TabItem Header="{Binding Text.Stats}">
-            <ScrollViewer Margin="0,5,0,0">
-              <UniformGrid x:Name="LoggingStatisticsGrid" Columns="2">
-                <Border Classes="statsSection" Margin="0,2,10,4" Padding="4,3"
-                        BorderBrush="#EBA50F">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.Sections[0].Title}"
-                               Foreground="#EBA50F" Margin="0,0,0,2" />
-                    <Grid ColumnDefinitions="*,125" RowDefinitions="Auto,Auto">
-                      <TextBlock Grid.Row="0" Text="{Binding Text.TotalLootValue}"
-                                 Foreground="#E9EDF1" FontSize="14" Margin="0,0,0,2" />
-                      <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Current.Statistics.TotalLootValue}"
-                                 Foreground="#EBA50F" HorizontalAlignment="Right"
-                                 FontSize="15" FontWeight="Bold" Margin="0,0,0,2" />
-                      <TextBlock Grid.Row="1" Text="{Binding Text.LootValuePerHour}"
-                                 Foreground="#E9EDF1" FontSize="14" />
-                      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Current.Statistics.LootValuePerHour}"
-                                 Foreground="#EBA50F" HorizontalAlignment="Right"
-                                 FontSize="15" FontWeight="Bold" />
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <Border Classes="statsSection" Margin="10,2,0,8" BorderBrush="#EBA50F">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.BestSingleLoot.Title}" Foreground="#EBA50F" />
-                    <ItemsControl ItemsSource="{Binding Current.Statistics.BestSingleLoot.Entries}"
-                                  ItemTemplate="{StaticResource StatisticsDetailEntryTemplate}"
-                                  Foreground="#EBA50F" />
-                  </StackPanel>
-                </Border>
-
-                <Border Classes="statsSection" Margin="0,2,10,8" BorderBrush="#B7B7B7">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.HighestKillValue.Title}" Foreground="#B7B7B7" />
-                    <ItemsControl ItemsSource="{Binding Current.Statistics.HighestKillValue.Entries}"
-                                  ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#B7B7B7" />
-                  </StackPanel>
-                </Border>
-
-                <Border Classes="statsSection" Margin="10,2,0,8" BorderBrush="#35DB6C">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.HighestLootedValue.Title}" Foreground="#35DB6C" />
-                    <ItemsControl ItemsSource="{Binding Current.Statistics.HighestLootedValue.Entries}"
-                                  ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#35DB6C" />
-                  </StackPanel>
-                </Border>
-
-                <Border Classes="statsSection" Margin="0,2,10,8" BorderBrush="#63B0E3">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.MostLootedItems.Title}" Foreground="#63B0E3" />
-                    <ItemsControl ItemsSource="{Binding Current.Statistics.MostLootedItems.Entries}"
-                                  ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#63B0E3" />
-                  </StackPanel>
-                </Border>
-
-                <Border Classes="statsSection" Margin="10,2,0,8" BorderBrush="#FC6163">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.MostKills.Title}" Foreground="#FC6163" />
-                    <ItemsControl ItemsSource="{Binding Current.Statistics.MostKills.Entries}"
-                                  ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#FC6163" />
-                  </StackPanel>
-                </Border>
-
-                <Border Classes="statsSection" Margin="0,2,10,8" BorderBrush="#FA7548">
-                  <StackPanel>
-                    <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.MostDeaths.Title}" Foreground="#FA7548" />
-                    <ItemsControl ItemsSource="{Binding Current.Statistics.MostDeaths.Entries}"
-                                  ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#FA7548" />
-                  </StackPanel>
-                </Border>
-              </UniformGrid>
-            </ScrollViewer>
-          </TabItem>
-        </TabControl>
-      </Grid>
-    </TabItem>
-
-    <TabItem Header="{Binding Text.LootComparator}">
-      <Grid x:Name="ComparatorRoot" RowDefinitions="Auto,Auto,Auto,*">
-        <Border x:Name="ComparatorFilterCard" Grid.Row="0"
-                Classes="comparatorCard" Margin="0,5,0,8"
-                IsEnabled="{Binding Current.IsNotBusy}">
-          <Grid RowDefinitions="Auto,Auto">
-            <DockPanel>
-              <Button x:Name="ComparatorInfoButton" DockPanel.Dock="Right"
-                      Width="20" Height="20" Padding="0"
-                      Background="Transparent" BorderThickness="0"
-                      Click="ComparatorInfoButton_Click">
-                <TextBlock Classes="comparatorGlyph" Text="&#xF05A;" />
-              </Button>
-              <Button x:Name="ComparatorActivationToggle" DockPanel.Dock="Right"
-                      Height="26"
-                      Margin="0,0,10,0"
-                      Padding="8,0"
-                      Background="#21262D"
-                      BorderBrush="#353E49"
-                      BorderThickness="1"
-                      Foreground="#E9EDF1"
-                      ToolTip.Tip="{Binding Text.LootComparator}"
-                      Click="ComparatorActivationToggle_Click">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Current.ComparatorTrackingToggleGlyph}"
-                             Foreground="{Binding Current.ComparatorTrackingToggleColor}"
-                             FontSize="14"
-                             FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
-                             VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding ComparatorTrackingStatusText}"
-                             FontSize="12"
-                             VerticalAlignment="Center" />
+  <Grid Margin="8,6,8,6">
+    <TabControl x:Name="LoggingTopTabs"
+                Background="Transparent"
+                BorderThickness="0"
+                SelectedIndex="{Binding InitialTopTabIndex}">
+      <!-- TAB 1: LOGGING (03a & 03a2) -->
+      <TabItem Header="{Binding Text.Logging}">
+        <Grid RowDefinitions="Auto,*">
+          <!-- WPF v10 App.TopFilterCard -->
+          <Border x:Name="LoggingToolbar" Grid.Row="0" Classes="WpfTopFilterCard" Margin="0,8,0,8">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+              <!-- Logging Toggle -->
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Logging}" />
+                  <Button x:Name="LoggingActivationToggle"
+                          Classes="Neutral"
+                          Width="180"
+                          Height="32"
+                          ToolTip.Tip="{Binding Text.Logging}"
+                          Click="LoggingActivationToggle_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Current.LoggingTrackingToggleGlyph}"
+                                 Foreground="{Binding Current.LoggingTrackingToggleColor}"
+                                 FontSize="15"
+                                 FontFamily="{DynamicResource FontAwesomeSolid}"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding LoggingTrackingStatusText}"
+                                 FontSize="12"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
                 </StackPanel>
-              </Button>
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Classes="comparatorGlyph" Text="&#xF0B0;" FontSize="17"
-                           Width="17" Margin="0,0,10,0" />
-                <TextBlock Classes="comparatorTitle"
-                           Text="{Binding Text.ComparatorFilters}" />
-              </StackPanel>
-            </DockPanel>
+              </Border>
 
-            <UniformGrid Grid.Row="1" Columns="4" Margin="-6,12,-6,0">
-              <StackPanel Margin="6,0">
-                <ToggleButton x:Name="ComparatorStatusFilter"
-                              Classes="comparatorDropDown">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Current.StatusFilterSummary}" />
-                    <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" />
-                  </Grid>
-                </ToggleButton>
-                <Popup x:Name="ComparatorStatusPopup"
-                       IsOpen="{Binding #ComparatorStatusFilter.IsChecked}"
-                       PlacementTarget="{Binding #ComparatorStatusFilter}"
-                       Placement="Bottom" IsLightDismissEnabled="True">
-                  <Border Background="#1A1D21" BorderBrush="#2280BF"
-                          BorderThickness="1" Padding="8" MinWidth="130">
-                    <ItemsControl ItemsSource="{Binding Current.StatusFilters}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
-                          <CheckBox Content="{Binding Name}"
-                                    IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Border>
-                </Popup>
-              </StackPanel>
+              <!-- Search -->
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Search}" />
+                  <TextBox x:Name="LoggingSearchBox"
+                           Width="240" Height="32" MinHeight="32" MaxHeight="32"
+                           Padding="8,0"
+                           VerticalContentAlignment="Center"
+                           Text="{Binding SearchText, Mode=TwoWay}" />
+                </StackPanel>
+              </Border>
 
-              <StackPanel Margin="6,0">
-                <ToggleButton x:Name="ComparatorTierFilter"
-                              Classes="comparatorDropDown">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Current.TierFilterSummary}" />
-                    <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" />
-                  </Grid>
-                </ToggleButton>
-                <Popup x:Name="ComparatorTierPopup"
-                       IsOpen="{Binding #ComparatorTierFilter.IsChecked}"
-                       PlacementTarget="{Binding #ComparatorTierFilter}"
-                       Placement="Bottom" IsLightDismissEnabled="True">
-                  <Border Background="#1A1D21" BorderBrush="#2280BF"
-                          BorderThickness="1" Padding="8" MinWidth="130">
-                    <ItemsControl ItemsSource="{Binding Current.TierFilters}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
-                          <CheckBox Content="{Binding Name}"
-                                    IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Border>
-                </Popup>
-              </StackPanel>
-
-              <StackPanel Margin="6,0">
-                <ToggleButton x:Name="ComparatorTypeFilter"
-                              Classes="comparatorDropDown">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Current.TypeFilterSummary}" />
-                    <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" />
-                  </Grid>
-                </ToggleButton>
-                <Popup x:Name="ComparatorTypePopup"
-                       IsOpen="{Binding #ComparatorTypeFilter.IsChecked}"
-                       PlacementTarget="{Binding #ComparatorTypeFilter}"
-                       Placement="Bottom" IsLightDismissEnabled="True">
-                  <Border Background="#1A1D21" BorderBrush="#2280BF"
-                          BorderThickness="1" Padding="8" MinWidth="130">
-                    <ItemsControl ItemsSource="{Binding Current.TypeFilters}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
-                          <CheckBox Content="{Binding Name}"
-                                    IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Border>
-                </Popup>
-              </StackPanel>
-
-              <StackPanel Margin="6,0">
-                <ToggleButton x:Name="ComparatorGuildFilter"
-                              Classes="comparatorDropDown">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Current.GuildFilterSummary}" />
-                    <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" />
-                  </Grid>
-                </ToggleButton>
-                <Popup x:Name="ComparatorGuildPopup"
-                       IsOpen="{Binding #ComparatorGuildFilter.IsChecked}"
-                       PlacementTarget="{Binding #ComparatorGuildFilter}"
-                       Placement="Bottom" IsLightDismissEnabled="True">
-                  <Border Background="#1A1D21" BorderBrush="#2280BF"
-                          BorderThickness="1" Padding="8" MinWidth="130">
-                    <ScrollViewer MaxHeight="260">
-                      <ItemsControl ItemsSource="{Binding Current.GuildFilters}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
-                            <CheckBox Content="{Binding Name}"
+              <!-- Filter Chips -->
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Filter" />
+                  <ItemsControl x:Name="LoggingNotificationFilterList" ItemsSource="{Binding Current.NotificationFilters}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
+                        <ToggleButton Classes="WpfFilterChip"
+                                      Content="{Binding Name}"
                                       IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </ScrollViewer>
-                  </Border>
-                </Popup>
-              </StackPanel>
-            </UniformGrid>
-          </Grid>
-        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
 
-        <Grid x:Name="ComparatorActionCards" Grid.Row="1"
-              ColumnDefinitions="1.1*,1.1*,0.95*" Margin="0,0,0,8"
-              IsEnabled="{Binding Current.IsNotBusy}">
-          <Border x:Name="ComparatorInputCard" Grid.Column="0"
-                  Classes="comparatorCard" Margin="0,0,5,0">
-            <Grid RowDefinitions="Auto,65,Auto,40,40,Auto">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Classes="comparatorGlyph" Text="&#xF15C;" FontSize="17"
-                           Width="17" Margin="0,0,10,0" />
-                <TextBlock Classes="comparatorTitle"
-                           Text="{Binding Text.ComparatorChestInput}" />
+              <!-- Tracking Chips -->
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Tracking" />
+                  <ItemsControl x:Name="LoggingTrackingFilterList" ItemsSource="{Binding Current.TrackingFilters}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
+                        <ToggleButton Classes="WpfFilterChip"
+                                      Content="{Binding Name}"
+                                      IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <!-- Actions -->
+              <StackPanel Margin="0,0,0,6">
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.ComparatorActions}" />
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button x:Name="LoggingCsvExport" Classes="logExport"
+                          IsEnabled="{Binding Current.CanExport}"
+                          ToolTip.Tip="{Binding Text.ExportCsv}"
+                          Click="LoggingCsvExport_Click">
+                    <TextBlock Text="&#xF6DD;" Foreground="#22BF57" FontSize="22"
+                               FontFamily="{DynamicResource FontAwesomeSolid}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                  </Button>
+                  <Button x:Name="LoggingJsonExport" Classes="logExport"
+                          IsEnabled="{Binding Current.CanExport}"
+                          ToolTip.Tip="{Binding Text.ExportJson}"
+                          Click="LoggingJsonExport_Click">
+                    <TextBlock Text="&#xF1C9;" Foreground="#22BF57" FontSize="22"
+                               FontFamily="{DynamicResource FontAwesomeSolid}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                  </Button>
+                  <Button x:Name="LoggingResetButton"
+                          Classes="Danger"
+                          Content="{Binding Text.Reset}"
+                          Height="32" MinWidth="210" MaxWidth="500"
+                          Padding="12,0"
+                          VerticalContentAlignment="Center"
+                          Click="LoggingResetButton_Click" />
+                </StackPanel>
               </StackPanel>
-              <TextBox x:Name="ComparatorChestText" Grid.Row="1"
-                       Margin="0,12,0,0" AcceptsReturn="True"
-                       TextWrapping="NoWrap"
-                       PlaceholderText="{Binding Text.ChestLogPlaceholder}"
-                       Text="{Binding ChestLogText, Mode=TwoWay}" />
-              <TextBlock Grid.Row="2" Margin="0,2,0,6"
-                         Text="{Binding Current.ComparatorLogCountSummary}"
-                         ToolTip.Tip="{Binding Current.ComparatorLogCountToolTip}"
-                         Foreground="#CBD4DC" />
-              <Grid Grid.Row="3" ColumnDefinitions="*,*" Margin="0,8,0,0">
-                <Button Grid.Column="0" Classes="comparatorButton comparatorYellow"
-                        Margin="0,0,5,0" Click="ComparatorLoadText_Click">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Classes="comparatorGlyph" Text="&#xF067;" Margin="0,0,8,0" />
-                    <TextBlock Text="{Binding Text.LoadChestText}" />
+            </WrapPanel>
+          </Border>
+
+          <!-- Inner Boxed Tabs: Notifications | Stats -->
+          <TabControl x:Name="LoggingContentTabs"
+                      Grid.Row="1"
+                      SelectedIndex="{Binding InitialContentTabIndex, Mode=OneTime}"
+                      Background="Transparent"
+                      BorderThickness="0">
+            <TabItem Header="{Binding Text.Notifications}">
+              <ListBox x:Name="LoggingNotificationList"
+                       Margin="0,6,0,0"
+                       ItemsSource="{Binding Current.Notifications}"
+                       Background="Transparent" BorderThickness="0"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       ScrollViewer.VerticalScrollBarVisibility="Visible">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="vm:LoggingNotificationRowViewModel">
+                    <Grid ColumnDefinitions="Auto,Auto,*">
+                      <TextBlock Grid.Column="0" Margin="3" Classes="logText"
+                                 Text="{Binding Time}" />
+                      <TextBlock Grid.Column="1" Margin="3" Classes="logMuted"
+                                 Text="{Binding ClusterText}"
+                                 IsVisible="{Binding HasCluster}" />
+                      <Grid Grid.Column="2" Margin="3">
+                        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsFame}">
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png" />
+                          <TextBlock Classes="logText" Text="{Binding Fame.TotalGainedFame, StringFormat={} {0} }" />
+                          <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.Fame, StringFormat={}{0} }" />
+                          <TextBlock Classes="logText" Text="(" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/zone.png" />
+                          <TextBlock Classes="logText" Text="{Binding Fame.ZoneFame, StringFormat={}{0} }" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/crown.png" />
+                          <TextBlock Classes="logText" Text="{Binding Fame.PremiumFame, StringFormat={}{0} }" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/satchel.png" />
+                          <TextBlock Classes="logText" Text="{Binding Fame.SatchelFame, StringFormat={}{0} }" />
+                          <TextBlock Classes="logText" IsVisible="{Binding Fame.IsBonusFactorActive}"
+                                     Text="{Binding Fame.BonusFactorPercent, StringFormat={}+{0}%}" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained, StringFormat={}) {0}}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsSilver}">
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" />
+                          <TextBlock Classes="logText" Text="{Binding Silver.TotalGainedSilver, StringFormat={} {0} }" />
+                          <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.Silver, StringFormat={}{0} }" />
+                          <TextBlock Classes="logText" Text="(" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/zone.png" />
+                          <TextBlock Classes="logText" Text="{Binding Silver.ClusterBonus, StringFormat={}{0} }" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/crown.png" />
+                          <TextBlock Classes="logText" Text="{Binding Silver.PremiumBonus, StringFormat={}{0}  }" />
+                          <TextBlock Classes="logText" Text="-" />
+                          <Image Classes="logIcon" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/shields.png" />
+                          <TextBlock Classes="logText" Text="{Binding Silver.ClusterTax, StringFormat={}{0}) }" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsFactionPoints}">
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
+                          <Image Classes="logIcon" Source="{Binding Faction.CoinImageUri}" />
+                          <TextBlock Classes="logText" Text="{Binding Faction.GainedPoints, StringFormat={} {0} }" />
+                          <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.FactionPoints, StringFormat={}{0} }" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsFactionStanding}">
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.YouHave, StringFormat={}{0} + }" />
+                          <Image Classes="logIcon" Source="{Binding Faction.FlagImageUri}" />
+                          <TextBlock Classes="logText" Text="{Binding Faction.GainedPoints, StringFormat={} {0} }" />
+                          <TextBlock Classes="logPve" Text="{Binding #LoggingRoot.DataContext.Text.FactionStanding, StringFormat={}{0} }" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Gained}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsLoot}">
+                          <TextBlock Classes="logPve" Text="{Binding Loot.LootedByName, StringFormat={}{0} }" />
+                          <TextBlock Classes="logMuted"
+                                     IsVisible="{Binding Loot.HasLootedByAffiliation}"
+                                     Text="{Binding Loot.LootedByAffiliation, StringFormat={}({0}) }" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.Looted, StringFormat={}{0} }" />
+                          <TextBlock Classes="logText" Text="{Binding Loot.QuantityText, StringFormat={}{0}x }" />
+                          <Image Width="25" Height="25" Stretch="Fill"
+                                 Source="{Binding Loot.Image.Icon}" />
+                          <TextBlock Classes="logText" Text="{Binding Loot.DisplayName, StringFormat={} {0} }" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.From, StringFormat={}{0} }" />
+                          <TextBlock Foreground="#E05761" VerticalAlignment="Center"
+                                     Text="{Binding Loot.LootedFromName}" />
+                          <Image Width="14" Height="14" Margin="10,-10,5,0"
+                                 Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" />
+                          <TextBlock Classes="logText" Text="{Binding Loot.EstimatedMarketValue}" />
+                        </StackPanel>
+
+                        <StackPanel Height="24" Orientation="Horizontal" IsVisible="{Binding IsKill}">
+                          <TextBlock Foreground="#E05761" VerticalAlignment="Center"
+                                     Text="{Binding Kill.DiedName, StringFormat={}{0} }" />
+                          <TextBlock Classes="logMuted"
+                                     IsVisible="{Binding Kill.HasDiedAffiliation}"
+                                     Text="{Binding Kill.DiedAffiliation, StringFormat={}({0}) }" />
+                          <TextBlock Classes="logText" Text="{Binding #LoggingRoot.DataContext.Text.WasKilledBy, StringFormat={}{0} }" />
+                          <TextBlock Classes="logPve" Text="{Binding Kill.KilledBy, StringFormat={}{0} }" />
+                          <TextBlock Classes="logMuted"
+                                     IsVisible="{Binding Kill.HasKilledByAffiliation}"
+                                     Text="{Binding Kill.KilledByAffiliation, StringFormat={}({0})}" />
+                          <Image Width="24" Height="24" Margin="0,-5,0,0"
+                                 Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/skull.png" />
+                        </StackPanel>
+                      </Grid>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </TabItem>
+
+            <!-- SUBTAB 2: STATS (03a2_Logging__Logging__Stats.png) -->
+            <TabItem Header="{Binding Text.Stats}">
+              <ScrollViewer Margin="0,8,0,0">
+                <UniformGrid x:Name="LoggingStatisticsGrid" Columns="2">
+                  <Border Classes="statsSection" Margin="0,2,10,8" Padding="4,4" BorderBrush="#EBA50F">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.Sections[0].Title}" Foreground="#EBA50F" Margin="0,0,0,4" />
+                      <Grid ColumnDefinitions="*,125" RowDefinitions="Auto,Auto">
+                        <TextBlock Grid.Row="0" Text="{Binding Text.TotalLootValue}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="14" Margin="0,0,0,2" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Current.Statistics.TotalLootValue}" Foreground="#EBA50F" HorizontalAlignment="Right" FontSize="15" FontWeight="Bold" Margin="0,0,0,2" />
+                        <TextBlock Grid.Row="1" Text="{Binding Text.LootValuePerHour}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="14" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Current.Statistics.LootValuePerHour}" Foreground="#EBA50F" HorizontalAlignment="Right" FontSize="15" FontWeight="Bold" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="statsSection" Margin="10,2,0,8" BorderBrush="#EBA50F">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.BestSingleLoot.Title}" Foreground="#EBA50F" />
+                      <ItemsControl ItemsSource="{Binding Current.Statistics.BestSingleLoot.Entries}"
+                                    ItemTemplate="{StaticResource StatisticsDetailEntryTemplate}"
+                                    Foreground="#EBA50F" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="statsSection" Margin="0,2,10,8" BorderBrush="#B7B7B7">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.HighestKillValue.Title}" Foreground="#B7B7B7" />
+                      <ItemsControl ItemsSource="{Binding Current.Statistics.HighestKillValue.Entries}"
+                                    ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#B7B7B7" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="statsSection" Margin="10,2,0,8" BorderBrush="#35DB6C">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.HighestLootedValue.Title}" Foreground="#35DB6C" />
+                      <ItemsControl ItemsSource="{Binding Current.Statistics.HighestLootedValue.Entries}"
+                                    ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#35DB6C" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="statsSection" Margin="0,2,10,8" BorderBrush="#3AA6E8">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.MostLootedItems.Title}" Foreground="#3AA6E8" />
+                      <ItemsControl ItemsSource="{Binding Current.Statistics.MostLootedItems.Entries}"
+                                    ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#3AA6E8" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="statsSection" Margin="10,2,0,8" BorderBrush="#FC6163">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.MostKills.Title}" Foreground="#FC6163" />
+                      <ItemsControl ItemsSource="{Binding Current.Statistics.MostKills.Entries}"
+                                    ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#FC6163" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Classes="statsSection" Margin="0,2,10,8" BorderBrush="#FA7548">
+                    <StackPanel>
+                      <TextBlock Classes="statsTitle" Text="{Binding Current.Statistics.MostDeaths.Title}" Foreground="#FA7548" />
+                      <ItemsControl ItemsSource="{Binding Current.Statistics.MostDeaths.Entries}"
+                                    ItemTemplate="{StaticResource StatisticsEntryTemplate}" Foreground="#FA7548" />
+                    </StackPanel>
+                  </Border>
+                </UniformGrid>
+              </ScrollViewer>
+            </TabItem>
+          </TabControl>
+        </Grid>
+      </TabItem>
+
+      <!-- TAB 2: LOOT COMPARATOR (03b_Logging__Loot_comparator.png) -->
+      <TabItem Header="{Binding Text.LootComparator}">
+        <Grid x:Name="ComparatorRoot" RowDefinitions="Auto,Auto,Auto,*">
+          <!-- WPF v10 App.TopFilterCard for Loot Comparator -->
+          <Border x:Name="ComparatorFilterCard" Grid.Row="0"
+                  Classes="WpfTopFilterCard" Margin="0,8,0,8"
+                  IsEnabled="{Binding Current.IsNotBusy}">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+              <Grid Height="45" Width="28" VerticalAlignment="Bottom" Margin="0,0,6,6">
+                <TextBlock Classes="comparatorGlyph" Text="&#xF0B0;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Grid>
+
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.LootComparator}" />
+                  <Button x:Name="ComparatorActivationToggle"
+                          Classes="Neutral"
+                          Width="180"
+                          Height="32"
+                          ToolTip.Tip="{Binding Text.LootComparator}"
+                          Click="ComparatorActivationToggle_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Current.ComparatorTrackingToggleGlyph}"
+                                 Foreground="{Binding Current.ComparatorTrackingToggleColor}"
+                                 FontSize="15"
+                                 FontFamily="{DynamicResource FontAwesomeSolid}"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding ComparatorTrackingStatusText}"
+                                 FontSize="12"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Status" />
+                  <ItemsControl x:Name="ComparatorStatusFilterList" ItemsSource="{Binding Current.StatusFilters}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
+                        <ToggleButton Classes="WpfFilterChip" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Tier" />
+                  <ItemsControl x:Name="ComparatorTierFilterList" ItemsSource="{Binding Current.TierFilters}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
+                        <ToggleButton Classes="WpfFilterChip" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Type" />
+                  <ItemsControl x:Name="ComparatorTypeFilterList" ItemsSource="{Binding Current.TypeFilters}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
+                        <ToggleButton Classes="WpfFilterChip" Content="{Binding Name}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="WpfFilterGroup" Margin="0,0,12,6">
+                <StackPanel>
+                  <TextBlock Classes="WpfFilterLabel" Text="Guild" />
+                  <ToggleButton x:Name="ComparatorGuildFilter"
+                                Width="220"
+                                Classes="comparatorDropDown">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Current.GuildFilterSummary}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="⌄" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </Grid>
+                  </ToggleButton>
+                  <Popup x:Name="ComparatorGuildPopup"
+                         IsOpen="{Binding #ComparatorGuildFilter.IsChecked}"
+                         PlacementTarget="{Binding #ComparatorGuildFilter}"
+                         Placement="Bottom" IsLightDismissEnabled="True">
+                    <Border Background="{DynamicResource SolidColorBrush.Background.3}" BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.3}"
+                            BorderThickness="1" Padding="8" MinWidth="220">
+                      <ScrollViewer MaxHeight="260">
+                        <ItemsControl ItemsSource="{Binding Current.GuildFilters}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
+                              <CheckBox Content="{Binding Name}"
+                                        IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                    </Border>
+                  </Popup>
+                </StackPanel>
+              </Border>
+
+              <Button x:Name="ComparatorInfoButton"
+                      Width="32" Height="32" Margin="0,0,0,6" Padding="0"
+                      Background="Transparent" BorderThickness="0"
+                      VerticalAlignment="Bottom"
+                      Click="ComparatorInfoButton_Click">
+                <TextBlock Classes="comparatorGlyph" Text="&#xF05A;" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Button>
+            </WrapPanel>
+          </Border>
+
+          <!-- Three Equal Cards (Chest log input | Comparison | Actions) -->
+          <Grid x:Name="ComparatorActionCards" Grid.Row="1"
+                ColumnDefinitions="1.1*,1.1*,0.95*" Margin="0,0,0,8"
+                IsEnabled="{Binding Current.IsNotBusy}">
+            <!-- Card 1: Chest log input -->
+            <Border x:Name="ComparatorInputCard" Grid.Column="0"
+                    Classes="comparatorCard" Margin="0,0,5,0">
+              <Grid RowDefinitions="Auto,65,Auto,40,40,Auto">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Classes="comparatorGlyph" Text="&#xF15C;" FontSize="16"
+                             Width="17" Margin="0,0,10,0" />
+                  <TextBlock Classes="comparatorTitle"
+                             Text="{Binding Text.ComparatorChestInput}" />
+                </StackPanel>
+                <TextBox x:Name="ComparatorChestText" Grid.Row="1"
+                         Margin="0,10,0,0" AcceptsReturn="True"
+                         TextWrapping="NoWrap"
+                         PlaceholderText="{Binding Text.ChestLogPlaceholder}"
+                         Text="{Binding ChestLogText, Mode=TwoWay}" />
+                <TextBlock Grid.Row="2" Margin="0,4,0,4"
+                           Text="{Binding Current.ComparatorLogCountSummary}"
+                           ToolTip.Tip="{Binding Current.ComparatorLogCountToolTip}"
+                           Foreground="{DynamicResource SolidColorBrush.Text.3}" />
+                <Grid Grid.Row="3" ColumnDefinitions="*,*" Margin="0,6,0,0">
+                  <Button Grid.Column="0" Classes="Warning" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Margin="0,0,5,0" Click="ComparatorLoadText_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="comparatorGlyph" Text="&#xF067;" FontSize="13" />
+                      <TextBlock Text="{Binding Text.LoadChestText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="1" Classes="Warning" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Margin="5,0,0,0" Click="ComparatorUploadChest_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="comparatorGlyph" Text="&#xF093;" FontSize="13" />
+                      <TextBlock Text="{Binding Text.UploadChestFiles}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+                <Button Grid.Row="4" Classes="Orange" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,8,0,0" Click="ComparatorAddLoot_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF022;" FontSize="13" />
+                    <TextBlock Text="{Binding Text.AddLootLogFiles}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Button Grid.Column="1" Classes="comparatorButton comparatorYellow"
-                        Margin="5,0,0,0" Click="ComparatorUploadChest_Click">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Classes="comparatorGlyph" Text="&#xF093;" Margin="0,0,8,0" />
-                    <TextBlock Text="{Binding Text.UploadChestFiles}" />
+                <TextBlock Grid.Row="5" Margin="0,6,0,0" FontSize="12"
+                           TextWrapping="Wrap" Text="{Binding Current.ErrorText}"
+                           IsVisible="{Binding Current.HasErrors}"
+                           Foreground="{DynamicResource SolidColorBrush.Accent.Red.2}" />
+              </Grid>
+            </Border>
+
+            <!-- Card 2: Comparison -->
+            <Border x:Name="ComparatorComparisonCard" Grid.Column="1"
+                    Classes="comparatorCard" Margin="5,0">
+              <Grid RowDefinitions="Auto,48,Auto,32,42,42">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Classes="comparatorGlyph" Text="&#xF24E;" FontSize="16"
+                             Width="17" Margin="0,0,10,0" />
+                  <TextBlock Classes="comparatorTitle"
+                             Text="{Binding Text.ComparatorComparison}" />
+                </StackPanel>
+                <Button x:Name="ComparatorCompareButton" Grid.Row="1"
+                        Classes="Primary" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,10,0,0" FontSize="15"
+                        IsEnabled="{Binding Current.CanCompare}"
+                        Click="ComparatorCompare_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF24E;" FontSize="15" />
+                    <TextBlock Text="{Binding Text.CompareLogs}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <TextBlock Grid.Row="2" Margin="0,12,0,5"
+                           Foreground="{DynamicResource SolidColorBrush.Text.2}"
+                           Text="{Binding Text.ComparatorSavedState}" />
+                <ComboBox x:Name="ComparatorStoredState" Grid.Row="3"
+                          HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Current.StoredStates}"
+                          SelectedItem="{Binding SelectedStoredState, Mode=TwoWay}"
+                          DisplayMemberBinding="{Binding Name}"
+                          VerticalContentAlignment="Center" />
+                <Button Grid.Row="4" Classes="Primary" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,10,0,0"
+                        IsEnabled="{Binding Current.CanLoadState}"
+                        Click="ComparatorLoadState_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF07C;" FontSize="14" />
+                    <TextBlock Text="{Binding Text.LoadComparatorState}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Row="5" Classes="Danger" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,10,0,0"
+                        IsEnabled="{Binding Current.CanDeleteState}"
+                        Click="ComparatorDeleteState_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF2ED;" FontSize="14" />
+                    <TextBlock Text="{Binding Text.DeleteComparatorState}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </Grid>
-              <Button Grid.Row="4" Classes="comparatorButton comparatorOrange"
-                      Margin="0,8,0,0" Click="ComparatorAddLoot_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF022;" Margin="0,0,8,0" />
-                  <TextBlock Text="{Binding Text.AddLootLogFiles}" />
-                </StackPanel>
-              </Button>
-              <TextBlock Grid.Row="5" Margin="0,6,0,0" FontSize="12"
-                         TextWrapping="Wrap" Text="{Binding Current.ErrorText}"
-                         IsVisible="{Binding Current.HasErrors}"
-                         Foreground="#FC6163" />
-            </Grid>
-          </Border>
+            </Border>
 
-          <Border x:Name="ComparatorComparisonCard" Grid.Column="1"
-                  Classes="comparatorCard" Margin="5,0">
-            <Grid RowDefinitions="Auto,48,Auto,32,42,42">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Classes="comparatorGlyph" Text="&#xF24E;" FontSize="17"
-                           Width="17" Margin="0,0,10,0" />
-                <TextBlock Classes="comparatorTitle"
-                           Text="{Binding Text.ComparatorComparison}" />
-              </StackPanel>
-              <Button x:Name="ComparatorCompareButton" Grid.Row="1"
-                      Classes="comparatorButton comparatorBlue"
-                      Margin="0,12,0,0" FontSize="16"
-                      IsEnabled="{Binding Current.CanCompare}"
-                      Click="ComparatorCompare_Click">
+            <!-- Card 3: Actions -->
+            <Border x:Name="ComparatorActionsCard" Grid.Column="2"
+                    Classes="comparatorCard" Margin="5,0,0,0">
+              <Grid RowDefinitions="Auto,42,42,Auto,42">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF24E;" Margin="0,0,9,0" />
-                  <TextBlock Text="{Binding Text.CompareLogs}" />
+                  <TextBlock Classes="comparatorGlyph" Text="&#xF0E7;" FontSize="16"
+                             Width="17" Margin="0,0,10,0" />
+                  <TextBlock Classes="comparatorTitle"
+                             Text="{Binding Text.ComparatorActions}" />
                 </StackPanel>
-              </Button>
-              <TextBlock Grid.Row="2" Margin="0,12,0,5"
-                         Foreground="#DDE3E9"
-                         Text="{Binding Text.ComparatorSavedState}" />
-              <ComboBox x:Name="ComparatorStoredState" Grid.Row="3"
-                        ItemsSource="{Binding Current.StoredStates}"
-                        SelectedItem="{Binding SelectedStoredState, Mode=TwoWay}"
-                        DisplayMemberBinding="{Binding Name}"
-                        VerticalContentAlignment="Center" />
-              <Button Grid.Row="4" Classes="comparatorButton comparatorBlue"
-                      Margin="0,10,0,0"
-                      IsEnabled="{Binding Current.CanLoadState}"
-                      Click="ComparatorLoadState_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF07C;" Margin="0,0,9,0" />
-                  <TextBlock Text="{Binding Text.LoadComparatorState}" />
-                </StackPanel>
-              </Button>
-              <Button Grid.Row="5" Classes="comparatorButton comparatorRed"
-                      Margin="0,10,0,0"
-                      IsEnabled="{Binding Current.CanDeleteState}"
-                      Click="ComparatorDeleteState_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF2ED;" Margin="0,0,9,0" />
-                  <TextBlock Text="{Binding Text.DeleteComparatorState}" />
-                </StackPanel>
-              </Button>
-            </Grid>
-          </Border>
+                <Button Grid.Row="1" Classes="Danger" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,10,0,0" Click="ComparatorClearChest_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF2ED;" FontSize="14" />
+                    <TextBlock Text="{Binding Text.DeleteChestLogs}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Row="2" Classes="Danger" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,10,0,0" Click="ComparatorClearLoot_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF2ED;" FontSize="14" />
+                    <TextBlock Text="{Binding Text.DeleteAllLogs}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Border Grid.Row="3" Height="1" Margin="0,14,0,4"
+                        Background="{DynamicResource SolidColorBrush.Background.4}" />
+                <Button x:Name="ComparatorSaveStateButton" Grid.Row="4"
+                        Classes="Neutral" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Margin="0,10,0,0"
+                        IsEnabled="{Binding Current.CanSaveState}"
+                        Click="ComparatorSaveState_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <TextBlock Classes="comparatorGlyph" Text="&#xF0C7;" FontSize="14" />
+                    <TextBlock Text="{Binding Text.SaveComparatorState}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Border>
+          </Grid>
 
-          <Border x:Name="ComparatorActionsCard" Grid.Column="2"
-                  Classes="comparatorCard" Margin="5,0,0,0">
-            <Grid RowDefinitions="Auto,42,42,Auto,42">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Classes="comparatorGlyph" Text="&#xF0E7;" FontSize="17"
-                           Width="17" Margin="0,0,10,0" />
-                <TextBlock Classes="comparatorTitle"
-                           Text="{Binding Text.ComparatorActions}" />
-              </StackPanel>
-              <Button Grid.Row="1" Classes="comparatorButton comparatorRed"
-                      Margin="0,12,0,0" Click="ComparatorClearChest_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF2ED;" Margin="0,0,9,0" />
-                  <TextBlock Text="{Binding Text.DeleteChestLogs}" />
-                </StackPanel>
-              </Button>
-              <Button Grid.Row="2" Classes="comparatorButton comparatorRed"
-                      Margin="0,10,0,0" Click="ComparatorClearLoot_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF2ED;" Margin="0,0,9,0" />
-                  <TextBlock Text="{Binding Text.DeleteAllLogs}" />
-                </StackPanel>
-              </Button>
-              <Separator Grid.Row="3" Margin="0,14,0,4"
-                         Background="#101215" />
-              <Button x:Name="ComparatorSaveStateButton" Grid.Row="4"
-                      Classes="comparatorButton comparatorNeutral"
-                      Margin="0,10,0,0"
-                      IsEnabled="{Binding Current.CanSaveState}"
-                      Click="ComparatorSaveState_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Classes="comparatorGlyph" Text="&#xF0C7;" Margin="0,0,9,0" />
-                  <TextBlock Text="{Binding Text.SaveComparatorState}" />
-                </StackPanel>
-              </Button>
-            </Grid>
-          </Border>
+          <ScrollViewer x:Name="ComparatorResults" Grid.Row="3"
+                        Background="Transparent"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Visible">
+            <repeater:ItemsRepeater x:Name="ComparatorPlayerRepeater"
+                                    ItemsSource="{Binding Current.VisiblePlayers}"
+                                    ItemTemplate="{StaticResource ComparatorPlayerTemplate}"
+                                    HorizontalCacheLength="0"
+                                    VerticalCacheLength="1">
+              <repeater:ItemsRepeater.Layout>
+                <layout:WrapLayout Orientation="Horizontal" />
+              </repeater:ItemsRepeater.Layout>
+            </repeater:ItemsRepeater>
+          </ScrollViewer>
         </Grid>
+      </TabItem>
+    </TabControl>
 
-        <ScrollViewer x:Name="ComparatorResults" Grid.Row="3"
-                      Background="Transparent"
-                      HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Visible">
-          <repeater:ItemsRepeater x:Name="ComparatorPlayerRepeater"
-                                  ItemsSource="{Binding Current.VisiblePlayers}"
-                                  ItemTemplate="{StaticResource ComparatorPlayerTemplate}"
-                                  HorizontalCacheLength="0"
-                                  VerticalCacheLength="1">
-            <repeater:ItemsRepeater.Layout>
-              <layout:WrapLayout Orientation="Horizontal" />
-            </repeater:ItemsRepeater.Layout>
-          </repeater:ItemsRepeater>
-        </ScrollViewer>
-      </Grid>
-    </TabItem>
-  </TabControl>
+    <ScrollViewer x:Name="ComparatorInfoOverlay"
+                  Margin="0,70,0,0"
+                  Background="{DynamicResource SolidColorBrush.Background.2}"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto"
+                  IsVisible="{Binding IsComparatorInfoVisible}">
+      <StackPanel Margin="10,0">
+        <TextBlock Classes="infoHeader" Text="{Binding Text.InfoChestHeader}" />
+        <ItemsControl ItemsSource="{Binding Text.InfoChestDescriptions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                         FontSize="16" TextWrapping="Wrap" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Image Margin="0,10" MaxWidth="1000" HorizontalAlignment="Left"
+               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loggingcomparator_description01.jpg" />
 
-  <ScrollViewer x:Name="ComparatorInfoOverlay"
-                Margin="0,70,0,0"
-                Background="#1A1D21"
-                HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto"
-                IsVisible="{Binding IsComparatorInfoVisible}">
-    <StackPanel Margin="10,0">
-      <TextBlock Classes="infoHeader" Text="{Binding Text.InfoChestHeader}" />
-      <ItemsControl ItemsSource="{Binding Text.InfoChestDescriptions}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding}" Foreground="#E9EDF1"
-                       FontSize="16" TextWrapping="Wrap" />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <Image Margin="0,10" MaxWidth="1000" HorizontalAlignment="Left"
-             Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loggingcomparator_description01.jpg" />
+        <TextBlock Classes="infoHeader" Text="{Binding Text.InfoColorHeader}" />
+        <Image Width="50" Height="50" HorizontalAlignment="Left"
+               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_gray.png" />
+        <TextBlock Text="{Binding Text.InfoColorDescriptions[0]}"
+                   Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" TextWrapping="Wrap"
+                   Margin="0,0,0,20" />
+        <Image Width="50" Height="50" HorizontalAlignment="Left"
+               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_green.png" />
+        <TextBlock Text="{Binding Text.InfoColorDescriptions[1]}"
+                   Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" TextWrapping="Wrap"
+                   Margin="0,0,0,20" />
+        <Image Width="50" Height="50" HorizontalAlignment="Left"
+               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_blue.png" />
+        <TextBlock Text="{Binding Text.InfoColorDescriptions[2]}"
+                   Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" TextWrapping="Wrap"
+                   Margin="0,0,0,20" />
+        <Image Width="50" Height="50" HorizontalAlignment="Left"
+               Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_red.png" />
+        <TextBlock Text="{Binding Text.InfoColorDescriptions[3]}"
+                   Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" TextWrapping="Wrap"
+                   Margin="0,0,0,20" />
 
-      <TextBlock Classes="infoHeader" Text="{Binding Text.InfoColorHeader}" />
-      <Image Width="50" Height="50" HorizontalAlignment="Left"
-             Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_gray.png" />
-      <TextBlock Text="{Binding Text.InfoColorDescriptions[0]}"
-                 Foreground="#E9EDF1" FontSize="16" TextWrapping="Wrap"
-                 Margin="0,0,0,20" />
-      <Image Width="50" Height="50" HorizontalAlignment="Left"
-             Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_green.png" />
-      <TextBlock Text="{Binding Text.InfoColorDescriptions[1]}"
-                 Foreground="#E9EDF1" FontSize="16" TextWrapping="Wrap"
-                 Margin="0,0,0,20" />
-      <Image Width="50" Height="50" HorizontalAlignment="Left"
-             Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_blue.png" />
-      <TextBlock Text="{Binding Text.InfoColorDescriptions[2]}"
-                 Foreground="#E9EDF1" FontSize="16" TextWrapping="Wrap"
-                 Margin="0,0,0,20" />
-      <Image Width="50" Height="50" HorizontalAlignment="Left"
-             Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/loot_cpmparator_slot_red.png" />
-      <TextBlock Text="{Binding Text.InfoColorDescriptions[3]}"
-                 Foreground="#E9EDF1" FontSize="16" TextWrapping="Wrap"
-                 Margin="0,0,0,20" />
-
-      <TextBlock Classes="infoHeader" Text="{Binding Text.InfoLootLogHeader}" />
-      <TextBlock Text="{Binding Text.InfoLootLogDescription}"
-                 Foreground="#E9EDF1" FontSize="16" TextWrapping="Wrap"
-                 Margin="0,0,0,20" />
-    </StackPanel>
-  </ScrollViewer>
+        <TextBlock Classes="infoHeader" Text="{Binding Text.InfoLootLogHeader}" />
+        <TextBlock Text="{Binding Text.InfoLootLogDescription}"
+                   Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" TextWrapping="Wrap"
+                   Margin="0,0,0,20" />
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </UserControl>

@@ -215,6 +215,9 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
     public string ResetText => T("RESET");
     public string CategoryText => T("SHOP_CATEGORY");
     public string SubCategoryText => T("SHOP_SUB_CATEGORY");
+    public string SubCategory1Text => $"{T("SHOP_SUB_CATEGORY")} 1";
+    public string SubCategory2Text => $"{T("SHOP_SUB_CATEGORY")} 2";
+    public string SubCategory3Text => $"{T("SHOP_SUB_CATEGORY")} 3";
     public string TierText => T("TIER");
     public string LevelText => T("LEVEL");
     public string ShowOnlyAlertsText => T("SHOW_ONLY_ITEMS_WITH_ALERT_ON");
