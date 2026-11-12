@@ -379,6 +379,7 @@
                   <TextBlock Grid.Row="0" Classes="GatherCardTitle" Text="{Binding Translations.ResourceValueByType}" />
                   <lvc:PieChart x:Name="GatheringValueByTypePieChart"
                                 Grid.Row="1"
+                                AnimationsSpeed="0:0:0"
                                 Series="{Binding ResourceValueByTypeSeries}"
                                 LegendPosition="Right"
                                 LegendTextPaint="{Binding ChartLegendTextPaint}"
@@ -415,6 +416,7 @@
                   </ItemsControl>
                   <lvc:CartesianChart x:Name="GatheringActivityChart"
                                       Grid.Row="2"
+                                      AnimationsSpeed="0:0:0"
                                       Series="{Binding ActivitySeries}"
                                       XAxes="{Binding ActivityXAxes}"
                                       LegendPosition="Hidden"
@@ -428,6 +430,7 @@
                   <TextBlock Grid.Row="0" Classes="GatherCardTitle" Text="{Binding Translations.GatheringActivityByLocation}" />
                   <lvc:PieChart x:Name="GatheringActivityByLocationPieChart"
                                 Grid.Row="1"
+                                AnimationsSpeed="0:0:0"
                                 Series="{Binding ActivityByLocationSeries}"
                                 LegendPosition="Right"
                                 LegendTextPaint="{Binding ChartLegendTextPaint}"

@@ -307,6 +307,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <lvc:CartesianChart Grid.Row="2" Series="{Binding DashboardHistorySeries}" XAxes="{Binding DashboardHistoryXAxes}"
+                              AnimationsSpeed="0:0:0"
                               TooltipPosition="Center" FindingStrategy="ExactMatchTakeClosest"
                               LegendPosition="Hidden" Background="Transparent" />
         </Grid>

@@ -469,6 +469,10 @@ internal sealed class DashboardMobRowViewModel : INotifyPropertyChanged
     public IReadOnlyList<DashboardMobDetail> CombatStats { get; }
     public IReadOnlyList<DashboardMobDetail> AggroStats { get; }
     public IReadOnlyList<DashboardMobDetail> SpawnStats { get; }
+    public IReadOnlyList<DashboardMobDetail> VisibleOverviewStats => _isExpanded ? OverviewStats : Array.Empty<DashboardMobDetail>();
+    public IReadOnlyList<DashboardMobDetail> VisibleCombatStats => _isExpanded ? CombatStats : Array.Empty<DashboardMobDetail>();
+    public IReadOnlyList<DashboardMobDetail> VisibleAggroStats => _isExpanded ? AggroStats : Array.Empty<DashboardMobDetail>();
+    public IReadOnlyList<DashboardMobDetail> VisibleSpawnStats => _isExpanded ? SpawnStats : Array.Empty<DashboardMobDetail>();
     public ICommand ToggleExpandCommand { get; }
 
     public bool IsExpanded
@@ -484,10 +488,16 @@ internal sealed class DashboardMobRowViewModel : INotifyPropertyChanged
             _isExpanded = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ExpandGlyph)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ExpandChevronGlyph)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VisibleOverviewStats)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VisibleCombatStats)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VisibleAggroStats)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(VisibleSpawnStats)));
         }
     }
 
     public string ExpandGlyph => IsExpanded ? "▾" : "▸";
+    public string ExpandChevronGlyph => IsExpanded ? "\uF077" : "\uF078";
 }
 
 internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposable
@@ -572,6 +582,11 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     private string _totalFameByContentText = "0";
     private string _totalSilverByContentText = "0";
     private Axis[] _historyXAxes = [new Axis { Labels = Array.Empty<string>() }];
+    private string? _lastHistoryChartFingerprint;
+    private string? _lastVisibleMobsFingerprint;
+    private string? _lastMobTypeFiltersFingerprint;
+    private string? _lastMobFactionFiltersFingerprint;
+    private IReadOnlyList<DashboardMobRowViewModel> _visibleMobs = Array.Empty<DashboardMobRowViewModel>();
 
     // Loot KPIs
     private string _lootTotalValueText = "0";
@@ -750,7 +765,17 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
     public ObservableCollection<DashboardMobFilter> MobTypeCategoryFilters { get; } = [];
     public ObservableCollection<DashboardMobFilter> MobFactionFilters { get; } = [];
-    public ObservableCollection<DashboardMobRowViewModel> VisibleMobs { get; } = [];
+    public IReadOnlyList<DashboardMobRowViewModel> VisibleMobs
+    {
+        get => _visibleMobs;
+        private set
+        {
+            if (SetField(ref _visibleMobs, value))
+            {
+                OnPropertyChanged(nameof(HasVisibleMobs));
+            }
+        }
+    }
 
     public ICommand ResetSessionCommand => _resetSessionCommand;
     public ICommand DeleteSessionCommand => _deleteSessionCommand;
@@ -1425,6 +1450,14 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
     private void UpdateHistoryChart(DashboardSessionStatisticsSnapshot snapshot)
     {
+        var fingerprint = BuildHistoryChartFingerprint(snapshot);
+        if (string.Equals(_lastHistoryChartFingerprint, fingerprint, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastHistoryChartFingerprint = fingerprint;
+
         var labels = snapshot.Buckets.Select(b => b.Label).ToArray();
         HistoryXAxes =
         [
@@ -1452,6 +1485,33 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                 GeometryStroke = new SolidColorPaint(color, 2)
             });
         }
+    }
+
+    private string BuildHistoryChartFingerprint(DashboardSessionStatisticsSnapshot snapshot)
+    {
+        var sb = new System.Text.StringBuilder(256);
+        sb.Append(snapshot.Buckets.Count).Append('|');
+        foreach (var bucket in snapshot.Buckets)
+        {
+            sb.Append(bucket.Label).Append('\x1F');
+        }
+
+        sb.Append('|').Append(snapshot.Series.Count).Append('|');
+        foreach (var series in snapshot.Series)
+        {
+            var filter = ChartSeriesFilters.FirstOrDefault(x => x.ValueType == series.ValueType);
+            sb.Append(series.ValueType).Append(':')
+              .Append(filter?.DisplayName ?? string.Empty).Append(':')
+              .Append(filter?.ColorHex ?? "#3498DB").Append(':');
+            foreach (var value in series.Values)
+            {
+                sb.Append(BitConverter.DoubleToInt64Bits(value)).Append(',');
+            }
+
+            sb.Append(';');
+        }
+
+        return sb.ToString();
     }
 
     private void UpdateLootTab(DashboardLootSnapshot? loot, CultureInfo culture)
@@ -1678,8 +1738,8 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             OnPropertyChanged(nameof(TotalMobsKilledPerHourInline));
             TotalMobsKilledDeltaText = "→ 0 (0.0%)";
             MobCountText = "0 / 0";
-            VisibleMobs.Clear();
-            OnPropertyChanged(nameof(HasVisibleMobs));
+            _lastVisibleMobsFingerprint = null;
+            VisibleMobs = Array.Empty<DashboardMobRowViewModel>();
             return;
         }
 
@@ -1698,13 +1758,25 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         _suppressSelectionCallbacks = true;
         try
         {
-            ReplaceCollection(MobTypeCategoryFilters, mobs.MobTypeCategoryFilters);
+            var typeFiltersFingerprint = BuildMobFilterFingerprint(mobs.MobTypeCategoryFilters);
+            if (!string.Equals(_lastMobTypeFiltersFingerprint, typeFiltersFingerprint, StringComparison.Ordinal))
+            {
+                _lastMobTypeFiltersFingerprint = typeFiltersFingerprint;
+                ReplaceCollection(MobTypeCategoryFilters, mobs.MobTypeCategoryFilters);
+            }
+
             var selectedType = MobTypeCategoryFilters.FirstOrDefault(x =>
                 string.Equals(x.Value, mobs.SelectedMobTypeCategory, StringComparison.OrdinalIgnoreCase))
                 ?? MobTypeCategoryFilters.FirstOrDefault();
             SetField(ref _selectedMobTypeCategory, selectedType, nameof(SelectedMobTypeCategory));
 
-            ReplaceCollection(MobFactionFilters, mobs.FactionFilters);
+            var factionFiltersFingerprint = BuildMobFilterFingerprint(mobs.FactionFilters);
+            if (!string.Equals(_lastMobFactionFiltersFingerprint, factionFiltersFingerprint, StringComparison.Ordinal))
+            {
+                _lastMobFactionFiltersFingerprint = factionFiltersFingerprint;
+                ReplaceCollection(MobFactionFilters, mobs.FactionFilters);
+            }
+
             var selectedFaction = MobFactionFilters.FirstOrDefault(x =>
                 string.Equals(x.Value, mobs.SelectedFaction, StringComparison.OrdinalIgnoreCase))
                 ?? MobFactionFilters.FirstOrDefault();
@@ -1715,9 +1787,66 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             _suppressSelectionCallbacks = false;
         }
 
-        ReplaceCollection(VisibleMobs, mobs.VisibleMobs.Select(x =>
-            new DashboardMobRowViewModel(x, culture, ResolveMobAvatar(x.UniqueName, x.FactionDisplay))));
-        OnPropertyChanged(nameof(HasVisibleMobs));
+        var visibleMobsFingerprint = BuildVisibleMobsFingerprint(mobs.VisibleMobs, culture);
+        if (string.Equals(_lastVisibleMobsFingerprint, visibleMobsFingerprint, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastVisibleMobsFingerprint = visibleMobsFingerprint;
+
+        HashSet<string>? expandedUniqueNames = null;
+        foreach (var existing in _visibleMobs)
+        {
+            if (existing.IsExpanded)
+            {
+                expandedUniqueNames ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                expandedUniqueNames.Add(existing.UniqueName);
+            }
+        }
+
+        var rows = new DashboardMobRowViewModel[mobs.VisibleMobs.Count];
+        for (var i = 0; i < mobs.VisibleMobs.Count; i++)
+        {
+            var item = mobs.VisibleMobs[i];
+            var row = new DashboardMobRowViewModel(item, culture, ResolveMobAvatar(item.UniqueName, item.FactionDisplay));
+            if (expandedUniqueNames is not null && expandedUniqueNames.Contains(item.UniqueName))
+            {
+                row.IsExpanded = true;
+            }
+
+            rows[i] = row;
+        }
+
+        VisibleMobs = rows;
+    }
+
+    private static string BuildMobFilterFingerprint(IReadOnlyList<DashboardMobFilter> filters)
+    {
+        var sb = new System.Text.StringBuilder(filters.Count * 16);
+        foreach (var filter in filters)
+        {
+            sb.Append(filter.Value).Append('=').Append(filter.Name).Append('\x1F');
+        }
+
+        return sb.ToString();
+    }
+
+    private static string BuildVisibleMobsFingerprint(IReadOnlyList<DashboardMobItem> items, CultureInfo culture)
+    {
+        var hash = new HashCode();
+        hash.Add(items.Count);
+        hash.Add(culture.Name, StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            hash.Add(item.UniqueName, StringComparer.Ordinal);
+            hash.Add(item.MobName, StringComparer.Ordinal);
+            hash.Add(item.Kills);
+            hash.Add(BitConverter.DoubleToInt64Bits(item.KillsPerHour));
+            hash.Add(item.FirstAttackedDisplay, StringComparer.Ordinal);
+        }
+
+        return $"{items.Count}:{culture.Name}:{hash.ToHashCode()}";
     }
 
     private static IImage? ResolveMobAvatar(string? uniqueName, string? faction)

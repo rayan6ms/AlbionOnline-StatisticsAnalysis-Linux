@@ -372,6 +372,9 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
     private GatheringSessionFilterItem? _selectedSessionFilter;
     private GatheringChartValueOptionItem _selectedChartValueType;
     private Axis[] _activityXAxes = [new Axis { Labels = Array.Empty<string>() }];
+    private string? _lastResourceValuePieFingerprint;
+    private string? _lastActivityLineFingerprint;
+    private string? _lastActivityLocationPieFingerprint;
 
     // Summary KPIs
     private string _totalValueText = "0";
@@ -1058,7 +1061,85 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
     private void UpdateCharts(GatheringSessionStatisticsSnapshot snapshot)
     {
         // Pie 1: Resource Value by Type
-        ResourceValueByTypeSeries.Clear();
+        var valuePieFingerprint = BuildResourceValuePieFingerprint(snapshot);
+        if (!string.Equals(_lastResourceValuePieFingerprint, valuePieFingerprint, StringComparison.Ordinal))
+        {
+            _lastResourceValuePieFingerprint = valuePieFingerprint;
+            ResourceValueByTypeSeries.Clear();
+            foreach (var summary in snapshot.Overview.ResourceTypeSummaries)
+            {
+                if (summary.Value <= 0)
+                {
+                    continue;
+                }
+
+                ResourceValueByTypeSeries.Add(new PieSeries<double>
+                {
+                    Name = TranslateResourceType(summary.ResourceType),
+                    Values = [summary.Value],
+                    Fill = new SolidColorPaint(SKColor.Parse(ResolveResourceColor(summary.ResourceType)))
+                });
+            }
+        }
+
+        // Line Chart: Gathering Activity Over Time
+        var activityLineFingerprint = BuildActivityLineFingerprint(snapshot);
+        if (!string.Equals(_lastActivityLineFingerprint, activityLineFingerprint, StringComparison.Ordinal))
+        {
+            _lastActivityLineFingerprint = activityLineFingerprint;
+            ActivityXAxes =
+            [
+                new Axis
+                {
+                    Labels = snapshot.Buckets.Select(b => b.Label).ToArray(),
+                    LabelsPaint = new SolidColorPaint(SKColor.Parse("#A9B5C1")),
+                    TextSize = 11
+                }
+            ];
+
+            ActivitySeries.Clear();
+            foreach (var series in snapshot.Series)
+            {
+                var color = SKColor.Parse(ResolveResourceColor(series.ResourceType));
+                ActivitySeries.Add(new LineSeries<double>
+                {
+                    Name = TranslateResourceType(series.ResourceType),
+                    Values = series.Values.ToArray(),
+                    Fill = null,
+                    GeometrySize = 4,
+                    Stroke = new SolidColorPaint(color, 2),
+                    GeometryStroke = new SolidColorPaint(color, 2)
+                });
+            }
+        }
+
+        // Pie 2: Gathering Activity by Location
+        var locationPieFingerprint = BuildActivityLocationPieFingerprint(snapshot);
+        if (!string.Equals(_lastActivityLocationPieFingerprint, locationPieFingerprint, StringComparison.Ordinal))
+        {
+            _lastActivityLocationPieFingerprint = locationPieFingerprint;
+            ActivityByLocationSeries.Clear();
+            foreach (var loc in snapshot.Overview.LocationSummaries)
+            {
+                if (loc.TotalValue <= 0)
+                {
+                    continue;
+                }
+
+                var hex = LocationPalette[Math.Clamp(loc.PaletteIndex, 0, LocationPalette.Length - 1)];
+                ActivityByLocationSeries.Add(new PieSeries<double>
+                {
+                    Name = loc.Name,
+                    Values = [loc.TotalValue],
+                    Fill = new SolidColorPaint(SKColor.Parse(hex))
+                });
+            }
+        }
+    }
+
+    private string BuildResourceValuePieFingerprint(GatheringSessionStatisticsSnapshot snapshot)
+    {
+        var sb = new System.Text.StringBuilder(128);
         foreach (var summary in snapshot.Overview.ResourceTypeSummaries)
         {
             if (summary.Value <= 0)
@@ -1066,42 +1147,42 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 continue;
             }
 
-            ResourceValueByTypeSeries.Add(new PieSeries<double>
-            {
-                Name = TranslateResourceType(summary.ResourceType),
-                Values = [summary.Value],
-                Fill = new SolidColorPaint(SKColor.Parse(ResolveResourceColor(summary.ResourceType)))
-            });
+            sb.Append((int)summary.ResourceType).Append(':')
+              .Append(TranslateResourceType(summary.ResourceType)).Append(':')
+              .Append(BitConverter.DoubleToInt64Bits(summary.Value)).Append(';');
         }
 
-        // Line Chart: Gathering Activity Over Time
-        ActivityXAxes =
-        [
-            new Axis
-            {
-                Labels = snapshot.Buckets.Select(b => b.Label).ToArray(),
-                LabelsPaint = new SolidColorPaint(SKColor.Parse("#A9B5C1")),
-                TextSize = 11
-            }
-        ];
+        return sb.ToString();
+    }
 
-        ActivitySeries.Clear();
+    private string BuildActivityLineFingerprint(GatheringSessionStatisticsSnapshot snapshot)
+    {
+        var sb = new System.Text.StringBuilder(256);
+        sb.Append(snapshot.Buckets.Count).Append('|');
+        foreach (var bucket in snapshot.Buckets)
+        {
+            sb.Append(bucket.Label).Append('\x1F');
+        }
+
+        sb.Append('|').Append(snapshot.Series.Count).Append('|');
         foreach (var series in snapshot.Series)
         {
-            var color = SKColor.Parse(ResolveResourceColor(series.ResourceType));
-            ActivitySeries.Add(new LineSeries<double>
+            sb.Append((int)series.ResourceType).Append(':')
+              .Append(TranslateResourceType(series.ResourceType)).Append(':');
+            foreach (var value in series.Values)
             {
-                Name = TranslateResourceType(series.ResourceType),
-                Values = series.Values.ToArray(),
-                Fill = null,
-                GeometrySize = 4,
-                Stroke = new SolidColorPaint(color, 2),
-                GeometryStroke = new SolidColorPaint(color, 2)
-            });
+                sb.Append(BitConverter.DoubleToInt64Bits(value)).Append(',');
+            }
+
+            sb.Append(';');
         }
 
-        // Pie 2: Gathering Activity by Location
-        ActivityByLocationSeries.Clear();
+        return sb.ToString();
+    }
+
+    private static string BuildActivityLocationPieFingerprint(GatheringSessionStatisticsSnapshot snapshot)
+    {
+        var sb = new System.Text.StringBuilder(128);
         foreach (var loc in snapshot.Overview.LocationSummaries)
         {
             if (loc.TotalValue <= 0)
@@ -1109,14 +1190,12 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 continue;
             }
 
-            var hex = LocationPalette[Math.Clamp(loc.PaletteIndex, 0, LocationPalette.Length - 1)];
-            ActivityByLocationSeries.Add(new PieSeries<double>
-            {
-                Name = loc.Name,
-                Values = [loc.TotalValue],
-                Fill = new SolidColorPaint(SKColor.Parse(hex))
-            });
+            sb.Append(loc.Name).Append(':')
+              .Append(loc.PaletteIndex).Append(':')
+              .Append(BitConverter.DoubleToInt64Bits(loc.TotalValue)).Append(';');
         }
+
+        return sb.ToString();
     }
 
     private void UpdateTables(GatheringSessionStatisticsSnapshot snapshot, CultureInfo culture)

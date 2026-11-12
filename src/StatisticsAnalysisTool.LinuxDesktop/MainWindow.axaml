@@ -84,18 +84,45 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.WindowButton">
-      <Setter Property="Width" Value="28" />
+      <Setter Property="Width" Value="30" />
       <Setter Property="Height" Value="28" />
       <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Foreground" Value="#F3F6F8" />
-      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.WindowButton:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Background" Value="#252D34" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Foreground" Value="#A2AFBA" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.WindowCloseButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#C43B4B" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.StatsDropDownToggle">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.StatsDropDownToggle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#252D34" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
     <Style Selector="TabControl.MainTabs">
       <Setter Property="TabStripPlacement" Value="Left" />
@@ -155,48 +182,63 @@
       <Setter Property="Margin" Value="0" />
       <Setter Property="FontSize" Value="16" />
       <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid Margin="0,2" Background="Transparent" ColumnDefinitions="14,42,*">
-            <StackPanel Grid.Column="0" Width="14" VerticalAlignment="Center">
+          <Border x:Name="NavRowBorder"
+                  Height="36"
+                  Margin="4,1"
+                  CornerRadius="6"
+                  Background="Transparent">
+            <Grid ColumnDefinitions="10,36,*">
               <Border x:Name="SelectedPipe"
+                      Grid.Column="0"
                       IsVisible="False"
                       Background="#2389C8"
-                      Width="2"
-                      Height="20"
+                      Width="3"
+                      Height="18"
+                      CornerRadius="1.5"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center"
-                      Margin="8,0,0,0" />
-            </StackPanel>
-            <Image x:Name="HeaderIcon"
-                   Grid.Column="1"
-                   Source="{TemplateBinding Tag}"
-                   Width="24"
-                   Height="24"
-                   IsVisible="{Binding IsNavigationMenuClosed}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-            <TextBlock x:Name="HeaderText"
-                       Grid.Column="1"
-                       Grid.ColumnSpan="2"
-                       Text="{TemplateBinding Header}"
-                       IsVisible="{Binding IsNavigationMenuOpen}"
-                       Foreground="{TemplateBinding Foreground}"
-                       FontSize="15"
-                       FontWeight="Normal"
-                       Height="38"
-                       VerticalAlignment="Center"
-                       Margin="8,10,0,0"
-                       TextWrapping="NoWrap" />
-          </Grid>
+                      Margin="4,0,0,0" />
+              <Image x:Name="HeaderIcon"
+                     Grid.Column="1"
+                     Source="{TemplateBinding Tag}"
+                     Width="22"
+                     Height="22"
+                     IsVisible="{Binding IsNavigationMenuClosed}"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+              <TextBlock x:Name="HeaderText"
+                         Grid.Column="1"
+                         Grid.ColumnSpan="2"
+                         Text="{TemplateBinding Header}"
+                         IsVisible="{Binding IsNavigationMenuOpen}"
+                         Foreground="{TemplateBinding Foreground}"
+                         FontSize="15"
+                         FontWeight="Normal"
+                         VerticalAlignment="Center"
+                         Margin="6,0,8,0"
+                         TextWrapping="NoWrap" />
+            </Grid>
+          </Border>
         </ControlTemplate>
       </Setter>
     </Style>
     <Style Selector="TabControl.MainTabs > TabItem:pointerover">
       <Setter Property="Foreground" Value="#C8D1D9" />
     </Style>
+    <Style Selector="TabControl.MainTabs > TabItem:pointerover /template/ Border#NavRowBorder">
+      <Setter Property="Background" Value="#252D34" />
+    </Style>
     <Style Selector="TabControl.MainTabs > TabItem:selected">
       <Setter Property="Foreground" Value="#F3F6F8" />
+    </Style>
+    <Style Selector="TabControl.MainTabs > TabItem:selected /template/ Border#NavRowBorder">
+      <Setter Property="Background" Value="#1E252C" />
+    </Style>
+    <Style Selector="TabControl.MainTabs > TabItem:selected:pointerover /template/ Border#NavRowBorder">
+      <Setter Property="Background" Value="#28313A" />
     </Style>
     <Style Selector="TabControl.MainTabs > TabItem:selected /template/ Border#SelectedPipe">
       <Setter Property="IsVisible" Value="True" />
@@ -249,18 +291,22 @@
       <Setter Property="Margin" Value="5" />
     </Style>
     <Style Selector="Button.FooterLink">
-      <Setter Property="Width" Value="22" />
-      <Setter Property="Height" Value="22" />
-      <Setter Property="Margin" Value="5,0" />
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Margin" Value="2,0" />
       <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Button.FooterLink:pointerover">
-      <Setter Property="Background" Value="Transparent" />
+    <Style Selector="Button.FooterLink:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#252D34" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
       <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
     <Style Selector="CheckBox">
@@ -361,8 +407,7 @@
     <Border Classes="TopBar"
             Height="90"
             VerticalAlignment="Top"
-            PointerPressed="Header_PointerPressed"
-            ToolTip.Tip="{Binding DiagnosticSummary}">
+            PointerPressed="Header_PointerPressed">
       <Grid>
         <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/sat-icon.png"
                Width="35"
@@ -370,7 +415,7 @@
                Margin="5,4,0,0"
                HorizontalAlignment="Left"
                VerticalAlignment="Top" />
-        <StackPanel Margin="42,0,280,0"
+        <StackPanel Margin="42,0,295,0"
                     Height="38"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top"
@@ -380,7 +425,7 @@
                      VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Margin="10,38,280,0"
+        <StackPanel Margin="10,38,295,0"
                     Height="20"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top"
@@ -422,20 +467,17 @@
         </StackPanel>
 
         <!-- Center stats dropdown chevron matching WPF MainWindow.xaml -->
-        <Button Width="28"
-                Height="18"
-                Padding="0"
-                Background="Transparent"
-                BorderThickness="0"
+        <Button x:Name="StatsDropDownToggleButton"
+                Classes="StatsDropDownToggle"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
                 Margin="0,0,0,2"
                 Command="{Binding ToggleStatsDropDownCommand}"
                 AutomationProperties.Name="Toggle session stats bar">
-          <TextBlock Text="&#xF103;"
+          <TextBlock Text="{Binding StatsDropDownChevronGlyph}"
                      FontFamily="{StaticResource FontAwesomeSolid}"
                      FontSize="10"
-                     Foreground="#F3F6F8"
+                     Foreground="{Binding $parent[Button].Foreground}"
                      HorizontalAlignment="Center"
                      VerticalAlignment="Center" />
         </Button>
@@ -449,11 +491,14 @@
                    FontSize="12"
                    FontWeight="Bold" />
 
-        <StackPanel Margin="0,4,90,0"
+        <StackPanel x:Name="TopBarStatusPanel"
+                    Margin="0,4,108,0"
                     MinWidth="170"
                     Height="82"
                     HorizontalAlignment="Right"
-                    VerticalAlignment="Top">
+                    VerticalAlignment="Top"
+                    Background="Transparent"
+                    ToolTip.Tip="{Binding DiagnosticSummary}">
           <TextBlock Classes="StatusTitle" Text="{Binding Translations.Status}" />
           <StackPanel Height="14" Orientation="Horizontal">
             <Ellipse Width="8" Height="8" Margin="0,3,5,0" Fill="{Binding InGameStatusBrush}" />
@@ -473,26 +518,47 @@
           </StackPanel>
         </StackPanel>
 
-        <Button Classes="WindowButton"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Content="×"
-                AutomationProperties.Name="Close"
-                Click="CloseButton_Click" />
-        <Button Classes="WindowButton"
-                Margin="0,0,28,0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Content="□"
-                AutomationProperties.Name="Maximize or restore"
-                Click="MaximizeButton_Click" />
-        <Button Classes="WindowButton"
-                Margin="0,0,58,0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Content="—"
-                AutomationProperties.Name="Minimize"
-                Click="MinimizeButton_Click" />
+        <StackPanel Orientation="Horizontal"
+                    Spacing="2"
+                    Margin="0,4,6,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top">
+          <Button Classes="WindowButton"
+                  AutomationProperties.Name="Minimize"
+                  Click="MinimizeButton_Click">
+            <Path Data="M 0,5 H 10"
+                  Width="10"
+                  Height="10"
+                  Stroke="{Binding $parent[Button].Foreground}"
+                  StrokeThickness="1.35"
+                  StrokeLineCap="Round"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Button>
+          <Button Classes="WindowButton"
+                  AutomationProperties.Name="Maximize or restore"
+                  Click="MaximizeButton_Click">
+            <Path Data="M 0.8,0.8 H 9.2 V 9.2 H 0.8 Z"
+                  Width="10"
+                  Height="10"
+                  Stroke="{Binding $parent[Button].Foreground}"
+                  StrokeThickness="1.3"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Button>
+          <Button Classes="WindowButton WindowCloseButton"
+                  AutomationProperties.Name="Close"
+                  Click="CloseButton_Click">
+            <Path Data="M 1,1 L 9,9 M 9,1 L 1,9"
+                  Width="10"
+                  Height="10"
+                  Stroke="{Binding $parent[Button].Foreground}"
+                  StrokeThickness="1.45"
+                  StrokeLineCap="Round"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Button>
+        </StackPanel>
 
         <ProgressBar Height="1"
                      Minimum="0"
@@ -500,6 +566,102 @@
                      Value="0"
                      VerticalAlignment="Bottom" />
       </Grid>
+    </Border>
+
+    <!-- Stats drop down matching WPF MainWindow.xaml -->
+    <Border x:Name="StatsDropDownOverlay"
+            ZIndex="3"
+            Margin="0,90,0,0"
+            Padding="14,10"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="#F214191F"
+            BorderBrush="#343D45"
+            BorderThickness="1,0,1,1"
+            CornerRadius="0,0,6,6"
+            IsVisible="{Binding IsStatsDropDownOpen}">
+      <StackPanel Orientation="Horizontal" Spacing="22">
+        <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Spacing="2">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png"
+                 Width="22"
+                 Height="22"
+                 HorizontalAlignment="Center"
+                 ToolTip.Tip="{Binding DashboardPanel.Translations.Fame}" />
+          <TextBlock Text="{Binding DashboardPanel.FameCard.FormattedValue}"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="#F3F6F8"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding DashboardPanel.FameCard.FormattedPerHour}"
+                     FontSize="12"
+                     Foreground="#A9B5C1"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Spacing="2">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png"
+                 Width="22"
+                 Height="22"
+                 HorizontalAlignment="Center"
+                 ToolTip.Tip="{Binding DashboardPanel.Translations.Silver}" />
+          <TextBlock Text="{Binding DashboardPanel.SilverCard.FormattedValue}"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="#F3F6F8"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding DashboardPanel.SilverCard.FormattedPerHour}"
+                     FontSize="12"
+                     Foreground="#A9B5C1"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Spacing="2">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/respec.png"
+                 Width="22"
+                 Height="22"
+                 HorizontalAlignment="Center"
+                 ToolTip.Tip="{Binding DashboardPanel.Translations.ReSpec}" />
+          <TextBlock Text="{Binding DashboardPanel.ReSpecCard.FormattedValue}"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="#F3F6F8"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding DashboardPanel.ReSpecCard.FormattedPerHour}"
+                     FontSize="12"
+                     Foreground="#A9B5C1"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Spacing="2">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/might.png"
+                 Width="22"
+                 Height="22"
+                 HorizontalAlignment="Center"
+                 ToolTip.Tip="{Binding DashboardPanel.Translations.Might}" />
+          <TextBlock Text="{Binding DashboardPanel.MightCard.FormattedValue}"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="#F3F6F8"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding DashboardPanel.MightCard.FormattedPerHour}"
+                     FontSize="12"
+                     Foreground="#A9B5C1"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Vertical" HorizontalAlignment="Center" Spacing="2">
+          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/favor.png"
+                 Width="22"
+                 Height="22"
+                 HorizontalAlignment="Center"
+                 ToolTip.Tip="{Binding DashboardPanel.Translations.Favor}" />
+          <TextBlock Text="{Binding DashboardPanel.FavorCard.FormattedValue}"
+                     FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="#F3F6F8"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding DashboardPanel.FavorCard.FormattedPerHour}"
+                     FontSize="12"
+                     Foreground="#A9B5C1"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+      </StackPanel>
     </Border>
 
     <TabControl Classes="MainTabs"
@@ -634,7 +796,8 @@
                PointerPressed="FooterVersion_PointerPressed" />
 
         <StackPanel Orientation="Horizontal"
-                    HorizontalAlignment="Right">
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center">
           <Button Classes="FooterLink"
                   Tag="{Binding FooterGitHubUrl}"
                   ToolTip.Tip="GitHub"
@@ -642,8 +805,10 @@
                   Click="FooterLink_Click">
             <TextBlock Text="&#xF09B;"
                        FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
-                       FontSize="22"
+                       FontSize="19"
                        Foreground="{Binding $parent[Button].Foreground}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
                        TextAlignment="Center" />
           </Button>
           <Button Classes="FooterLink"
@@ -653,8 +818,10 @@
                   Click="FooterLink_Click">
             <TextBlock Text="&#xF392;"
                        FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
-                       FontSize="22"
+                       FontSize="19"
                        Foreground="{Binding $parent[Button].Foreground}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
                        TextAlignment="Center" />
           </Button>
           <Button Classes="FooterLink"
@@ -664,8 +831,10 @@
                   Click="FooterLink_Click">
             <TextBlock Text="&#xF1ED;"
                        FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
-                       FontSize="22"
+                       FontSize="19"
                        Foreground="{Binding $parent[Button].Foreground}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
                        TextAlignment="Center" />
           </Button>
           <Button Classes="FooterLink"
@@ -675,8 +844,10 @@
                   Click="FooterLink_Click">
             <TextBlock Text="&#xF3D9;"
                        FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Brands-Regular-400.otf#Font Awesome 5 Brands"
-                       FontSize="22"
+                       FontSize="19"
                        Foreground="{Binding $parent[Button].Foreground}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
                        TextAlignment="Center" />
           </Button>
         </StackPanel>

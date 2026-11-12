@@ -255,9 +255,15 @@
             <UniformGrid Columns="4" ColumnSpacing="8">
               <Border Classes="TradeSubCard" Height="88" Padding="10,8">
                 <Grid ColumnDefinitions="56,*">
-                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <Ellipse Fill="#1435DB6C" Stroke="{DynamicResource SolidColorBrush.Accent.Green.3}" StrokeThickness="1" />
-                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF4C0;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Path Width="20"
+                          Height="20"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource SolidColorBrush.Accent.Green.3}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Data="M 12,1 C 10.6,1 9.5,2.1 9.5,3.5 C 9.5,4.7 10.3,5.6 11.4,5.9 L 12.6,6.2 C 13.1,6.3 13.4,6.7 13.4,7.2 C 13.4,7.7 12.9,8.1 12.3,8.1 L 10.4,8.1 C 9.9,8.1 9.5,8.5 9.5,9 C 9.5,9.5 9.9,9.9 10.4,9.9 L 11.2,9.9 L 11.2,10.7 C 11.2,11.1 11.6,11.5 12,11.5 C 12.4,11.5 12.8,11.1 12.8,10.7 L 12.8,9.8 C 14.1,9.5 15,8.4 15,7 C 15,5.7 14.1,4.6 12.8,4.3 L 11.6,4 C 11.2,3.9 11,3.6 11,3.3 C 11,2.9 11.4,2.6 11.9,2.6 L 13.6,2.6 C 14.1,2.6 14.5,2.2 14.5,1.8 C 14.5,1.3 14.1,1 13.6,1 L 12.8,1 L 12.8,0.4 C 12.8,0.1 12.4,0 12,0 C 11.6,0 11.2,0.1 11.2,0.4 L 11.2,1 Z M 2,14.5 C 2,13.7 2.7,13 3.5,13 L 7,13 C 7.7,13 8.4,13.2 9,13.6 L 11.3,15 L 14.5,15 C 15.3,15 16,15.7 16,16.5 C 16,17.3 15.3,18 14.5,18 L 10.5,18 C 10.2,18 10,18.2 10,18.5 C 10,18.8 10.2,19 10.5,19 L 15.2,19 L 19.6,16.1 C 20.3,15.6 21.3,15.8 21.8,16.5 C 22.2,17.2 22,18.2 21.3,18.6 L 15.9,22.2 C 15.4,22.5 14.8,22.7 14.2,22.7 L 6.5,22.7 C 5.8,22.7 5.2,22.5 4.7,22.1 L 2,20 Z" />
                   </Grid>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="Total sales" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
@@ -272,9 +278,15 @@
 
               <Border Classes="TradeSubCard" Height="88" Padding="10,8">
                 <Grid ColumnDefinitions="56,*">
-                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <Ellipse Fill="#14FC6163" Stroke="{DynamicResource SolidColorBrush.Accent.Red.3}" StrokeThickness="1" />
-                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF07A;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Path Width="20"
+                          Height="20"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource SolidColorBrush.Accent.Red.3}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Data="M 7,18 C 5.9,18 5,18.9 5,20 C 5,21.1 5.9,22 7,22 C 8.1,22 9,21.1 9,20 C 9,18.9 8.1,18 7,18 Z M 17,18 C 15.9,18 15,18.9 15,20 C 15,21.1 15.9,22 17,22 C 18.1,22 19,21.1 19,20 C 19,18.9 18.1,18 17,18 Z M 1,2 L 1,4 L 3,4 L 6.6,11.59 L 5.25,14.04 C 5.09,14.32 5,14.65 5,15 C 5,16.1 5.9,17 7,17 L 19,17 L 19,15 L 7.42,15 C 7.28,15 7.17,14.89 7.17,14.75 L 7.2,14.63 L 8.1,13 L 15.55,13 C 16.3,13 16.96,12.59 17.3,11.97 L 20.88,5.48 C 20.96,5.34 21,5.17 21,5 C 21,4.45 20.55,4 20,4 L 5.21,4 L 4.27,2 Z" />
                   </Grid>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="Total purchases" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
@@ -289,9 +301,15 @@
 
               <Border Classes="TradeSubCard" Height="88" Padding="10,8">
                 <Grid ColumnDefinitions="56,*">
-                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <Ellipse Fill="#143AA6E8" Stroke="{DynamicResource SolidColorBrush.Accent.Blue.3}" StrokeThickness="1" />
-                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF362;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Path Width="20"
+                          Height="20"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource SolidColorBrush.Accent.Blue.3}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Data="M 6.99,11 L 3,15 L 6.99,19 L 6.99,16 L 14,16 L 14,14 L 6.99,14 Z M 21,9 L 17.01,5 L 17.01,8 L 10,8 L 10,10 L 17.01,10 L 17.01,13 Z" />
                   </Grid>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="Trade volume" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
@@ -306,9 +324,15 @@
 
               <Border Classes="TradeSubCard" Height="88" Padding="10,8">
                 <Grid ColumnDefinitions="56,*">
-                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center">
+                  <Grid Grid.Column="0" Width="46" Height="46" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <Ellipse Fill="#1435DB6C" Stroke="{DynamicResource SolidColorBrush.Accent.Green.3}" StrokeThickness="1" />
-                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF201;" FontSize="19" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Path Width="20"
+                          Height="20"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource SolidColorBrush.Accent.Green.3}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Data="M 3,3 L 3,21 L 21,21 L 21,19 L 5,19 L 5,3 Z M 7,15 L 11,11 L 14,14 L 20,8 L 20,11 L 22,11 L 22,5 L 16,5 L 16,7 L 18.6,7 L 14,11.6 L 11,8.6 L 5.6,14 Z" />
                   </Grid>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="Profit" FontSize="11" Foreground="{DynamicResource SolidColorBrush.Text.2}" />
@@ -451,6 +475,7 @@
                 </StackPanel>
                 <Border Name="TradeProfitOverTimeChartBorder" Grid.Row="2" Classes="TradeSubCard" Padding="6">
                   <lvc:CartesianChart Name="TradeProfitOverTimeChart"
+                                      AnimationsSpeed="0:0:0"
                                       Series="{Binding ProfitOverTimeSeries}"
                                       XAxes="{Binding ProfitOverTimeXAxes}"
                                       YAxes="{Binding ProfitOverTimeYAxes}"
@@ -481,6 +506,7 @@
                     </Border>
                     <Border Name="TradeTimeOfDayHourlyBorder" IsVisible="{Binding IsTimeOfDayHourlyVisible}">
                       <lvc:CartesianChart Name="TradeTimeOfDayHourlyChart"
+                                          AnimationsSpeed="0:0:0"
                                           Series="{Binding ProfitByTimeOfDaySeries}"
                                           XAxes="{Binding ProfitByTimeOfDayXAxes}"
                                           YAxes="{Binding ProfitByTimeOfDayYAxes}"

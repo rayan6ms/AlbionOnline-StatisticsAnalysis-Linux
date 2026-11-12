@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using LiveChartsCore.SkiaSharpView.Avalonia;
 using NUnit.Framework;
@@ -127,6 +128,100 @@ public sealed class DashboardV10HeadlessTests
             panel.FameCard.FormattedValue.Should().Be("50K");
             panel.FameRankingItems.Should().HaveCount(1);
             panel.FameRankingItems[0].Content.Should().Be(DashboardContentType.OpenWorld);
+        }
+        finally
+        {
+            window.Close();
+            panel.Dispose();
+        }
+    }
+
+    [AvaloniaTest]
+    public void DashboardControl_MobsTab_VirtualizesLargeMobCatalog_AndSkipsUnchangedChartAndMobRebuilds()
+    {
+        var translations = LoadTranslations();
+        var nowUtc = new DateTime(2026, 11, 26, 18, 0, 0, DateTimeKind.Utc);
+        var panel = new DashboardPanelViewModel(
+            translations,
+            utcNow: () => nowUtc,
+            timeZone: TimeZoneInfo.Utc);
+
+        var largeMobDefinitions = Enumerable.Range(1, 2_000)
+            .Select(i => new DashboardMobDefinition
+            {
+                UniqueName = $"TEST_MOB_{i:D4}",
+                Tier = (short)((i % 8) + 1),
+                MobTypeCategory = i % 2 == 0 ? "standard" : "veteran",
+                Faction = i % 3 == 0 ? "UNDEAD" : "KEEPER",
+                AttackType = "melee",
+                HitPointsMax = 1_000 + i,
+                Fame = 500 + i
+            })
+            .ToArray();
+
+        var snapshot = CreateRichHostSnapshot(nowUtc);
+        panel.SetCatalogs(
+            CreateTestItemCatalog(),
+            WorldCatalog.Empty,
+            new DashboardMobCatalog(largeMobDefinitions, hasDashboardMetadata: true),
+            CreateTestDashboardWorldCatalog());
+        panel.SetLocalPlayerName("Tester");
+        panel.ApplyHostSnapshot(snapshot, nowUtc);
+
+        var control = new DashboardControl { DataContext = panel };
+        var window = new Window
+        {
+            Width = 1280,
+            Height = 860,
+            Content = control
+        };
+
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var chart = control.FindControl<CartesianChart>("DashboardHistoryChart");
+            chart.Should().NotBeNull();
+            chart!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+
+            var tabs = control.FindControl<TabControl>("DashboardInnerTabs")!;
+            tabs.SelectedIndex = 4; // Mobs tab
+            Dispatcher.UIThread.RunJobs();
+
+            var mobsListBox = control.FindControl<ListBox>("DashboardMobsListBox");
+            mobsListBox.Should().NotBeNull();
+            panel.VisibleMobs.Should().HaveCount(2_000);
+
+            var realizedContainers = mobsListBox!
+                .GetVisualDescendants()
+                .OfType<ListBoxItem>()
+                .Count();
+            realizedContainers.Should().BeGreaterThan(0);
+            realizedContainers.Should().BeLessThan(60);
+
+            var firstRow = panel.VisibleMobs[0];
+            firstRow.IsExpanded.Should().BeFalse();
+            firstRow.VisibleOverviewStats.Should().BeEmpty();
+            firstRow.ExpandChevronGlyph.Should().Be("\uF078");
+
+            firstRow.ToggleExpandCommand.Execute(null);
+            firstRow.IsExpanded.Should().BeTrue();
+            firstRow.VisibleOverviewStats.Should().NotBeEmpty();
+            firstRow.ExpandChevronGlyph.Should().Be("\uF077");
+
+            // Unchanged poll tick must NOT rebuild HistorySeries, HistoryXAxes, or VisibleMobs
+            var historyChanges = 0;
+            panel.HistorySeries.CollectionChanged += (_, _) => historyChanges++;
+            var axesBefore = panel.HistoryXAxes;
+            var mobsBefore = panel.VisibleMobs;
+
+            panel.ApplyHostSnapshot(snapshot, nowUtc);
+            Dispatcher.UIThread.RunJobs();
+
+            historyChanges.Should().Be(0);
+            panel.HistoryXAxes.Should().BeSameAs(axesBefore);
+            panel.VisibleMobs.Should().BeSameAs(mobsBefore);
         }
         finally
         {

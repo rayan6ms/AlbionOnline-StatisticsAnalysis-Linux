@@ -1344,8 +1344,15 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public bool IsStatsDropDownOpen
     {
         get => _isStatsDropDownOpen;
-        private set => SetField(ref _isStatsDropDownOpen, value);
+        private set
+        {
+            if (SetField(ref _isStatsDropDownOpen, value))
+            {
+                OnPropertyChanged(nameof(StatsDropDownChevronGlyph));
+            }
+        }
     }
+    public string StatsDropDownChevronGlyph => IsStatsDropDownOpen ? "\uF102" : "\uF103";
     public ICommand ToggleStatsDropDownCommand =>
         _toggleStatsDropDownCommand ??= new DelegateCommand(() => IsStatsDropDownOpen = !IsStatsDropDownOpen);
     private DelegateCommand? _toggleStatsDropDownCommand;

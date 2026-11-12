@@ -163,6 +163,55 @@ public sealed class MainWindowNavigationHeadlessTests
     }
 
     [AvaloniaTest]
+    public void MainWindow_TopBarStatsDropDown_TogglesOverlayAndTooltipStaysScopedToStatusPanel()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var viewModel = new MainWindowViewModel(
+                CreateIsolatedFixtureArgs(directory, "dashboard"));
+            var window = new MainWindow { DataContext = viewModel };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var topBar = window.GetVisualDescendants()
+                    .OfType<Border>()
+                    .First(x => x.Classes.Contains("TopBar"));
+                ToolTip.GetTip(topBar).Should().BeNull();
+
+                var statusPanel = window.FindControl<StackPanel>("TopBarStatusPanel");
+                statusPanel.Should().NotBeNull();
+                ToolTip.GetTip(statusPanel!).Should().NotBeNull();
+
+                var overlay = window.FindControl<Border>("StatsDropDownOverlay");
+                overlay.Should().NotBeNull();
+                overlay!.IsVisible.Should().BeFalse();
+                viewModel.StatsDropDownChevronGlyph.Should().Be("\uF103");
+
+                viewModel.ToggleStatsDropDownCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                overlay.IsVisible.Should().BeTrue();
+                viewModel.StatsDropDownChevronGlyph.Should().Be("\uF102");
+
+                viewModel.ToggleStatsDropDownCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                overlay.IsVisible.Should().BeFalse();
+                viewModel.StatsDropDownChevronGlyph.Should().Be("\uF103");
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task FirstStartGuideViewModel_Exposes13WpfNavigationOptionsAndIgnoresLegacyOpenWorldKey()
     {
         var directory = CreateTemporaryDirectory();

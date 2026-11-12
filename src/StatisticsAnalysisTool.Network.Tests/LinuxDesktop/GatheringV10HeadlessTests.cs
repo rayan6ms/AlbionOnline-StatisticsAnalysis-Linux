@@ -119,6 +119,59 @@ public sealed class GatheringV10HeadlessTests
         }
     }
 
+    [AvaloniaTest]
+    public void GatheringControl_SkipsUnchangedChartRebuilds_AndDisablesChartAnimations()
+    {
+        var nowUtc = new DateTime(2026, 11, 26, 18, 0, 0, DateTimeKind.Utc);
+        var panel = new GatheringPanelViewModel(
+            LoadTranslations(),
+            utcNow: () => nowUtc,
+            timeZone: TimeZoneInfo.Utc);
+
+        var snapshot = CreateRichHostSnapshot(nowUtc);
+        panel.SetCatalogs(CreateTestItemCatalog(), CreateTestWorldCatalog());
+        panel.ApplyHostSnapshot(snapshot, nowUtc);
+
+        var control = new GatheringControl { DataContext = panel };
+        var window = new Window
+        {
+            Width = 1280,
+            Height = 860,
+            Content = control
+        };
+
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            control.FindControl<PieChart>("GatheringValueByTypePieChart")!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+            control.FindControl<CartesianChart>("GatheringActivityChart")!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+            control.FindControl<PieChart>("GatheringActivityByLocationPieChart")!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+
+            var valuePieChanges = 0;
+            var activityChanges = 0;
+            var locationPieChanges = 0;
+            panel.ResourceValueByTypeSeries.CollectionChanged += (_, _) => valuePieChanges++;
+            panel.ActivitySeries.CollectionChanged += (_, _) => activityChanges++;
+            panel.ActivityByLocationSeries.CollectionChanged += (_, _) => locationPieChanges++;
+            var axesBefore = panel.ActivityXAxes;
+
+            panel.ApplyHostSnapshot(snapshot, nowUtc);
+            Dispatcher.UIThread.RunJobs();
+
+            valuePieChanges.Should().Be(0);
+            activityChanges.Should().Be(0);
+            locationPieChanges.Should().Be(0);
+            panel.ActivityXAxes.Should().BeSameAs(axesBefore);
+        }
+        finally
+        {
+            window.Close();
+            panel.Dispose();
+        }
+    }
+
     [Test]
     public async Task GatheringPanelViewModel_InitializesDurableStore_SelectsAndDeletesClosedSession()
     {
