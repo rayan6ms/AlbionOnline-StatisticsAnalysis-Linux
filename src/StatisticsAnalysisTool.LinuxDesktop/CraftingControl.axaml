@@ -992,6 +992,7 @@
 
           <lvc:CartesianChart x:Name="BlackMarketHistoryChart"
                               Grid.Row="1"
+                              AnimationsSpeed="0:0:0"
                               Series="{Binding ChartSeries}"
                               XAxes="{Binding ChartXAxes}"
                               YAxes="{Binding ChartYAxes}"

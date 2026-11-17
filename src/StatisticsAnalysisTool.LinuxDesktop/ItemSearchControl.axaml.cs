@@ -12,11 +12,23 @@ public partial class ItemSearchControl : UserControl
     public ItemSearchControl()
     {
         InitializeComponent();
+        ItemRows.ContainerPrepared += ItemRows_ContainerPrepared;
         ItemRows.AddHandler(
             InputElement.KeyDownEvent,
             ItemRows_KeyDown,
             RoutingStrategies.Tunnel,
             handledEventsToo: true);
+    }
+
+    private void ItemRows_ContainerPrepared(
+        object? sender,
+        ContainerPreparedEventArgs e)
+    {
+        if (DataContext is ItemSearchPanelViewModel panel
+            && e.Container.DataContext is ItemSearchRowViewModel row)
+        {
+            panel.EnsureRowImageLoaded(row);
+        }
     }
 
     private void ResetButton_Click(object? sender, RoutedEventArgs e)

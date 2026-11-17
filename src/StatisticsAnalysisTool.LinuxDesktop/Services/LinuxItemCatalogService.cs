@@ -97,14 +97,16 @@ internal sealed partial class LinuxItemCatalogService
         string? catalogOverride,
         string? gameFolderOverride,
         IProgress<double>? progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? preferredCulture = null)
     {
         return await PrepareAsync(
                 catalogOverride,
                 gameFolderOverride,
                 null,
                 progress,
-                cancellationToken)
+                cancellationToken,
+                preferredCulture)
             .ConfigureAwait(false);
     }
 
@@ -141,7 +143,8 @@ internal sealed partial class LinuxItemCatalogService
         string? gameFolderOverride,
         string? defaultCatalogOverride,
         IProgress<double>? progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? preferredCulture = null)
     {
         progress?.Report(5);
         string catalogPath;
@@ -168,6 +171,7 @@ internal sealed partial class LinuxItemCatalogService
         {
             var explicitResult = await LoadExplicitCatalogAsync(
                     catalogPath,
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
             progress?.Report(100);
@@ -186,6 +190,7 @@ internal sealed partial class LinuxItemCatalogService
             return await LoadCachedCatalogAsync(
                     catalogPath,
                     $"The requested Albion game path is invalid: {ex.Message}",
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -195,6 +200,7 @@ internal sealed partial class LinuxItemCatalogService
             var cachedResult = await LoadCachedCatalogAsync(
                     catalogPath,
                     "Albion game files were not found; using cached item data.",
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
             progress?.Report(100);
@@ -218,6 +224,7 @@ internal sealed partial class LinuxItemCatalogService
                     LinuxItemCatalogState.Current,
                     "Item data is current.",
                     gameFolder,
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
             if (current is not null)
@@ -240,6 +247,7 @@ internal sealed partial class LinuxItemCatalogService
                     catalogPath,
                     gameFolder,
                     progress,
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -256,6 +264,7 @@ internal sealed partial class LinuxItemCatalogService
                     $"Item-data refresh failed; using the previous cache: "
                     + ex.Message,
                     gameFolder,
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
             progress?.Report(100);
@@ -273,6 +282,7 @@ internal sealed partial class LinuxItemCatalogService
         string catalogPath,
         string gameFolder,
         IProgress<double>? progress,
+        string? preferredCulture,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -294,6 +304,7 @@ internal sealed partial class LinuxItemCatalogService
             progress?.Report(75);
             var catalog = await ItemCatalog.LoadAsync(
                     tempPath,
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
             if (!catalog.HasGatheringMetadata)
@@ -329,6 +340,7 @@ internal sealed partial class LinuxItemCatalogService
 
     private static async Task<LinuxItemCatalogResult> LoadExplicitCatalogAsync(
         string catalogPath,
+        string? preferredCulture,
         CancellationToken cancellationToken)
     {
         return await TryLoadAsync(
@@ -336,6 +348,7 @@ internal sealed partial class LinuxItemCatalogService
                    LinuxItemCatalogState.Cached,
                    "Item data loaded from the requested catalog.",
                    null,
+                   preferredCulture,
                    cancellationToken)
                .ConfigureAwait(false)
                ?? new LinuxItemCatalogResult(
@@ -350,6 +363,7 @@ internal sealed partial class LinuxItemCatalogService
     private static async Task<LinuxItemCatalogResult> LoadCachedCatalogAsync(
         string catalogPath,
         string message,
+        string? preferredCulture,
         CancellationToken cancellationToken)
     {
         return await TryLoadAsync(
@@ -357,6 +371,7 @@ internal sealed partial class LinuxItemCatalogService
                    LinuxItemCatalogState.Cached,
                    message,
                    null,
+                   preferredCulture,
                    cancellationToken)
                .ConfigureAwait(false)
                ?? new LinuxItemCatalogResult(
@@ -373,6 +388,7 @@ internal sealed partial class LinuxItemCatalogService
         LinuxItemCatalogState state,
         string message,
         string? gameFolder,
+        string? preferredCulture,
         CancellationToken cancellationToken)
     {
         if (!File.Exists(catalogPath))
@@ -384,6 +400,7 @@ internal sealed partial class LinuxItemCatalogService
         {
             var catalog = await ItemCatalog.LoadAsync(
                     catalogPath,
+                    preferredCulture,
                     cancellationToken)
                 .ConfigureAwait(false);
             return new LinuxItemCatalogResult(

@@ -16,6 +16,7 @@ internal sealed class PcapPhotonProbe(
     Action<AlbionServerLocation>? serverDetected = null)
 {
     private static readonly HashSet<ushort> PhotonUdpPorts = [5055, 5056, 5058];
+    private const int CaptureBufferSizeBytes = 4 * 1024 * 1024;
     private const int MaxIPv4PayloadLength = 65535;
     private const int MaxPendingIPv4Fragments = 256;
     private static readonly TimeSpan IPv4FragmentTimeout = TimeSpan.FromSeconds(15);
@@ -62,7 +63,11 @@ internal sealed class PcapPhotonProbe(
             try
             {
                 Console.WriteLine($"Opening {device.Name} ({device.Description})");
-                dispatcher.OpenDevice(device, pcap => pcap.NonBlocking = true);
+                dispatcher.OpenDevice(device, pcap =>
+                {
+                    pcap.BufferSize = CaptureBufferSizeBytes;
+                    pcap.NonBlocking = true;
+                });
                 opened++;
             }
             catch (PcapException ex)

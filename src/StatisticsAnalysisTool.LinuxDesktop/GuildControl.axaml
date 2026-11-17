@@ -296,12 +296,29 @@
                   <Border Grid.Row="2"
                           Margin="0,20,0,0"
                           Background="#3317628F">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                  VerticalScrollBarVisibility="Auto">
-                      <ItemsControl x:Name="OverviewItemsControl"
-                                    ItemsSource="{Binding OverviewEntries}"
-                                    ItemTemplate="{StaticResource SiphonedEnergyOverviewItemTemplate}" />
-                    </ScrollViewer>
+                    <ListBox x:Name="OverviewItemsControl"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             ItemsSource="{Binding OverviewEntries}"
+                             ItemTemplate="{StaticResource SiphonedEnergyOverviewItemTemplate}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                      <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                          <Setter Property="Padding" Value="0" />
+                          <Setter Property="Margin" Value="0" />
+                          <Setter Property="Background" Value="Transparent" />
+                          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                          <Setter Property="Background" Value="Transparent" />
+                        </Style>
+                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                          <Setter Property="Background" Value="Transparent" />
+                        </Style>
+                      </ListBox.Styles>
+                    </ListBox>
                   </Border>
                 </Grid>
               </Border>
@@ -384,14 +401,31 @@
                     </StackPanel>
                   </Grid>
 
-                  <ScrollViewer Grid.Row="1"
-                                Margin="0,8,0,0"
-                                HorizontalScrollBarVisibility="Disabled"
-                                VerticalScrollBarVisibility="Auto">
-                    <ItemsControl x:Name="DetailsItemsControl"
-                                  ItemsSource="{Binding Entries}"
-                                  ItemTemplate="{StaticResource SiphonedEnergyItemTemplate}" />
-                  </ScrollViewer>
+                  <ListBox x:Name="DetailsItemsControl"
+                           Grid.Row="1"
+                           Margin="0,8,0,0"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           Padding="0"
+                           ItemsSource="{Binding Entries}"
+                           ItemTemplate="{StaticResource SiphonedEnergyItemTemplate}"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                           ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.Styles>
+                      <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                      </Style>
+                      <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                        <Setter Property="Background" Value="Transparent" />
+                      </Style>
+                      <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                        <Setter Property="Background" Value="Transparent" />
+                      </Style>
+                    </ListBox.Styles>
+                  </ListBox>
                 </Grid>
               </Border>
             </Grid>

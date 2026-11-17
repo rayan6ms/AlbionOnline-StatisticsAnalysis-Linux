@@ -11,24 +11,63 @@ internal sealed class LinuxItemImageService(
     bool allowDownloads)
 {
     private const int MaximumImageBytes = 8 * 1024 * 1024;
-    private readonly ConcurrentDictionary<string, Lazy<Task<IImage?>>> _images =
+    private const int DecodeTargetWidth = 96;
+    private const int MaximumCachedBitmaps = 256;
+
+    private readonly Lock _cacheLock = new();
+    private readonly Dictionary<string, LinkedListNode<CacheEntry>> _lruMap =
+        new(StringComparer.Ordinal);
+    private readonly LinkedList<CacheEntry> _lruList = new();
+    private readonly ConcurrentDictionary<string, Lazy<Task<IImage?>>> _inFlight =
         new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _downloadSlots = new(4);
+    private int _cachedDiskImageCount = -1;
+
+    private sealed record CacheEntry(string Key, IImage Image);
+
+    public int InMemoryCacheCount
+    {
+        get
+        {
+            lock (_cacheLock)
+            {
+                return _lruMap.Count;
+            }
+        }
+    }
 
     public Task<IImage?> GetAsync(
         ItemCatalogEntry item,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _images.GetOrAdd(
-                item.UniqueName,
-                _ => new Lazy<Task<IImage?>>(
-                    () => LoadAsync(item, cancellationToken),
-                    LazyThreadSafetyMode.ExecutionAndPublication))
-            .Value;
+        if (TryGetCached(item.UniqueName, out var cached))
+        {
+            return Task.FromResult<IImage?>(cached);
+        }
+
+        var lazy = _inFlight.GetOrAdd(
+            item.UniqueName,
+            _ => new Lazy<Task<IImage?>>(
+                () => LoadAndCacheAsync(item, cancellationToken),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        return lazy.Value;
     }
 
     public int GetCachedImageCount()
+    {
+        var current = Volatile.Read(ref _cachedDiskImageCount);
+        if (current >= 0)
+        {
+            return current;
+        }
+
+        var scanned = ScanCachedImageCount();
+        var previous = Interlocked.CompareExchange(ref _cachedDiskImageCount, scanned, -1);
+        return previous < 0 ? scanned : previous;
+    }
+
+    private int ScanCachedImageCount()
     {
         try
         {
@@ -44,6 +83,67 @@ internal sealed class LinuxItemImageService(
                                        or UnauthorizedAccessException)
         {
             return 0;
+        }
+    }
+
+    private bool TryGetCached(string key, out IImage? image)
+    {
+        lock (_cacheLock)
+        {
+            if (_lruMap.TryGetValue(key, out var node))
+            {
+                _lruList.Remove(node);
+                _lruList.AddFirst(node);
+                image = node.Value.Image;
+                return true;
+            }
+        }
+
+        image = null;
+        return false;
+    }
+
+    private void PutCached(string key, IImage image)
+    {
+        lock (_cacheLock)
+        {
+            if (_lruMap.TryGetValue(key, out var existing))
+            {
+                _lruList.Remove(existing);
+                existing.Value = new CacheEntry(key, image);
+                _lruList.AddFirst(existing);
+                return;
+            }
+
+            var node = new LinkedListNode<CacheEntry>(new CacheEntry(key, image));
+            _lruList.AddFirst(node);
+            _lruMap[key] = node;
+
+            while (_lruMap.Count > MaximumCachedBitmaps && _lruList.Last is { } oldest)
+            {
+                _lruList.RemoveLast();
+                _lruMap.Remove(oldest.Value.Key);
+            }
+        }
+    }
+
+    private async Task<IImage?> LoadAndCacheAsync(
+        ItemCatalogEntry item,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var image = await LoadAsync(item, cancellationToken).ConfigureAwait(false);
+            if (image is not null)
+            {
+                PutCached(item.UniqueName, image);
+            }
+
+            return image;
+        }
+        finally
+        {
+            _inFlight.TryRemove(item.UniqueName, out _);
         }
     }
 
@@ -95,8 +195,13 @@ internal sealed class LinuxItemImageService(
             }
 
             using var imageStream = new MemoryStream(bytes, writable: false);
-            var image = new Bitmap(imageStream);
-            Persist(cachePath, bytes);
+            var image = DecodeScaledBitmap(imageStream);
+            var createdNew = Persist(cachePath, bytes);
+            if (createdNew && Volatile.Read(ref _cachedDiskImageCount) >= 0)
+            {
+                Interlocked.Increment(ref _cachedDiskImageCount);
+            }
+
             return image;
         }
         catch (OperationCanceledException) when (
@@ -132,7 +237,7 @@ internal sealed class LinuxItemImageService(
                 FileMode.Open,
                 FileAccess.Read,
                 FileShare.Read);
-            return new Bitmap(stream);
+            return DecodeScaledBitmap(stream);
         }
         catch (Exception ex) when (ex is IOException
                                        or UnauthorizedAccessException
@@ -143,14 +248,20 @@ internal sealed class LinuxItemImageService(
         }
     }
 
-    private static void Persist(string path, byte[] bytes)
+    private static Bitmap DecodeScaledBitmap(Stream stream)
+    {
+        return Bitmap.DecodeToWidth(stream, DecodeTargetWidth, BitmapInterpolationMode.MediumQuality);
+    }
+
+    private static bool Persist(string path, byte[] bytes)
     {
         var directory = Path.GetDirectoryName(path);
         if (string.IsNullOrWhiteSpace(directory))
         {
-            return;
+            return false;
         }
 
+        var existedBefore = File.Exists(path);
         var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -164,10 +275,12 @@ internal sealed class LinuxItemImageService(
             }
 
             File.Move(tempPath, path, overwrite: true);
+            return !existedBefore;
         }
         catch (Exception ex) when (ex is IOException
                                        or UnauthorizedAccessException)
         {
+            return false;
         }
         finally
         {

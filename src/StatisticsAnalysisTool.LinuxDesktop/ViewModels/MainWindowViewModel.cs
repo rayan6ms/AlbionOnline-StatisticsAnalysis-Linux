@@ -898,11 +898,13 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public string FooterPatreonUrl => PatreonUrl;
     public string FooterUpdateMessage => _footerUpdateMessage;
     public bool IsFooterUpdateAvailable => _isFooterUpdateAvailable;
-    public IBrush FooterVersionBrush => new SolidColorBrush(
-        Color.Parse(
-            IsFooterUpdateAvailable && _isFooterUpdateBlinkRed
-                ? "#FC6163"
-                : "#2280BF"));
+    private static readonly IBrush FooterVersionDefaultBrush = new SolidColorBrush(Color.Parse("#2280BF"));
+    private static readonly IBrush FooterVersionUpdateBrush = new SolidColorBrush(Color.Parse("#FC6163"));
+
+    public IBrush FooterVersionBrush =>
+        IsFooterUpdateAvailable && _isFooterUpdateBlinkRed
+            ? FooterVersionUpdateBrush
+            : FooterVersionDefaultBrush;
     public bool IsDashboardTabVisible =>
         _persistedSettings.IsDashboardNaviTabActive;
     internal LoggingFeatureAdapter LoggingFeature => _loggingFeature;
@@ -3586,6 +3588,60 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsPlayerInformationTabVisible));
     }
 
+    private string? _resolvedGameFolder;
+    private bool _itemsMetadataLoaded;
+    private Task? _itemsMetadataLoadTask;
+
+    internal Task EnsureItemsMetadataLoadedAsync(CancellationToken cancellationToken)
+    {
+        if (_itemsMetadataLoaded || IsFixtureMode)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _itemsMetadataLoadTask ??= LoadItemsMetadataCoreAsync(cancellationToken);
+    }
+
+    private async Task LoadItemsMetadataCoreAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var itemsMetadataResult = await _itemsMetadataService.PrepareAsync(
+                    _itemsMetadataCatalogOverride,
+                    _resolvedGameFolder ?? _mainGameFolderPath,
+                    progress: null,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            var catalog = itemsMetadataResult.Catalog;
+            if (catalog is null || catalog.Count == 0)
+            {
+                return;
+            }
+
+            _itemsMetadataLoaded = true;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                CraftingPanel.SetGameData(
+                    _itemCatalog,
+                    _worldCatalog,
+                    _craftingModifierCatalog,
+                    _hideoutPowerLevelCatalog,
+                    catalog.CraftingMetadata);
+                if (catalog.ItemDetailsMetadata.Count > 0)
+                {
+                    ItemSearchPanel.RegisterDetailsMetadata(catalog.ItemDetailsMetadata);
+                }
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch
+        {
+            _itemsMetadataLoadTask = null;
+        }
+    }
+
     internal async Task<LinuxGameDataResult> PrepareGameDataAsync(
         string? gameFolder,
         IProgress<double>? progress,
@@ -3601,7 +3657,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     _catalogOverride,
                     gameFolder,
                     itemProgress,
-                    cancellationToken)
+                    cancellationToken,
+                    preferredCulture: Translations.CultureName)
                 .ConfigureAwait(false);
             if (itemResult.State is LinuxItemCatalogState.Missing
                 or LinuxItemCatalogState.Faulted)
@@ -3668,13 +3725,34 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                         new ScaledProgress(progress, 88, 6),
                         cancellationToken)
                     .ConfigureAwait(false);
-            var itemsMetadataResult =
-                await _itemsMetadataService.PrepareAsync(
-                        _itemsMetadataCatalogOverride,
-                        itemResult.GameFolder ?? gameFolder,
-                        new ScaledProgress(progress, 94, 6),
-                        cancellationToken)
-                    .ConfigureAwait(false);
+            var resolvedGameFolder =
+                itemResult.GameFolder
+                ?? worldResult.GameFolder
+                ?? combatResult.GameFolder
+                ?? mistsResult.GameFolder
+                ?? craftingResult.GameFolder;
+            _resolvedGameFolder = resolvedGameFolder;
+
+            var eagerLoadItemsMetadata =
+                !string.IsNullOrWhiteSpace(_itemsMetadataCatalogOverride)
+                || InitialTabIndex is 1 or 7;
+            LinuxItemsMetadataResult? itemsMetadataResult = null;
+            if (eagerLoadItemsMetadata)
+            {
+                itemsMetadataResult =
+                    await _itemsMetadataService.PrepareAsync(
+                            _itemsMetadataCatalogOverride,
+                            resolvedGameFolder ?? gameFolder,
+                            new ScaledProgress(progress, 94, 6),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                _itemsMetadataLoaded = itemsMetadataResult.Catalog is { Count: > 0 };
+            }
+            else
+            {
+                progress?.Report(100);
+            }
+
             var state = CombineGameDataState(
                 itemResult.State,
                 worldResult.State,
@@ -3692,14 +3770,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 state,
                 $"{itemResult.Message} {worldResult.Message} "
                 + $"{combatResult.Message} {mistsResult.Message} "
-                + $"{craftingResult.Message} {itemsMetadataResult.Message}",
-                itemResult.GameFolder
-                ?? worldResult.GameFolder
-                ?? combatResult.GameFolder
-                ?? mistsResult.GameFolder
-                ?? craftingResult.GameFolder
-                ?? itemsMetadataResult.GameFolder,
-                itemsMetadataResult.Catalog,
+                + $"{craftingResult.Message}"
+                + (itemsMetadataResult is not null ? $" {itemsMetadataResult.Message}" : string.Empty),
+                resolvedGameFolder ?? itemsMetadataResult?.GameFolder,
+                itemsMetadataResult?.Catalog,
                 combatResult.DashboardMobCatalog);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -3783,6 +3857,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 .ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(
                 DamageMeterPanel.Refresh);
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
+                System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Aggressive, blocking: false, compacting: true);
             return result;
         }
         catch (OperationCanceledException) when (

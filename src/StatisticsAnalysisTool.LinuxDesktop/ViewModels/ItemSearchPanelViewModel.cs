@@ -551,7 +551,26 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(LocalImageCounterText));
         OnPropertyChanged(nameof(ItemCounterAutomationText));
         OnPropertyChanged(nameof(ImageCounterAutomationText));
-        _ = LoadImagesAsync(Rows.ToArray(), ++_imageLoadRevision);
+        var revision = ++_imageLoadRevision;
+        var initialBatchCount = Math.Min(Rows.Count, MaxInitialImageLoads);
+        if (initialBatchCount > 0)
+        {
+            _ = LoadImagesAsync(Rows.Take(initialBatchCount).ToArray(), revision);
+        }
+    }
+
+    private const int MaxInitialImageLoads = 30;
+
+    internal void EnsureRowImageLoaded(ItemSearchRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (!ReferenceEquals(row.Image, _fallbackImage)
+            || _cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _ = LoadImagesAsync([row], _imageLoadRevision);
     }
 
     private async Task LoadImagesAsync(
@@ -560,8 +579,20 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
     {
         try
         {
+            var lastCount = LocalImageCounterText;
             foreach (var row in rows)
             {
+                if (revision != _imageLoadRevision
+                    || _cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                if (!ReferenceEquals(row.Image, _fallbackImage))
+                {
+                    continue;
+                }
+
                 var image = await _resolveImage(
                     row.Result.Metadata,
                     _cancellationToken);
@@ -573,9 +604,14 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                 }
 
                 row.SetImage(image);
-                LocalImageCounterText = _getCachedImageCount().ToString("N0");
-                OnPropertyChanged(nameof(LocalImageCounterText));
-                OnPropertyChanged(nameof(ImageCounterAutomationText));
+                var updatedCount = _getCachedImageCount().ToString("N0");
+                if (!string.Equals(updatedCount, lastCount, StringComparison.Ordinal))
+                {
+                    lastCount = updatedCount;
+                    LocalImageCounterText = updatedCount;
+                    OnPropertyChanged(nameof(LocalImageCounterText));
+                    OnPropertyChanged(nameof(ImageCounterAutomationText));
+                }
             }
         }
         catch (OperationCanceledException) when (

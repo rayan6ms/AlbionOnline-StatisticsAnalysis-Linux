@@ -253,8 +253,14 @@ public sealed class ItemCatalog
         return false;
     }
 
+    public static Task<ItemCatalog> LoadAsync(
+        string path,
+        CancellationToken cancellationToken = default) =>
+        LoadAsync(path, preferredCulture: null, cancellationToken);
+
     public static async Task<ItemCatalog> LoadAsync(
         string path,
+        string? preferredCulture,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -265,66 +271,238 @@ public sealed class ItemCatalog
             FileShare.Read,
             65_536,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return await LoadAsync(stream, cancellationToken).ConfigureAwait(false);
+        return await LoadAsync(stream, preferredCulture, cancellationToken).ConfigureAwait(false);
     }
+
+    public static Task<ItemCatalog> LoadAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default) =>
+        LoadAsync(stream, preferredCulture: null, cancellationToken);
 
     public static async Task<ItemCatalog> LoadAsync(
         Stream stream,
+        string? preferredCulture,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var sourceItems =
-            await JsonSerializer.DeserializeAsync<List<IndexedItemSource>>(
-                    stream,
-                    JsonOptions,
-                    cancellationToken)
-                .ConfigureAwait(false)
-            ?? throw new InvalidDataException(
-                "The indexed item catalog is empty.");
-        var entries = sourceItems
-            .Where(item =>
-                item.Index > 0
-                && !string.IsNullOrWhiteSpace(item.UniqueName))
-            .Select(item => new ItemCatalogEntry(
+        var stringPool = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Pool(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            var trimmed = value.Trim();
+            if (stringPool.TryGetValue(trimmed, out var existing))
+            {
+                return existing;
+            }
+
+            stringPool[trimmed] = trimmed;
+            return trimmed;
+        }
+
+        string? PoolNullable(string? value)
+        {
+            if (value is null)
+            {
+                return null;
+            }
+
+            if (value.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            if (stringPool.TryGetValue(value, out var existing))
+            {
+                return existing;
+            }
+
+            stringPool[value] = value;
+            return value;
+        }
+
+        var normalizedPreferred = string.IsNullOrWhiteSpace(preferredCulture)
+            ? null
+            : preferredCulture.Trim();
+        var entries = new List<ItemCatalogEntry>(12_500);
+        await foreach (var item in JsonSerializer.DeserializeAsyncEnumerable<IndexedItemSource>(
+                stream,
+                JsonOptions,
+                cancellationToken)
+            .ConfigureAwait(false))
+        {
+            if (item is null || item.Index <= 0 || string.IsNullOrWhiteSpace(item.UniqueName))
+            {
+                continue;
+            }
+
+            var shopCategory = Pool(item.ShopCategory);
+            var shopSubCategory1 = Pool(item.ShopSubCategory1);
+            var shopSubCategory2 = Pool(item.ShopSubCategory2);
+            var shopSubCategory3 = Pool(item.ShopSubCategory3);
+            entries.Add(new ItemCatalogEntry(
                 item.Index,
                 item.UniqueName!,
-                new Dictionary<string, string>(
-                    item.LocalizedNames
-                    ?? new Dictionary<string, string>(),
-                    StringComparer.OrdinalIgnoreCase),
+                CompactLocalizedNameMap.Create(item.LocalizedNames, Pool, normalizedPreferred),
                 ParseNumber(item.Tier),
                 ParseNumber(item.EnchantmentLevel),
-                item.UiSprite?.Trim() ?? string.Empty,
-                item.ShopSubCategory2?.Trim() ?? string.Empty,
-                item.ResourceType?.Trim() ?? string.Empty)
+                Pool(item.UiSprite),
+                shopSubCategory2,
+                Pool(item.ResourceType))
             {
-                ShopCategory = item.ShopCategory?.Trim() ?? string.Empty,
-                ShopSubCategory1 =
-                    item.ShopSubCategory1?.Trim() ?? string.Empty,
-                ShopSubCategory3 =
-                    item.ShopSubCategory3?.Trim() ?? string.Empty,
-                SlotType = item.SlotType?.Trim() ?? string.Empty,
+                ShopCategory = shopCategory,
+                ShopSubCategory1 = shopSubCategory1,
+                ShopSubCategory3 = shopSubCategory3,
+                SlotType = Pool(item.SlotType),
                 ItemType = ItemCatalogEntry.ClassifyItemType(item.ItemType),
                 GatheringMetadata = item.GatheringSchemaVersion == 1
-                    ? new GatheringItemMetadata(item.ShopSubCategory2, item.FameValue) : null,
+                    ? new GatheringItemMetadata(
+                        PoolNullable(item.ShopSubCategory2),
+                        PoolNullable(item.FameValue))
+                    : null,
                 ItemWindowInformation = item.InformationSchemaVersion >= 1
                     ? new ItemWindowInformationMetadata(
-                        item.ShopCategory,
-                        item.ShopSubCategory1,
-                        item.Weight,
+                        PoolNullable(item.ShopCategory),
+                        PoolNullable(item.ShopSubCategory1),
+                        PoolNullable(item.Weight),
                         ParseDouble(item.Durability),
                         item.CanBeOvercharged,
                         item.ShowInMarketplace)
                     : null
-            })
-            .ToArray();
-        if (entries.Length == 0)
+            });
+        }
+
+        if (entries.Count == 0)
         {
             throw new InvalidDataException(
                 "The indexed item catalog contains no usable items.");
         }
 
         return new ItemCatalog(entries);
+    }
+
+    private sealed class CompactLocalizedNameMap : IReadOnlyDictionary<string, string>
+    {
+        public static readonly CompactLocalizedNameMap Empty = new([]);
+        private readonly KeyValuePair<string, string>[] _entries;
+
+        private CompactLocalizedNameMap(KeyValuePair<string, string>[] entries)
+        {
+            _entries = entries;
+        }
+
+        public static IReadOnlyDictionary<string, string> Create(
+            Dictionary<string, string>? source,
+            Func<string?, string> poolKey,
+            string? preferredCulture)
+        {
+            if (source is null || source.Count == 0)
+            {
+                return Empty;
+            }
+
+            string? preferredPrefix = null;
+            if (!string.IsNullOrEmpty(preferredCulture))
+            {
+                var dash = preferredCulture.IndexOf('-');
+                preferredPrefix = dash > 0 ? preferredCulture[..dash] : preferredCulture;
+            }
+
+            var list = new List<KeyValuePair<string, string>>(
+                preferredCulture is null ? source.Count : 2);
+            KeyValuePair<string, string>? firstFallback = null;
+            foreach (var pair in source)
+            {
+                var key = poolKey(pair.Key);
+                if (string.IsNullOrEmpty(key))
+                {
+                    continue;
+                }
+
+                firstFallback ??= new KeyValuePair<string, string>(key, pair.Value);
+
+                if (preferredCulture is not null && !MatchesRequestedOrEnglish(key, preferredCulture, preferredPrefix))
+                {
+                    continue;
+                }
+
+                var updated = false;
+                for (var i = 0; i < list.Count; i++)
+                {
+                    if (string.Equals(list[i].Key, key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        list[i] = new KeyValuePair<string, string>(key, pair.Value);
+                        updated = true;
+                        break;
+                    }
+                }
+
+                if (!updated)
+                {
+                    list.Add(new KeyValuePair<string, string>(key, pair.Value));
+                }
+            }
+
+            if (list.Count == 0 && firstFallback is { } fallback)
+            {
+                list.Add(fallback);
+            }
+
+            return list.Count == 0 ? Empty : new CompactLocalizedNameMap(list.ToArray());
+        }
+
+        private static bool MatchesRequestedOrEnglish(string key, string preferredCulture, string? preferredPrefix)
+        {
+            if (string.Equals(key, "EN-US", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(key, preferredCulture, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(preferredPrefix)
+                && key.StartsWith(preferredPrefix, StringComparison.OrdinalIgnoreCase)
+                && (key.Length == preferredPrefix.Length || key[preferredPrefix.Length] == '-'))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        public int Count => _entries.Length;
+        public IEnumerable<string> Keys => _entries.Select(x => x.Key);
+        public IEnumerable<string> Values => _entries.Select(x => x.Value);
+
+        public string this[string key] =>
+            TryGetValue(key, out var value)
+                ? value
+                : throw new KeyNotFoundException($"The given key '{key}' was not present.");
+
+        public bool ContainsKey(string key) => TryGetValue(key, out _);
+
+        public bool TryGetValue(string key, out string value)
+        {
+            for (var i = 0; i < _entries.Length; i++)
+            {
+                if (string.Equals(_entries[i].Key, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = _entries[i].Value;
+                    return true;
+                }
+            }
+
+            value = string.Empty;
+            return false;
+        }
+
+        public IEnumerator<KeyValuePair<string, string>> GetEnumerator() =>
+            ((IEnumerable<KeyValuePair<string, string>>)_entries).GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() =>
+            _entries.GetEnumerator();
     }
 
     private static int ParseNumber(string? value)

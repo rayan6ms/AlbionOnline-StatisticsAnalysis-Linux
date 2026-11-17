@@ -627,7 +627,7 @@ internal sealed class BlackMarketItemRowViewModel : ViewModelBase
 
 internal sealed class BlackMarketPanelViewModel : ViewModelBase
 {
-    private const int MaxConcurrentBlackMarketIconHydrations = 80;
+    private const int MaxConcurrentBlackMarketIconHydrations = 24;
 
     private readonly DashboardTranslations _translations;
     private readonly CurrentBlackMarketHistoryService _service = new();
@@ -638,6 +638,8 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
     private readonly Dictionary<(string ItemUniqueName, int QualityLevel), BlackMarketItemRowViewModel> _rowsByKey = new();
     private readonly HashSet<string> _hydratedUniqueNames = new(StringComparer.Ordinal);
     private readonly List<BlackMarketItemRowViewModel> _allRows = [];
+    private readonly ObservableCollection<BlackMarketItemRowViewModel> _filteredItems = [];
+    private bool _rowsDirty;
     private ItemCatalog _itemCatalog = ItemCatalog.Empty;
     private CurrentBlackMarketHistoryStore? _store;
     private CurrentBlackMarketCaptureAdapter _captureAdapter;
@@ -706,7 +708,14 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public DashboardTranslations Translations => _translations;
     public CurrentBlackMarketHistoryService Service => _service;
-    public ObservableCollection<BlackMarketItemRowViewModel> FilteredItems { get; } = [];
+    public ObservableCollection<BlackMarketItemRowViewModel> FilteredItems
+    {
+        get
+        {
+            EnsureRowsInitialized();
+            return _filteredItems;
+        }
+    }
     public ObservableCollection<CraftingCategoryOption> ItemShopCategories { get; } = [];
     public ObservableCollection<CraftingCategoryOption> ItemSubCategories1 { get; } = [];
     public ObservableCollection<CraftingCategoryOption> ItemSubCategories2 { get; } = [];
@@ -849,9 +858,14 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public BlackMarketItemRowViewModel? SelectedItem
     {
-        get => _selectedItem;
+        get
+        {
+            EnsureRowsInitialized();
+            return _selectedItem;
+        }
         set
         {
+            EnsureRowsInitialized();
             if (SetField(ref _selectedItem, value))
             {
                 RefreshSelectedItemDetails();
@@ -893,14 +907,36 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public string ItemCounterText
     {
-        get => _itemCounterText;
+        get
+        {
+            EnsureRowsInitialized();
+            return _itemCounterText;
+        }
         private set => SetField(ref _itemCounterText, value);
     }
 
     public void SetItemCatalog(ItemCatalog itemCatalog)
     {
         _itemCatalog = itemCatalog ?? ItemCatalog.Empty;
+        _allRows.Clear();
+        _rowsByKey.Clear();
+        _hydratedUniqueNames.Clear();
+        _filteredItems.Clear();
+        _selectedItem = null;
+        _rowsDirty = true;
         RebuildCategories();
+        ItemCounterText = "0/0";
+        RefreshSelectedItemDetails();
+    }
+
+    private void EnsureRowsInitialized()
+    {
+        if (!_rowsDirty)
+        {
+            return;
+        }
+
+        _rowsDirty = false;
         BuildRows();
         RefreshFilteredItems();
         RefreshSelectedItemDetails();
@@ -1064,6 +1100,11 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     private void RefreshAllRowsFromHistory()
     {
+        if (_rowsDirty)
+        {
+            return;
+        }
+
         var now = _utcNowProvider();
         foreach (var row in _allRows)
         {
@@ -1076,6 +1117,12 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     private void RefreshFilteredItems()
     {
+        if (_rowsDirty)
+        {
+            _rowsDirty = false;
+            BuildRows();
+        }
+
         var filter = new CurrentBlackMarketFilterCriteria(
             SearchText: _searchText,
             ShopCategory: string.IsNullOrWhiteSpace(_selectedShopCategory?.Id) ? null : _selectedShopCategory.Id,
@@ -1086,19 +1133,19 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             EnchantmentLevel: _selectedLevel.Key >= 0 ? _selectedLevel.Key : null,
             QualityLevel: _selectedQuality.Key);
 
-        FilteredItems.Clear();
+        _filteredItems.Clear();
         foreach (var row in _allRows)
         {
             if (CurrentBlackMarketHistoryService.MatchesFilter(row.ToDescriptor(), filter))
             {
-                FilteredItems.Add(row);
+                _filteredItems.Add(row);
             }
         }
 
-        ItemCounterText = $"{FilteredItems.Count:N0}/{_allRows.Count:N0}";
-        if (SelectedItem is not null && !FilteredItems.Contains(SelectedItem))
+        ItemCounterText = $"{_filteredItems.Count:N0}/{_allRows.Count:N0}";
+        if (_selectedItem is not null && !_filteredItems.Contains(_selectedItem))
         {
-            SelectedItem = FilteredItems.FirstOrDefault();
+            SelectedItem = _filteredItems.FirstOrDefault();
         }
 
         HydrateVisibleRowIcons();

@@ -165,9 +165,23 @@ public sealed class LinuxFinalParityTests
                 mainTabs.ItemCount.Should().Be(16);
 
                 var tabItems = mainTabs.Items.OfType<TabItem>().ToArray();
+                tabItems[0].Content.Should().BeOfType<DashboardControl>();
+                tabItems[1].Content.Should().BeNull("inactive tabs mount lazily on first visit to reduce startup RAM");
+
+                mainTabs.SelectedIndex = 1;
+                Dispatcher.UIThread.RunJobs();
                 tabItems[1].Content.Should().BeOfType<ItemSearchControl>();
+
+                mainTabs.SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
                 tabItems[2].Content.Should().BeOfType<LoggingControl>();
+
+                mainTabs.SelectedIndex = 3;
+                Dispatcher.UIThread.RunJobs();
                 tabItems[3].Content.Should().BeOfType<DungeonControl>();
+
+                mainTabs.SelectedIndex = 5;
+                Dispatcher.UIThread.RunJobs();
                 tabItems[5].Content.Should().BeOfType<TradeControl>();
             }
             finally

@@ -91,6 +91,24 @@
       <Setter Property="Background" Value="#FFC23A4B" />
       <Setter Property="BorderBrush" Value="#FFE05A69" />
     </Style>
+    <Style Selector="ListBox.VirtualizedList">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.VirtualizedList > ListBoxItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBox.VirtualizedList > ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.VirtualizedList > ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="40,0,30,1,*" Margin="12,4,12,0">
@@ -161,12 +179,12 @@
       </Grid>
     </Border>
 
-    <ScrollViewer Grid.Row="4"
-                  HorizontalScrollBarVisibility="Disabled"
-                  VerticalScrollBarVisibility="Visible">
-      <ItemsControl x:Name="MapHistoryItemsControl"
-                    ItemsSource="{Binding Entries}"
-                    ItemTemplate="{StaticResource ClusterInfoTemplate}" />
-    </ScrollViewer>
+    <ListBox x:Name="MapHistoryItemsControl"
+             Grid.Row="4"
+             Classes="VirtualizedList"
+             ItemsSource="{Binding Entries}"
+             ItemTemplate="{StaticResource ClusterInfoTemplate}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+             ScrollViewer.VerticalScrollBarVisibility="Visible" />
   </Grid>
 </UserControl>

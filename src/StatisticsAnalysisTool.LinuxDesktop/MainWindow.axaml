@@ -126,7 +126,7 @@
     </Style>
     <Style Selector="TabControl.MainTabs">
       <Setter Property="TabStripPlacement" Value="Left" />
-      <Setter Property="Margin" Value="0,90,0,40" />
+      <Setter Property="Margin" Value="0,90,0,50" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="ItemsPanel">
@@ -423,6 +423,13 @@
           <TextBlock Classes="WindowTitle"
                      Text="AlbionOnline - STATISTICS ANALYSIS TOOL"
                      VerticalAlignment="Center" />
+          <TextBlock x:Name="TopBarLinuxBadge"
+                     Text="Linux"
+                     Foreground="#2280BF"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Margin="7,0,0,0"
+                     VerticalAlignment="Center" />
         </StackPanel>
 
         <StackPanel Margin="10,38,295,0"
@@ -664,136 +671,85 @@
       </StackPanel>
     </Border>
 
-    <TabControl Classes="MainTabs"
-                SelectedIndex="{Binding InitialTabIndex, Mode=OneTime}">
+    <TabControl x:Name="MainNavigationTabs"
+                Classes="MainTabs"
+                SelectedIndex="{Binding InitialTabIndex, Mode=OneTime}"
+                SelectionChanged="MainNavigationTabs_SelectionChanged">
       <TabItem Header="{Binding Translations.Dashboard}"
                Tag="{Binding Navigation[Dashboard]}"
-               IsVisible="{Binding IsDashboardTabVisible}">
-        <local:DashboardControl x:Name="DashboardTabControl"
-                                DataContext="{Binding DashboardPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsDashboardTabVisible}" />
       <TabItem Header="{Binding Translations.ItemSearch}"
                Tag="{Binding Navigation[ItemSearch]}"
-               IsVisible="{Binding IsItemSearchTabVisible}">
-        <local:ItemSearchControl DataContext="{Binding ItemSearchPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsItemSearchTabVisible}" />
       <TabItem Header="{Binding Translations.Logging}"
                Tag="{Binding Navigation[Logging]}"
-               IsVisible="{Binding IsLoggingTabVisible}">
-        <local:LoggingControl DataContext="{Binding LoggingPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsLoggingTabVisible}" />
       <TabItem Header="{Binding Translations.Dungeons}"
                Tag="{Binding Navigation[Dungeons]}"
-               IsVisible="{Binding IsDungeonsTabVisible}">
-        <local:DungeonControl DataContext="{Binding DungeonsPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsDungeonsTabVisible}" />
       <TabItem Header="{Binding Translations.DamageMeter}"
                Tag="{Binding Navigation[DamageMeter]}"
-               IsVisible="{Binding IsDamageMeterTabVisible}">
-        <local:DamageMeterControl
-            DataContext="{Binding DamageMeterPanel}"
-            OpenExtendedDamageMeterRequested="OpenExtendedDamageMeterRequested" />
-      </TabItem>
+               IsVisible="{Binding IsDamageMeterTabVisible}" />
       <TabItem Header="{Binding Translations.TradeMonitoring}"
                Tag="{Binding Navigation[TradeMonitoring]}"
-               IsVisible="{Binding IsTradeMonitoringTabVisible}">
-        <local:TradeControl DataContext="{Binding TradePanel}" />
-      </TabItem>
+               IsVisible="{Binding IsTradeMonitoringTabVisible}" />
       <TabItem Header="{Binding Translations.Gathering}"
                Tag="{Binding Navigation[Gathering]}"
-               IsVisible="{Binding IsGatheringTabVisible}">
-        <local:GatheringControl x:Name="GatheringTabControl"
-                                DataContext="{Binding GatheringPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsGatheringTabVisible}" />
       <TabItem Header="{Binding Translations.Crafting}"
                Tag="{Binding Navigation[Crafting]}"
-               IsVisible="{Binding IsCraftingTabVisible}">
-        <local:CraftingControl x:Name="CraftingControl"
-                               DataContext="{Binding CraftingPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsCraftingTabVisible}" />
       <TabItem Header="{Binding Translations.Party}"
                Tag="{Binding Navigation[Party]}"
-               IsVisible="{Binding IsPartyTabVisible}">
-        <local:PartyControl x:Name="PartyControl"
-                            DataContext="{Binding PartyPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsPartyTabVisible}" />
       <TabItem Header="{Binding Translations.Guild}"
                Tag="{Binding Navigation[Guild]}"
-               IsVisible="{Binding IsGuildTabVisible}">
-        <local:GuildControl x:Name="GuildControl"
-                            DataContext="{Binding GuildPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsGuildTabVisible}" />
       <TabItem Header="{Binding Translations.StorageHistory}"
                Tag="{Binding Navigation[StorageHistory]}"
-               IsVisible="{Binding IsStorageHistoryTabVisible}">
-        <local:StorageHistoryControl x:Name="StorageHistoryControl"
-                                     DataContext="{Binding StorageHistoryPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsStorageHistoryTabVisible}" />
       <TabItem Header="{Binding Translations.MapHistory}"
                Tag="{Binding Navigation[MapHistory]}"
-               IsVisible="{Binding IsMapHistoryTabVisible}">
-        <local:MapHistoryControl x:Name="MapHistoryControl"
-                                 DataContext="{Binding MapHistoryPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsMapHistoryTabVisible}" />
       <TabItem Header="{Binding Translations.PlayerInformation}"
                Tag="{Binding Navigation[PlayerInformation]}"
-               IsVisible="{Binding IsPlayerInformationTabVisible}">
-        <local:PlayerInformationControl x:Name="PlayerInformationControl"
-                                        DataContext="{Binding PlayerInformationPanel}" />
-      </TabItem>
+               IsVisible="{Binding IsPlayerInformationTabVisible}" />
       <TabItem Classes="NavDonations"
                Header="{Binding Translations.Donations}"
-               Tag="{Binding Navigation[Donations]}">
-        <local:DonationControl x:Name="DonationsControl"
-                               DataContext="{Binding DonationsPanel}"
-                               ExternalLinkRequested="DonationControl_ExternalLinkRequested" />
-      </TabItem>
+               Tag="{Binding Navigation[Donations]}" />
       <TabItem Classes="NavThanks"
                Header="{Binding Translations.Thanks}"
-               Tag="{Binding Navigation[Thanks]}">
-        <local:ThanksControl x:Name="ThanksControl"
-                             DataContext="{Binding ThanksPanel}" />
-      </TabItem>
+               Tag="{Binding Navigation[Thanks]}" />
       <TabItem Header="{Binding Translations.Settings}"
-               Tag="{Binding Navigation[Settings]}">
-        <local:SettingsControl x:Name="SettingsControl"
-                               DataContext="{Binding SettingsPanel}"
-                               GameFolderRequested="SettingsGameFolder_PointerPressed"
-                               PrepareGameDataRequested="SettingsPrepareGameData_Click"
-                               CheckCaptureSetupRequested="SettingsCaptureStatus_Click"
-                               CheckForUpdateRequested="SettingsCheckForUpdate_Click"
-                               OpenToolDirectoryRequested="SettingsOpenToolDirectory_Click"
-                               OpenUserDataDirectoryRequested="SettingsOpenUserDataDirectory_Click"
-                               BackupNowRequested="SettingsBackupNow_Click"
-                               OpenDebugConsoleRequested="SettingsOpenDebugConsole_Click"
-                               SaveRequested="SettingsSave_Click" />
-      </TabItem>
+               Tag="{Binding Navigation[Settings]}" />
     </TabControl>
 
-    <Border Height="40" VerticalAlignment="Bottom">
-      <Grid Height="30"
-            Margin="10,0,20,10"
-            VerticalAlignment="Bottom">
-        <Label Content="Made by Triky313"
-               Foreground="#E9EDF1"
-               FontSize="14"
-               Padding="0"
-               Margin="0,0,0,14"
-               Height="24"
-               HorizontalAlignment="Left"
-               VerticalAlignment="Bottom"
-               VerticalContentAlignment="Bottom" />
-        <Label Content="{Binding FooterVersionText}"
-               Foreground="{Binding FooterVersionBrush}"
-               ToolTip.Tip="{Binding FooterUpdateMessage}"
-               FontSize="14"
-               Padding="0"
-               Height="24"
-               Cursor="Arrow"
-               HorizontalAlignment="Left"
-               VerticalAlignment="Bottom"
-               VerticalContentAlignment="Bottom"
-               PointerPressed="FooterVersion_PointerPressed" />
+    <Border Height="50" VerticalAlignment="Bottom">
+      <Grid Margin="10,0,20,6"
+            VerticalAlignment="Center">
+        <StackPanel Orientation="Vertical"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Spacing="0">
+          <TextBlock x:Name="FooterUpstreamAuthorText"
+                     Text="Made by Triky313"
+                     Foreground="#E9EDF1"
+                     FontSize="13"
+                     LineHeight="15" />
+          <TextBlock x:Name="FooterVersionLabel"
+                     Text="{Binding FooterVersionText}"
+                     Foreground="{Binding FooterVersionBrush}"
+                     ToolTip.Tip="{Binding FooterUpdateMessage}"
+                     FontSize="13"
+                     LineHeight="15"
+                     Cursor="Hand"
+                     PointerPressed="FooterVersion_PointerPressed" />
+          <TextBlock x:Name="FooterLinuxPortCreditText"
+                     Text="Linux port by rayan6ms"
+                     Foreground="#9BA8B5"
+                     FontSize="11"
+                     LineHeight="13" />
+        </StackPanel>
 
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"

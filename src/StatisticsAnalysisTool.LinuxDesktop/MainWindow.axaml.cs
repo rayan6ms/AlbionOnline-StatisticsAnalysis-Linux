@@ -24,6 +24,102 @@ public partial class MainWindow : Window
         InitializeComponent();
         Opened += MainWindow_Opened;
         PropertyChanged += MainWindow_PropertyChanged;
+        DataContextChanged += MainWindow_DataContextChanged;
+    }
+
+    private void MainWindow_DataContextChanged(object? sender, EventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            var initialIndex = MainNavigationTabs.SelectedIndex >= 0
+                ? MainNavigationTabs.SelectedIndex
+                : viewModel.InitialTabIndex;
+            EnsureTabContent(initialIndex, viewModel);
+        }
+    }
+
+    private void MainNavigationTabs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, MainNavigationTabs)
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        EnsureTabContent(MainNavigationTabs.SelectedIndex, viewModel);
+    }
+
+    private void EnsureTabContent(int index, MainWindowViewModel viewModel)
+    {
+        if (index < 0 || index >= MainNavigationTabs.Items.Count)
+        {
+            return;
+        }
+
+        if (MainNavigationTabs.Items[index] is not TabItem tabItem)
+        {
+            return;
+        }
+
+        if (index is 1 or 7)
+        {
+            _ = viewModel.EnsureItemsMetadataLoadedAsync(viewModel.ShutdownToken);
+        }
+
+        if (tabItem.Content is not null)
+        {
+            return;
+        }
+
+        tabItem.Content = index switch
+        {
+            0 => new DashboardControl { Name = "DashboardTabControl", DataContext = viewModel.DashboardPanel },
+            1 => new ItemSearchControl { DataContext = viewModel.ItemSearchPanel },
+            2 => new LoggingControl { DataContext = viewModel.LoggingPanel },
+            3 => new DungeonControl { DataContext = viewModel.DungeonsPanel },
+            4 => CreateDamageMeterControl(viewModel),
+            5 => new TradeControl { DataContext = viewModel.TradePanel },
+            6 => new GatheringControl { Name = "GatheringTabControl", DataContext = viewModel.GatheringPanel },
+            7 => new CraftingControl { Name = "CraftingControl", DataContext = viewModel.CraftingPanel },
+            8 => new PartyControl { Name = "PartyControl", DataContext = viewModel.PartyPanel },
+            9 => new GuildControl { Name = "GuildControl", DataContext = viewModel.GuildPanel },
+            10 => new StorageHistoryControl { Name = "StorageHistoryControl", DataContext = viewModel.StorageHistoryPanel },
+            11 => new MapHistoryControl { Name = "MapHistoryControl", DataContext = viewModel.MapHistoryPanel },
+            12 => new PlayerInformationControl { Name = "PlayerInformationControl", DataContext = viewModel.PlayerInformationPanel },
+            13 => CreateDonationControl(viewModel),
+            14 => new ThanksControl { Name = "ThanksControl", DataContext = viewModel.ThanksPanel },
+            15 => CreateSettingsControl(viewModel),
+            _ => null
+        };
+    }
+
+    private DamageMeterControl CreateDamageMeterControl(MainWindowViewModel viewModel)
+    {
+        var control = new DamageMeterControl { DataContext = viewModel.DamageMeterPanel };
+        control.OpenExtendedDamageMeterRequested += OpenExtendedDamageMeterRequested;
+        return control;
+    }
+
+    private DonationControl CreateDonationControl(MainWindowViewModel viewModel)
+    {
+        var control = new DonationControl { Name = "DonationsControl", DataContext = viewModel.DonationsPanel };
+        control.ExternalLinkRequested += DonationControl_ExternalLinkRequested;
+        return control;
+    }
+
+    private SettingsControl CreateSettingsControl(MainWindowViewModel viewModel)
+    {
+        var control = new SettingsControl { Name = "SettingsControl", DataContext = viewModel.SettingsPanel };
+        control.GameFolderRequested += SettingsGameFolder_PointerPressed;
+        control.PrepareGameDataRequested += SettingsPrepareGameData_Click;
+        control.CheckCaptureSetupRequested += SettingsCaptureStatus_Click;
+        control.CheckForUpdateRequested += SettingsCheckForUpdate_Click;
+        control.OpenToolDirectoryRequested += SettingsOpenToolDirectory_Click;
+        control.OpenUserDataDirectoryRequested += SettingsOpenUserDataDirectory_Click;
+        control.BackupNowRequested += SettingsBackupNow_Click;
+        control.OpenDebugConsoleRequested += SettingsOpenDebugConsole_Click;
+        control.SaveRequested += SettingsSave_Click;
+        return control;
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)

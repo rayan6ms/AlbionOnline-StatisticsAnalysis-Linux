@@ -587,6 +587,10 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     private string? _lastMobTypeFiltersFingerprint;
     private string? _lastMobFactionFiltersFingerprint;
     private IReadOnlyList<DashboardMobRowViewModel> _visibleMobs = Array.Empty<DashboardMobRowViewModel>();
+    private DashboardMobsSnapshot? _pendingMobsSnapshot;
+    private CultureInfo _pendingMobsCulture = CultureInfo.CurrentCulture;
+    private bool _visibleMobsDirty;
+    private bool _mobsProjectionDeferred;
 
     // Loot KPIs
     private string _lootTotalValueText = "0";
@@ -767,7 +771,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     public ObservableCollection<DashboardMobFilter> MobFactionFilters { get; } = [];
     public IReadOnlyList<DashboardMobRowViewModel> VisibleMobs
     {
-        get => _visibleMobs;
+        get
+        {
+            EnsureMobsProjectionLoaded();
+            MaterializeVisibleMobsIfNeeded(notify: false);
+            return _visibleMobs;
+        }
         private set
         {
             if (SetField(ref _visibleMobs, value))
@@ -802,7 +811,14 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     public int SelectedTabIndex
     {
         get => _selectedTabIndex;
-        set => SetField(ref _selectedTabIndex, value);
+        set
+        {
+            if (SetField(ref _selectedTabIndex, value) && value == 4)
+            {
+                EnsureMobsProjectionLoaded();
+                MaterializeVisibleMobsIfNeeded(notify: true);
+            }
+        }
     }
 
     public DashboardRangeFilterItem SelectedChartRange
@@ -1344,6 +1360,11 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             .Select(x => x.ValueType)
             .ToHashSet();
 
+        var includeMobs = _selectedTabIndex == 4;
+        var scopes = includeMobs
+            ? DashboardUpdateScope.All
+            : DashboardUpdateScope.All & ~DashboardUpdateScope.Mobs;
+
         var culture = Translations.Culture;
         var snapshot = DashboardSessionProjection.Create(
             _hostSnapshot,
@@ -1360,6 +1381,52 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             ResolveAreaName,
             TranslateWithValue,
             _currentLocalPlayerName,
+            mobsCatalog: includeMobs && _dashboardMobCatalog.HasDashboardMetadata ? _dashboardMobCatalog : null,
+            gameTranslate: key => _itemCatalog.TryGet(key, out var item) && item is not null
+                ? item.GetLocalizedName(Translations.CultureName)
+                : key,
+            mobSearch: MobSearchText,
+            mobType: SelectedMobTypeCategory?.Value,
+            mobFaction: SelectedMobFaction?.Value,
+            configuredMobCultureTag: Translations.CultureName,
+            mobDateCulture: culture,
+            scopes: scopes);
+
+        _mobsProjectionDeferred = !includeMobs;
+        _projection = snapshot;
+        ApplyProjectionToViewModel(snapshot, culture, updateMobs: includeMobs);
+    }
+
+    private void EnsureMobsProjectionLoaded()
+    {
+        if (!_mobsProjectionDeferred)
+        {
+            return;
+        }
+
+        _mobsProjectionDeferred = false;
+        var nowUtc = _overrideNowUtc ?? _utcNow();
+        if (nowUtc.Kind != DateTimeKind.Utc)
+        {
+            nowUtc = nowUtc.ToUniversalTime();
+        }
+
+        var culture = Translations.Culture;
+        var mobsSnapshot = DashboardSessionProjection.Create(
+            _hostSnapshot,
+            nowUtc,
+            _timeZone,
+            culture,
+            SelectedChartRange.Option,
+            SelectedContentFilter.ContentType,
+            SelectedFaction.FactionId,
+            null,
+            Translations.AllSessions,
+            ResolveLootCatalogItem,
+            Translations.Translate,
+            ResolveAreaName,
+            TranslateWithValue,
+            _currentLocalPlayerName,
             mobsCatalog: _dashboardMobCatalog.HasDashboardMetadata ? _dashboardMobCatalog : null,
             gameTranslate: key => _itemCatalog.TryGet(key, out var item) && item is not null
                 ? item.GetLocalizedName(Translations.CultureName)
@@ -1369,13 +1436,11 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             mobFaction: SelectedMobFaction?.Value,
             configuredMobCultureTag: Translations.CultureName,
             mobDateCulture: culture,
-            scopes: DashboardUpdateScope.All);
-
-        _projection = snapshot;
-        ApplyProjectionToViewModel(snapshot, culture);
+            scopes: DashboardUpdateScope.Mobs);
+        UpdateMobsTab(mobsSnapshot.Mobs, culture);
     }
 
-    private void ApplyProjectionToViewModel(DashboardSessionStatisticsSnapshot snapshot, CultureInfo culture)
+    private void ApplyProjectionToViewModel(DashboardSessionStatisticsSnapshot snapshot, CultureInfo culture, bool updateMobs)
     {
         var comparisonText = Translations.Translate(snapshot.ComparisonKey);
         if (string.Equals(comparisonText, snapshot.ComparisonKey, StringComparison.Ordinal))
@@ -1408,7 +1473,10 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         UpdateLootTab(snapshot.Loot, culture);
         UpdateCombatTab(snapshot.Combat, culture);
         UpdateEconomyTab(snapshot.Economy, culture);
-        UpdateMobsTab(snapshot.Mobs, culture);
+        if (updateMobs)
+        {
+            UpdateMobsTab(snapshot.Mobs, culture);
+        }
 
         StatusMessage = !string.IsNullOrWhiteSpace(snapshot.Error)
             ? snapshot.Error!
@@ -1738,6 +1806,8 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             OnPropertyChanged(nameof(TotalMobsKilledPerHourInline));
             TotalMobsKilledDeltaText = "→ 0 (0.0%)";
             MobCountText = "0 / 0";
+            _pendingMobsSnapshot = null;
+            _visibleMobsDirty = false;
             _lastVisibleMobsFingerprint = null;
             VisibleMobs = Array.Empty<DashboardMobRowViewModel>();
             return;
@@ -1787,6 +1857,41 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             _suppressSelectionCallbacks = false;
         }
 
+        _pendingMobsSnapshot = mobs;
+        _pendingMobsCulture = culture;
+        _visibleMobsDirty = true;
+
+        if (_selectedTabIndex == 4)
+        {
+            MaterializeVisibleMobsIfNeeded(notify: true);
+        }
+    }
+
+    private void MaterializeVisibleMobsIfNeeded(bool notify)
+    {
+        if (!_visibleMobsDirty)
+        {
+            return;
+        }
+
+        _visibleMobsDirty = false;
+        var mobs = _pendingMobsSnapshot;
+        var culture = _pendingMobsCulture;
+        if (mobs is null)
+        {
+            _lastVisibleMobsFingerprint = null;
+            if (notify)
+            {
+                VisibleMobs = Array.Empty<DashboardMobRowViewModel>();
+            }
+            else
+            {
+                _visibleMobs = Array.Empty<DashboardMobRowViewModel>();
+            }
+
+            return;
+        }
+
         var visibleMobsFingerprint = BuildVisibleMobsFingerprint(mobs.VisibleMobs, culture);
         if (string.Equals(_lastVisibleMobsFingerprint, visibleMobsFingerprint, StringComparison.Ordinal))
         {
@@ -1818,7 +1923,14 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             rows[i] = row;
         }
 
-        VisibleMobs = rows;
+        if (notify)
+        {
+            VisibleMobs = rows;
+        }
+        else
+        {
+            _visibleMobs = rows;
+        }
     }
 
     private static string BuildMobFilterFingerprint(IReadOnlyList<DashboardMobFilter> filters)

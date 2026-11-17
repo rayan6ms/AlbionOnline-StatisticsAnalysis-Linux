@@ -14,7 +14,31 @@ public sealed class DashboardMobCatalog
     public DashboardMobCatalog(IEnumerable<DashboardMobDefinition> entries, bool hasDashboardMetadata = true)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        _entries = entries.Select(x => x?.Clone() ?? throw new InvalidDataException("Null mob definition.")).ToArray();
+        var stringPool = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? Pool(string? value)
+        {
+            if (value is null) return null;
+            if (value.Length == 0) return string.Empty;
+            if (stringPool.TryGetValue(value, out var existing)) return existing;
+            stringPool[value] = value;
+            return value;
+        }
+
+        _entries = entries.Select(x =>
+        {
+            var clone = x?.Clone() ?? throw new InvalidDataException("Null mob definition.");
+            clone.MobTypeCategory = Pool(clone.MobTypeCategory);
+            clone.NpcHostility = Pool(clone.NpcHostility);
+            clone.AttackType = Pool(clone.AttackType);
+            clone.NameLocatag = Pool(clone.NameLocatag);
+            clone.Avatar = Pool(clone.Avatar);
+            clone.Faction = Pool(clone.Faction);
+            clone.DangerState = Pool(clone.DangerState);
+            clone.Category = Pool(clone.Category);
+            clone.EnergyRewardSpell = Pool(clone.EnergyRewardSpell);
+            clone.IgnoreDifficultyBonus = Pool(clone.IgnoreDifficultyBonus);
+            return clone;
+        }).ToArray();
         _visualNames = _entries.Where(x => !string.IsNullOrWhiteSpace(x.NameLocatag))
             .GroupBy(Visual).Where(x => x.Key.Faction.Length > 0 && x.Key.Avatar.Length > 0)
             .Select(x => (x.Key, Names: x.Select(m => m.NameLocatag!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()))
@@ -51,13 +75,34 @@ public sealed class DashboardMobCatalog
         using var document = await JsonDocument.ParseAsync(stream, new() { CommentHandling = JsonCommentHandling.Skip }, cancellationToken);
         var root = document.RootElement;
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("Mobs", out var mobs) && mobs.TryGetProperty("Mob", out var rows)) root = rows;
-        var sources = root.ValueKind switch
-        { JsonValueKind.Array => root.EnumerateArray().ToArray(), JsonValueKind.Object when root.TryGetProperty("@uniquename", out _) => [root],
-            _ => throw new InvalidDataException("Invalid current mob catalog shape.") };
-        var definitions = sources.Select(x => x.Deserialize<DashboardMobDefinition>(Options)
-            ?? throw new InvalidDataException("Null mob definition.")).ToArray();
-        if (definitions.Length == 0) throw new InvalidDataException("Empty current mob catalog.");
-        return new(definitions, sources.Any(x => x.TryGetProperty("@mobtypecategory", out _)));
+        var definitions = new List<DashboardMobDefinition>();
+        var hasDashboardMetadata = false;
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in root.EnumerateArray())
+            {
+                if (!hasDashboardMetadata && item.TryGetProperty("@mobtypecategory", out _))
+                {
+                    hasDashboardMetadata = true;
+                }
+
+                definitions.Add(item.Deserialize<DashboardMobDefinition>(Options)
+                    ?? throw new InvalidDataException("Null mob definition."));
+            }
+        }
+        else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("@uniquename", out _))
+        {
+            hasDashboardMetadata = root.TryGetProperty("@mobtypecategory", out _);
+            definitions.Add(root.Deserialize<DashboardMobDefinition>(Options)
+                ?? throw new InvalidDataException("Null mob definition."));
+        }
+        else
+        {
+            throw new InvalidDataException("Invalid current mob catalog shape.");
+        }
+
+        if (definitions.Count == 0) throw new InvalidDataException("Empty current mob catalog.");
+        return new(definitions, hasDashboardMetadata);
     }
     private static (string Faction, string Avatar) Visual(DashboardMobDefinition mob)
         => (Normalize(mob.Faction), Normalize(mob.Avatar));
