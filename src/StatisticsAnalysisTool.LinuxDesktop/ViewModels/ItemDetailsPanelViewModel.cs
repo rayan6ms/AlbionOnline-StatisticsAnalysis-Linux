@@ -1170,6 +1170,14 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
         }
     }
 
+    public void ReleaseTransientCatalogForMemory()
+    {
+        _metadataIndex.Clear();
+        _metadataIndex.TrimExcess();
+        _informationResolver = new CurrentItemInformationResolver([]);
+        SelectItem(null);
+    }
+
     private CurrentItemDetailsMetadata? TryGetMetadata(string uniqueName) =>
         _metadataIndex.TryGetValue(uniqueName, out var meta) ? meta : null;
 

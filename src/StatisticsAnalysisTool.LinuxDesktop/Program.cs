@@ -29,12 +29,20 @@ internal static class Program
                 UseGLibMainLoop = true,
                 UseDBusFilePicker = !UseGtkFilePickerForFixture(argList)
             };
-            if (UseSoftwareRenderingForFixture(argList))
+            // Default to Skia software rendering on Linux to avoid loading
+            // ~180-220 MB of Mesa/LLVM/OpenGL driver memory for a 2D UI.
+            // Pass --hardware-rendering to opt into GLX/EGL hardware rendering.
+            if (UseSoftwareRenderingForFixture(argList)
+                || !HasOption(argList, "--hardware-rendering"))
             {
                 x11Options.RenderingMode = [X11RenderingMode.Software];
             }
 
             builder.With(x11Options);
+            builder.With(new SkiaOptions
+            {
+                MaxGpuResourceSizeBytes = 16 * 1024 * 1024
+            });
         }
 
         return builder;

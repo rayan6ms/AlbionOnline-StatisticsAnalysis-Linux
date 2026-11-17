@@ -1096,6 +1096,19 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         RefreshProjection();
     }
 
+    public void ReleaseMobsCatalogForMemory()
+    {
+        _dashboardMobCatalog = new([], hasDashboardMetadata: false);
+        _pendingMobsSnapshot = null;
+        _lastVisibleMobsFingerprint = null;
+        _visibleMobsDirty = true;
+        _mobsProjectionDeferred = true;
+        if (_visibleMobs.Count > 0)
+        {
+            VisibleMobs = Array.Empty<DashboardMobRowViewModel>();
+        }
+    }
+
     public void SetLocalPlayerName(string? playerName)
     {
         var normalized = playerName?.Trim() ?? string.Empty;

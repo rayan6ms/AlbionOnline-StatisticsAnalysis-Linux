@@ -929,6 +929,23 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         RefreshSelectedItemDetails();
     }
 
+    public void ReleaseRowsForMemory()
+    {
+        _itemCatalog = ItemCatalog.Empty;
+        _allRows.Clear();
+        _allRows.TrimExcess();
+        _rowsByKey.Clear();
+        _rowsByKey.TrimExcess();
+        _hydratedUniqueNames.Clear();
+        _hydratedUniqueNames.TrimExcess();
+        _filteredItems.Clear();
+        _selectedItem = null;
+        _rowsDirty = true;
+        _chartSeries = [];
+        OnPropertyChanged(nameof(SelectedItem));
+        OnPropertyChanged(nameof(ChartSeries));
+    }
+
     private void EnsureRowsInitialized()
     {
         if (!_rowsDirty)
@@ -2306,6 +2323,15 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         _craftingMetadata = craftingMetadata ?? new Dictionary<string, CurrentCraftingItemMetadata>(StringComparer.OrdinalIgnoreCase);
         RebuildItemCategories();
         UpdateItemSearchResults(openPopup: false);
+    }
+
+    public void ReleaseCatalogForMemory()
+    {
+        _itemCatalog = ItemCatalog.Empty;
+        _craftingMetadata = new Dictionary<string, CurrentCraftingItemMetadata>(StringComparer.OrdinalIgnoreCase);
+        ItemSearchResults.Clear();
+        BlackMarket.ReleaseRowsForMemory();
+        LossExplorer.SetItemCatalog(ItemCatalog.Empty);
     }
 
     public void SwitchStores(

@@ -373,6 +373,10 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
 
     public void SetCatalog(ItemCatalog catalog)
     {
+        var previousCategory = _selectedCategory?.Value;
+        var previousSubCategory1 = _selectedSubCategory1?.Value;
+        var previousSubCategory2 = _selectedSubCategory2?.Value;
+        var previousSubCategory3 = _selectedSubCategory3?.Value;
         _catalog = catalog ?? ItemCatalog.Empty;
         ItemDetails.SetCatalog(_catalog);
         if (IsFixture && _states.Count == 0)
@@ -384,9 +388,40 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
         CategoryOptions = CreateStringOptions(
             _catalog.Entries.Select(item => item.ShopCategory));
         OnPropertyChanged(nameof(CategoryOptions));
-        _selectedCategory = CategoryOptions[0];
+        _selectedCategory = (!IsFixture && !string.IsNullOrWhiteSpace(previousCategory))
+            ? CategoryOptions.FirstOrDefault(o => string.Equals(o.Value, previousCategory, StringComparison.Ordinal)) ?? CategoryOptions[0]
+            : CategoryOptions[0];
         OnPropertyChanged(nameof(SelectedCategory));
         RebuildSubCategories();
+        if (!IsFixture && !string.IsNullOrWhiteSpace(previousSubCategory1))
+        {
+            var matchedSub1 = SubCategory1Options.FirstOrDefault(o => string.Equals(o.Value, previousSubCategory1, StringComparison.Ordinal));
+            if (matchedSub1 is not null)
+            {
+                _selectedSubCategory1 = matchedSub1;
+                OnPropertyChanged(nameof(SelectedSubCategory1));
+                RebuildSubCategory2();
+                if (!string.IsNullOrWhiteSpace(previousSubCategory2))
+                {
+                    var matchedSub2 = SubCategory2Options.FirstOrDefault(o => string.Equals(o.Value, previousSubCategory2, StringComparison.Ordinal));
+                    if (matchedSub2 is not null)
+                    {
+                        _selectedSubCategory2 = matchedSub2;
+                        OnPropertyChanged(nameof(SelectedSubCategory2));
+                        RebuildSubCategory3();
+                        if (!string.IsNullOrWhiteSpace(previousSubCategory3))
+                        {
+                            var matchedSub3 = SubCategory3Options.FirstOrDefault(o => string.Equals(o.Value, previousSubCategory3, StringComparison.Ordinal));
+                            if (matchedSub3 is not null)
+                            {
+                                _selectedSubCategory3 = matchedSub3;
+                                OnPropertyChanged(nameof(SelectedSubCategory3));
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         if (string.Equals(FixtureMode, "filtered", StringComparison.Ordinal))
         {
@@ -403,6 +438,16 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
             "information",
             StringComparison.Ordinal);
         Refresh();
+    }
+
+    public void ReleaseCatalogForMemory()
+    {
+        _catalog = ItemCatalog.Empty;
+        _selectedRow = null;
+        Rows.Clear();
+        ItemDetails.ReleaseTransientCatalogForMemory();
+        OnPropertyChanged(nameof(SelectedRow));
+        OnPropertyChanged(nameof(IsItemDetailsSelected));
     }
 
     public void SetStates(

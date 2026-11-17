@@ -61,36 +61,74 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (index is 1 or 7)
+        var unmountedAny = false;
+        for (var i = 0; i < MainNavigationTabs.Items.Count; i++)
         {
-            _ = viewModel.EnsureItemsMetadataLoadedAsync(viewModel.ShutdownToken);
+            if (i == index || MainNavigationTabs.Items[i] is not TabItem otherTab || otherTab.Content is null)
+            {
+                continue;
+            }
+
+            DetachTabControlEvents(otherTab.Content);
+            otherTab.Content = null;
+            viewModel.OnMainTabDeactivated(i);
+            unmountedAny = true;
         }
 
-        if (tabItem.Content is not null)
+        viewModel.OnMainTabActivated(index);
+
+        if (tabItem.Content is null)
         {
-            return;
+            tabItem.Content = index switch
+            {
+                0 => new DashboardControl { Name = "DashboardTabControl", DataContext = viewModel.DashboardPanel },
+                1 => new ItemSearchControl { DataContext = viewModel.ItemSearchPanel },
+                2 => new LoggingControl { DataContext = viewModel.LoggingPanel },
+                3 => new DungeonControl { DataContext = viewModel.DungeonsPanel },
+                4 => CreateDamageMeterControl(viewModel),
+                5 => new TradeControl { DataContext = viewModel.TradePanel },
+                6 => new GatheringControl { Name = "GatheringTabControl", DataContext = viewModel.GatheringPanel },
+                7 => new CraftingControl { Name = "CraftingControl", DataContext = viewModel.CraftingPanel },
+                8 => new PartyControl { Name = "PartyControl", DataContext = viewModel.PartyPanel },
+                9 => new GuildControl { Name = "GuildControl", DataContext = viewModel.GuildPanel },
+                10 => new StorageHistoryControl { Name = "StorageHistoryControl", DataContext = viewModel.StorageHistoryPanel },
+                11 => new MapHistoryControl { Name = "MapHistoryControl", DataContext = viewModel.MapHistoryPanel },
+                12 => new PlayerInformationControl { Name = "PlayerInformationControl", DataContext = viewModel.PlayerInformationPanel },
+                13 => CreateDonationControl(viewModel),
+                14 => new ThanksControl { Name = "ThanksControl", DataContext = viewModel.ThanksPanel },
+                15 => CreateSettingsControl(viewModel),
+                _ => null
+            };
         }
 
-        tabItem.Content = index switch
+        if (unmountedAny)
         {
-            0 => new DashboardControl { Name = "DashboardTabControl", DataContext = viewModel.DashboardPanel },
-            1 => new ItemSearchControl { DataContext = viewModel.ItemSearchPanel },
-            2 => new LoggingControl { DataContext = viewModel.LoggingPanel },
-            3 => new DungeonControl { DataContext = viewModel.DungeonsPanel },
-            4 => CreateDamageMeterControl(viewModel),
-            5 => new TradeControl { DataContext = viewModel.TradePanel },
-            6 => new GatheringControl { Name = "GatheringTabControl", DataContext = viewModel.GatheringPanel },
-            7 => new CraftingControl { Name = "CraftingControl", DataContext = viewModel.CraftingPanel },
-            8 => new PartyControl { Name = "PartyControl", DataContext = viewModel.PartyPanel },
-            9 => new GuildControl { Name = "GuildControl", DataContext = viewModel.GuildPanel },
-            10 => new StorageHistoryControl { Name = "StorageHistoryControl", DataContext = viewModel.StorageHistoryPanel },
-            11 => new MapHistoryControl { Name = "MapHistoryControl", DataContext = viewModel.MapHistoryPanel },
-            12 => new PlayerInformationControl { Name = "PlayerInformationControl", DataContext = viewModel.PlayerInformationPanel },
-            13 => CreateDonationControl(viewModel),
-            14 => new ThanksControl { Name = "ThanksControl", DataContext = viewModel.ThanksPanel },
-            15 => CreateSettingsControl(viewModel),
-            _ => null
-        };
+            viewModel.ScheduleMemoryTrim();
+        }
+    }
+
+    private void DetachTabControlEvents(object content)
+    {
+        switch (content)
+        {
+            case DamageMeterControl damageMeter:
+                damageMeter.OpenExtendedDamageMeterRequested -= OpenExtendedDamageMeterRequested;
+                break;
+            case DonationControl donation:
+                donation.ExternalLinkRequested -= DonationControl_ExternalLinkRequested;
+                break;
+            case SettingsControl settings:
+                settings.GameFolderRequested -= SettingsGameFolder_PointerPressed;
+                settings.PrepareGameDataRequested -= SettingsPrepareGameData_Click;
+                settings.CheckCaptureSetupRequested -= SettingsCaptureStatus_Click;
+                settings.CheckForUpdateRequested -= SettingsCheckForUpdate_Click;
+                settings.OpenToolDirectoryRequested -= SettingsOpenToolDirectory_Click;
+                settings.OpenUserDataDirectoryRequested -= SettingsOpenUserDataDirectory_Click;
+                settings.BackupNowRequested -= SettingsBackupNow_Click;
+                settings.OpenDebugConsoleRequested -= SettingsOpenDebugConsole_Click;
+                settings.SaveRequested -= SettingsSave_Click;
+                break;
+        }
     }
 
     private DamageMeterControl CreateDamageMeterControl(MainWindowViewModel viewModel)

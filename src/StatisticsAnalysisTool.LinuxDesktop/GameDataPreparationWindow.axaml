@@ -72,56 +72,94 @@
                    VerticalAlignment="Center" />
 
         <Grid ColumnDefinitions="*,22,2,22,*"
-              HorizontalAlignment="Center">
-          <StackPanel Grid.Column="0"
-                      Width="381"
-                      Margin="10">
-            <TextBlock Text="{Binding Translations.StandaloneLauncher}"
-                       Height="24"
-                       Foreground="#3498DB"
-                       FontSize="18"
-                       FontWeight="SemiBold" />
-            <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder.png"
-                   Width="331"
-                   Height="140"
-                   Stretch="Uniform"
-                   HorizontalAlignment="Left" />
-            <TextBlock Text="{Binding Translations.StandaloneLauncherMessage}"
-                       Width="325"
-                       Height="60"
-                       Foreground="#E9EDF1"
-                       FontSize="12"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap" />
-          </StackPanel>
+              HorizontalAlignment="Center"
+              Margin="0,8,0,8">
+          <Border Grid.Column="0"
+                  Width="390"
+                  Padding="14"
+                  Background="#171A1E"
+                  BorderBrush="#323B43"
+                  BorderThickness="1"
+                  CornerRadius="6">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Steam (Linux / Native)"
+                         Foreground="#3498DB"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="Select the Albion Online folder inside your Steam library:"
+                         Foreground="#C8D1D9"
+                         FontSize="12"
+                         TextWrapping="Wrap" />
+              <Border Background="#111418"
+                      BorderBrush="#2A3138"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="8,6">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="~/.local/share/Steam/steamapps/common/Albion Online"
+                             Foreground="#E9EDF1"
+                             FontFamily="Monospace"
+                             FontSize="11"
+                             TextWrapping="Wrap" />
+                  <TextBlock Text="~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Albion Online"
+                             Foreground="#9BA8B5"
+                             FontFamily="Monospace"
+                             FontSize="10.5"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+              <TextBlock Text="The folder should contain Albion-Online_Data/StreamingAssets/GameData."
+                         Foreground="#9BA8B5"
+                         FontSize="11.5"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
 
           <Border Grid.Column="2"
                   Width="2"
                   Margin="0,10"
                   Background="#63B0E3" />
 
-          <StackPanel Grid.Column="4"
-                      Width="381"
-                      Margin="10">
-            <TextBlock Text="{Binding Translations.SteamLauncher}"
-                       Height="24"
-                       Foreground="#3498DB"
-                       FontSize="18"
-                       FontWeight="SemiBold" />
-            <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder_steam.png"
-                   Width="381"
-                   Height="140"
-                   Stretch="Uniform"
-                   HorizontalAlignment="Left" />
-            <TextBlock Text="{Binding Translations.SteamLauncherMessage}"
-                       Width="325"
-                       Height="60"
-                       Foreground="#E9EDF1"
-                       FontSize="12"
-                       TextAlignment="Center"
-                       TextWrapping="Wrap"
-                       HorizontalAlignment="Center" />
-          </StackPanel>
+          <Border Grid.Column="4"
+                  Width="390"
+                  Padding="14"
+                  Background="#171A1E"
+                  BorderBrush="#323B43"
+                  BorderThickness="1"
+                  CornerRadius="6">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Translations.StandaloneLauncher}"
+                         Foreground="#3498DB"
+                         FontSize="17"
+                         FontWeight="SemiBold" />
+              <TextBlock Text="Select the Albion Online installation folder containing game_x64 or Albion-Online_Data:"
+                         Foreground="#C8D1D9"
+                         FontSize="12"
+                         TextWrapping="Wrap" />
+              <Border Background="#111418"
+                      BorderBrush="#2A3138"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="8,6">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="~/Games/albiononline"
+                             Foreground="#E9EDF1"
+                             FontFamily="Monospace"
+                             FontSize="11"
+                             TextWrapping="Wrap" />
+                  <TextBlock Text="~/albiononline/game_x64"
+                             Foreground="#9BA8B5"
+                             FontFamily="Monospace"
+                             FontSize="11"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+              <TextBlock Text="Flatpak Steam, Lutris, and custom library paths are all supported."
+                         Foreground="#9BA8B5"
+                         FontSize="11.5"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
         </Grid>
 
         <TextBlock Text="{Binding ErrorMessage}"

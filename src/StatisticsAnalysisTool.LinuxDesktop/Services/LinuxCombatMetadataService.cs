@@ -154,7 +154,8 @@ internal sealed class LinuxCombatMetadataService
         string? spellCatalogOverride,
         string? gameFolder,
         IProgress<double>? progress,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool loadDashboardMobCatalog = true)
     {
         return await PrepareAsync(
                 mobCatalogOverride,
@@ -163,8 +164,29 @@ internal sealed class LinuxCombatMetadataService
                 LinuxDesktopPaths.GetMobCatalogPath(),
                 LinuxDesktopPaths.GetSpellCatalogPath(),
                 progress,
-                cancellationToken)
+                cancellationToken,
+                loadDashboardMobCatalog)
             .ConfigureAwait(false);
+    }
+
+    internal async Task<DashboardMobCatalog?> LoadCachedDashboardMobCatalogAsync(
+        string? mobCatalogOverride,
+        CancellationToken cancellationToken = default)
+    {
+        var mobPathIsValid = TryResolvePath(
+            mobCatalogOverride ?? LinuxDesktopPaths.GetMobCatalogPath(),
+            out var mobCatalogPath,
+            out _);
+        if (!mobPathIsValid)
+        {
+            return null;
+        }
+
+        var dashboardMobCatalogPath = ResolveDashboardMobCatalogPath(mobCatalogPath);
+        return await TryLoadDashboardMobAsync(dashboardMobCatalogPath, cancellationToken)
+                   .ConfigureAwait(false)
+               ?? await TryLoadDashboardMobAsync(mobCatalogPath, cancellationToken)
+                   .ConfigureAwait(false);
     }
 
     internal async Task<LinuxCombatMetadataResult> PrepareAsync(
@@ -174,7 +196,8 @@ internal sealed class LinuxCombatMetadataService
         string defaultMobCatalogPath,
         string defaultSpellCatalogPath,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool loadDashboardMobCatalog = true)
     {
         progress?.Report(5);
         var mobPathIsValid = TryResolvePath(
@@ -203,14 +226,16 @@ internal sealed class LinuxCombatMetadataService
                 cancellationToken)
             .ConfigureAwait(false);
         var dashboardMobCatalogPath = ResolveDashboardMobCatalogPath(mobCatalogPath);
-        var dashboardMobCatalog = await TryLoadDashboardMobAsync(
-                dashboardMobCatalogPath,
-                cancellationToken)
-            .ConfigureAwait(false)
-            ?? await TryLoadDashboardMobAsync(
-                mobCatalogPath,
-                cancellationToken)
-            .ConfigureAwait(false);
+        var dashboardMobCatalog = loadDashboardMobCatalog
+            ? await TryLoadDashboardMobAsync(
+                    dashboardMobCatalogPath,
+                    cancellationToken)
+                .ConfigureAwait(false)
+              ?? await TryLoadDashboardMobAsync(
+                    mobCatalogPath,
+                    cancellationToken)
+                .ConfigureAwait(false)
+            : null;
         var spellCatalog = await TryLoadSpellAsync(
                 spellCatalogPath,
                 cancellationToken)

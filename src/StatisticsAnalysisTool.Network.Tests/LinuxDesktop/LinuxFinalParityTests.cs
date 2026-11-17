@@ -171,18 +171,23 @@ public sealed class LinuxFinalParityTests
                 mainTabs.SelectedIndex = 1;
                 Dispatcher.UIThread.RunJobs();
                 tabItems[1].Content.Should().BeOfType<ItemSearchControl>();
+                tabItems[0].Content.Should().BeNull("switching away from a tab should unmount its visual tree to keep RAM low");
 
                 mainTabs.SelectedIndex = 2;
                 Dispatcher.UIThread.RunJobs();
                 tabItems[2].Content.Should().BeOfType<LoggingControl>();
+                tabItems[1].Content.Should().BeNull();
 
                 mainTabs.SelectedIndex = 3;
                 Dispatcher.UIThread.RunJobs();
                 tabItems[3].Content.Should().BeOfType<DungeonControl>();
+                tabItems[2].Content.Should().BeNull();
 
                 mainTabs.SelectedIndex = 5;
                 Dispatcher.UIThread.RunJobs();
                 tabItems[5].Content.Should().BeOfType<TradeControl>();
+                tabItems.Count(t => t.Content is not null).Should().Be(1,
+                    "only the active tab should remain mounted in memory at any time");
             }
             finally
             {

@@ -36,6 +36,19 @@ internal sealed class LinuxItemImageService(
         }
     }
 
+    public void TrimInMemoryCache(int maxRetained)
+    {
+        var limit = Math.Max(0, maxRetained);
+        lock (_cacheLock)
+        {
+            while (_lruMap.Count > limit && _lruList.Last is { } oldest)
+            {
+                _lruList.RemoveLast();
+                _lruMap.Remove(oldest.Value.Key);
+            }
+        }
+    }
+
     public Task<IImage?> GetAsync(
         ItemCatalogEntry item,
         CancellationToken cancellationToken)

@@ -69,13 +69,13 @@
       <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="FontSize" Value="20" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,1,0,1" />
+      <Setter Property="Margin" Value="0,1,5,1" />
     </Style>
     <Style Selector="TextBlock.DashPerHour">
       <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.4}" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="5,2,0,0" />
+      <Setter Property="Margin" Value="0,2,0,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.DashDelta">
@@ -240,113 +240,101 @@
             <UniformGrid Columns="6" ColumnSpacing="6">
               <!-- Fame -->
               <Border Classes="DashSummaryCard">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Image Source="{Binding FameCard.Icon}" Width="18" Height="18" VerticalAlignment="Center" />
-                    <TextBlock Classes="DashLabel" Text="{Binding FameCard.Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="26">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="6" RowSpacing="2">
+                  <Image Grid.Row="0" Grid.Column="0" Source="{Binding FameCard.Icon}" Width="22" Height="22" VerticalAlignment="Top" Margin="0,1,0,0" />
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Classes="DashLabel" Text="{Binding FameCard.Title}" />
+                    <WrapPanel>
                       <TextBlock x:Name="DashboardFameValueText" Classes="DashKpiValue" Text="{Binding FameCard.FormattedValue}" />
                       <TextBlock Classes="DashPerHour" Text="{Binding FameCard.FormattedPerHourInline}" />
-                    </StackPanel>
-                  </Viewbox>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="16">
+                    </WrapPanel>
+                  </StackPanel>
+                  <Viewbox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <TextBlock Classes="DashDelta" Text="{Binding FameCard.DeltaDisplay}" Foreground="{Binding FameCard.DeltaColorHex}" />
                   </Viewbox>
-                </StackPanel>
+                </Grid>
               </Border>
 
               <!-- ReSpec -->
               <Border Classes="DashSummaryCard">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Image Source="{Binding ReSpecCard.Icon}" Width="18" Height="18" VerticalAlignment="Center" />
-                    <TextBlock Classes="DashLabel" Text="{Binding ReSpecCard.Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="26">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="6" RowSpacing="2">
+                  <Image Grid.Row="0" Grid.Column="0" Source="{Binding ReSpecCard.Icon}" Width="22" Height="22" VerticalAlignment="Top" Margin="0,1,0,0" />
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Classes="DashLabel" Text="{Binding ReSpecCard.Title}" />
+                    <WrapPanel>
                       <TextBlock x:Name="DashboardReSpecValueText" Classes="DashKpiValue" Text="{Binding ReSpecCard.FormattedValue}" />
                       <TextBlock Classes="DashPerHour" Text="{Binding ReSpecCard.FormattedPerHourInline}" />
-                    </StackPanel>
-                  </Viewbox>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="16">
+                    </WrapPanel>
+                  </StackPanel>
+                  <Viewbox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <TextBlock Classes="DashDelta" Text="{Binding ReSpecCard.DeltaDisplay}" Foreground="{Binding ReSpecCard.DeltaColorHex}" />
                   </Viewbox>
-                </StackPanel>
+                </Grid>
               </Border>
 
               <!-- Silver -->
               <Border Classes="DashSummaryCard">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Image Source="{Binding SilverCard.Icon}" Width="18" Height="18" VerticalAlignment="Center" />
-                    <TextBlock Classes="DashLabel" Text="{Binding SilverCard.Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="26">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="6" RowSpacing="2">
+                  <Image Grid.Row="0" Grid.Column="0" Source="{Binding SilverCard.Icon}" Width="22" Height="22" VerticalAlignment="Top" Margin="0,1,0,0" />
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Classes="DashLabel" Text="{Binding SilverCard.Title}" />
+                    <WrapPanel>
                       <TextBlock x:Name="DashboardSilverValueText" Classes="DashKpiValue" Text="{Binding SilverCard.FormattedValue}" />
                       <TextBlock Classes="DashPerHour" Text="{Binding SilverCard.FormattedPerHourInline}" />
-                    </StackPanel>
-                  </Viewbox>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="16">
+                    </WrapPanel>
+                  </StackPanel>
+                  <Viewbox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <TextBlock Classes="DashDelta" Text="{Binding SilverCard.DeltaDisplay}" Foreground="{Binding SilverCard.DeltaColorHex}" />
                   </Viewbox>
-                </StackPanel>
+                </Grid>
               </Border>
 
               <!-- Might -->
               <Border Classes="DashSummaryCard">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Image Source="{Binding MightCard.Icon}" Width="18" Height="18" VerticalAlignment="Center" />
-                    <TextBlock Classes="DashLabel" Text="{Binding MightCard.Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="26">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="6" RowSpacing="2">
+                  <Image Grid.Row="0" Grid.Column="0" Source="{Binding MightCard.Icon}" Width="22" Height="22" VerticalAlignment="Top" Margin="0,1,0,0" />
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Classes="DashLabel" Text="{Binding MightCard.Title}" />
+                    <WrapPanel>
                       <TextBlock x:Name="DashboardMightValueText" Classes="DashKpiValue" Text="{Binding MightCard.FormattedValue}" />
                       <TextBlock Classes="DashPerHour" Text="{Binding MightCard.FormattedPerHourInline}" />
-                    </StackPanel>
-                  </Viewbox>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="16">
+                    </WrapPanel>
+                  </StackPanel>
+                  <Viewbox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <TextBlock Classes="DashDelta" Text="{Binding MightCard.DeltaDisplay}" Foreground="{Binding MightCard.DeltaColorHex}" />
                   </Viewbox>
-                </StackPanel>
+                </Grid>
               </Border>
 
               <!-- Favor -->
               <Border Classes="DashSummaryCard">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Image Source="{Binding FavorCard.Icon}" Width="18" Height="18" VerticalAlignment="Center" />
-                    <TextBlock Classes="DashLabel" Text="{Binding FavorCard.Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="26">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="6" RowSpacing="2">
+                  <Image Grid.Row="0" Grid.Column="0" Source="{Binding FavorCard.Icon}" Width="22" Height="22" VerticalAlignment="Top" Margin="0,1,0,0" />
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Classes="DashLabel" Text="{Binding FavorCard.Title}" />
+                    <WrapPanel>
                       <TextBlock x:Name="DashboardFavorValueText" Classes="DashKpiValue" Text="{Binding FavorCard.FormattedValue}" />
                       <TextBlock Classes="DashPerHour" Text="{Binding FavorCard.FormattedPerHourInline}" />
-                    </StackPanel>
-                  </Viewbox>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="16">
+                    </WrapPanel>
+                  </StackPanel>
+                  <Viewbox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <TextBlock Classes="DashDelta" Text="{Binding FavorCard.DeltaDisplay}" Foreground="{Binding FavorCard.DeltaColorHex}" />
                   </Viewbox>
-                </StackPanel>
+                </Grid>
               </Border>
 
               <!-- Session Time -->
               <Border Classes="DashSummaryCard">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF017;" FontSize="15" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
-                    <TextBlock Classes="DashLabel" Text="{Binding SessionTimeCard.Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="26">
+                <Grid RowDefinitions="*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="7" RowSpacing="2">
+                  <TextBlock Grid.Row="0" Grid.Column="0" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF017;" FontSize="20" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <StackPanel Grid.Row="0" Grid.Column="1">
+                    <TextBlock Classes="DashLabel" Text="{Binding SessionTimeCard.Title}" />
                     <TextBlock x:Name="DashboardSessionTimeText" Classes="DashKpiValue" Text="{Binding SessionTimeCard.FormattedValue}" />
-                  </Viewbox>
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="16">
+                  </StackPanel>
+                  <Viewbox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <TextBlock Classes="DashDelta" Text="{Binding SessionTimeCard.DeltaDisplay}" Foreground="{Binding SessionTimeCard.DeltaColorHex}" />
                   </Viewbox>
-                </StackPanel>
+                </Grid>
               </Border>
             </UniformGrid>
 

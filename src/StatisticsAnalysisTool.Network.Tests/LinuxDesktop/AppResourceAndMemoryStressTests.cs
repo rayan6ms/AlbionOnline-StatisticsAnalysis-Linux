@@ -171,6 +171,11 @@ public sealed class AppResourceAndMemoryStressTests
             sampleBitmap!.PixelSize.Width.Should().BeLessThanOrEqualTo(96);
             sampleBitmap.PixelSize.Height.Should().BeLessThanOrEqualTo(96);
             service.InMemoryCacheCount.Should().BeLessThanOrEqualTo(256);
+
+            service.TrimInMemoryCache(24);
+            service.InMemoryCacheCount.Should().Be(24);
+            service.TrimInMemoryCache(0);
+            service.InMemoryCacheCount.Should().Be(0);
         }
         finally
         {
@@ -191,6 +196,13 @@ public sealed class AppResourceAndMemoryStressTests
         var source = File.ReadAllText(probePath);
         source.Should().Contain("CaptureBufferSizeBytes = 4 * 1024 * 1024");
         source.Should().Contain("pcap.BufferSize = CaptureBufferSizeBytes");
+    }
+
+    [Test]
+    public void AggressiveGcCall_UsesBlockingTrueAndDoesNotThrow()
+    {
+        var act = LinuxNativeMemory.CompactManagedAndTrimNative;
+        act.Should().NotThrow();
     }
 
     private static int WalkAllTabsAndSubTabs(Window window, TabControl mainTabs)

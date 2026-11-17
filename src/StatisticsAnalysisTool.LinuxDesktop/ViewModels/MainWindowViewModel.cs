@@ -186,6 +186,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private Uri? _footerUpdatePage;
     private string _footerUpdateMessage = "Checking for Linux updates…";
     private DispatcherTimer? _footerBlinkTimer;
+    private int _activeMainTabIndex;
+    private readonly Lock _memoryTrimLock = new();
+    private Timer? _memoryTrimDebounceTimer;
+    private Timer? _periodicMemoryTrimTimer;
 
     public MainWindowViewModel(string[] args)
     {
@@ -702,6 +706,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _sessionService.Updated += OnSessionUpdated;
         ItemSearchPanel.ItemDetails.AlertTriggered += OnItemDetailsAlertTriggered;
         PartyPanel.DeathAlertTriggered += OnPartyDeathAlertTriggered;
+        DashboardPanel.PropertyChanged += OnDashboardPanelPropertyChanged;
         _globalSaveCoordinator = CreateGlobalSaveCoordinator();
         _gameProcessWatcher = new LinuxGameProcessWatcherService(
             () => new LinuxGameProcessWatcherOptions(
@@ -1496,6 +1501,72 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         _backgroundRuntime.Start();
         _gameProcessWatcher.Start();
+        StartPeriodicMemoryTrim();
+    }
+
+    private void StartPeriodicMemoryTrim()
+    {
+        lock (_memoryTrimLock)
+        {
+            if (_disposed != 0 || _periodicMemoryTrimTimer is not null)
+            {
+                return;
+            }
+
+            _periodicMemoryTrimTimer = new Timer(
+                _ => RunPeriodicMemoryTrim(),
+                state: null,
+                dueTime: TimeSpan.FromMinutes(3),
+                period: TimeSpan.FromMinutes(3));
+        }
+    }
+
+    private void RunPeriodicMemoryTrim()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        _itemImageService.TrimInMemoryCache(maxRetained: 64);
+        LinuxNativeMemory.CompactManagedAndTrimNative();
+    }
+
+    internal void ScheduleMemoryTrim()
+    {
+        if (IsFixtureMode || Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        lock (_memoryTrimLock)
+        {
+            if (_disposed != 0)
+            {
+                return;
+            }
+
+            if (_memoryTrimDebounceTimer is null)
+            {
+                _memoryTrimDebounceTimer = new Timer(
+                    _ =>
+                    {
+                        if (Volatile.Read(ref _disposed) == 0)
+                        {
+                            LinuxNativeMemory.CompactManagedAndTrimNative();
+                        }
+                    },
+                    state: null,
+                    dueTime: TimeSpan.FromMilliseconds(1500),
+                    period: Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _memoryTrimDebounceTimer.Change(
+                    TimeSpan.FromMilliseconds(1500),
+                    Timeout.InfiniteTimeSpan);
+            }
+        }
     }
 
     internal async Task InitializeV10DungeonAndDamageMeterStoresAsync(
@@ -1762,6 +1833,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        lock (_memoryTrimLock)
+        {
+            _memoryTrimDebounceTimer?.Dispose();
+            _memoryTrimDebounceTimer = null;
+            _periodicMemoryTrimTimer?.Dispose();
+            _periodicMemoryTrimTimer = null;
+        }
+
         _footerBlinkTimer?.Stop();
         DashboardPanel.Dispose();
         GatheringPanel.Dispose();
@@ -1776,6 +1855,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         _sessionService.Updated -= OnSessionUpdated;
         ItemSearchPanel.ItemDetails.AlertTriggered -= OnItemDetailsAlertTriggered;
+        DashboardPanel.PropertyChanged -= OnDashboardPanelPropertyChanged;
         PartyPanel.DeathAlertTriggered -= OnPartyDeathAlertTriggered;
         _gameProcessWatcher.ShowWindowRequested -= OnGameWatcherShowWindowRequested;
         _gameProcessWatcher.HideWindowRequested -= OnGameWatcherHideWindowRequested;
@@ -3591,6 +3671,182 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private string? _resolvedGameFolder;
     private bool _itemsMetadataLoaded;
     private Task? _itemsMetadataLoadTask;
+    private bool _dashboardMobCatalogLoaded;
+    private Task? _dashboardMobCatalogLoadTask;
+    private bool _craftingCatalogApplied;
+    private bool _itemSearchCatalogApplied;
+    private ItemsMetadataCatalog? _loadedItemsMetadata;
+
+    internal Task EnsureDashboardMobCatalogLoadedAsync(CancellationToken cancellationToken)
+    {
+        if (_dashboardMobCatalogLoaded || IsFixtureMode)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _dashboardMobCatalogLoadTask ??= LoadDashboardMobCatalogCoreAsync(cancellationToken);
+    }
+
+    internal void OnMainTabActivated(int index)
+    {
+        _activeMainTabIndex = index;
+        if (index == 0 && DashboardPanel.SelectedTabIndex == 4)
+        {
+            _ = EnsureDashboardMobCatalogLoadedAsync(_cancellationTokenSource.Token);
+        }
+        else if (index == 1)
+        {
+            EnsureItemSearchCatalogApplied();
+            _ = EnsureItemsMetadataLoadedAsync(_cancellationTokenSource.Token);
+        }
+        else if (index == 7)
+        {
+            EnsureCraftingCatalogApplied();
+            _ = EnsureItemsMetadataLoadedAsync(_cancellationTokenSource.Token);
+        }
+    }
+
+    internal void OnMainTabDeactivated(int index)
+    {
+        if (IsFixtureMode)
+        {
+            return;
+        }
+
+        if (index == 0 && _dashboardMobCatalogLoaded)
+        {
+            ReleaseDashboardMobCatalogForMemory();
+        }
+        else if (index == 1 && _itemSearchCatalogApplied)
+        {
+            _itemSearchCatalogApplied = false;
+            ItemSearchPanel.ReleaseCatalogForMemory();
+            ReleaseItemsMetadataIfUnused();
+            _itemImageService.TrimInMemoryCache(maxRetained: 24);
+        }
+        else if (index == 7 && _craftingCatalogApplied)
+        {
+            _craftingCatalogApplied = false;
+            CraftingPanel.ReleaseCatalogForMemory();
+            ReleaseItemsMetadataIfUnused();
+            _itemImageService.TrimInMemoryCache(maxRetained: 24);
+        }
+        else
+        {
+            _itemImageService.TrimInMemoryCache(maxRetained: 48);
+        }
+    }
+
+    private void ReleaseDashboardMobCatalogForMemory()
+    {
+        _dashboardMobCatalogLoaded = false;
+        _dashboardMobCatalogLoadTask = null;
+        DashboardPanel.ReleaseMobsCatalogForMemory();
+    }
+
+    private void ReleaseItemsMetadataIfUnused()
+    {
+        if (_itemSearchCatalogApplied || _craftingCatalogApplied)
+        {
+            return;
+        }
+
+        _loadedItemsMetadata = null;
+        _itemsMetadataLoaded = false;
+        _itemsMetadataLoadTask = null;
+    }
+
+    private void OnDashboardPanelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!string.Equals(e.PropertyName, nameof(DashboardPanelViewModel.SelectedTabIndex), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (DashboardPanel.SelectedTabIndex == 4)
+        {
+            _ = EnsureDashboardMobCatalogLoadedAsync(_cancellationTokenSource.Token);
+        }
+        else if (!IsFixtureMode && _dashboardMobCatalogLoaded)
+        {
+            ReleaseDashboardMobCatalogForMemory();
+            ScheduleMemoryTrim();
+        }
+    }
+
+    private async Task LoadDashboardMobCatalogCoreAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var catalog = await _combatMetadataService.LoadCachedDashboardMobCatalogAsync(
+                    _mobCatalogOverride,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (catalog is null || !catalog.HasDashboardMetadata)
+            {
+                return;
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (_activeMainTabIndex != 0 || DashboardPanel.SelectedTabIndex != 4)
+                {
+                    _dashboardMobCatalogLoadTask = null;
+                    return;
+                }
+
+                _dashboardMobCatalogLoaded = true;
+                var dashboardWorldCatalog = new DashboardWorldCatalog(
+                    _worldCatalog.Entries.Select(e => new DashboardWorldEntry(e.Index, e.DisplayName, e.Type)));
+                DashboardPanel.SetCatalogs(
+                    _itemCatalog,
+                    _worldCatalog,
+                    catalog,
+                    dashboardWorldCatalog);
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch
+        {
+            _dashboardMobCatalogLoadTask = null;
+        }
+    }
+
+    internal void EnsureCraftingCatalogApplied()
+    {
+        if (_craftingCatalogApplied || IsFixtureMode || _itemCatalog.Count == 0)
+        {
+            return;
+        }
+
+        _craftingCatalogApplied = true;
+        CraftingPanel.SetGameData(
+            _itemCatalog,
+            _worldCatalog,
+            _craftingModifierCatalog,
+            _hideoutPowerLevelCatalog,
+            _loadedItemsMetadata?.CraftingMetadata);
+    }
+
+    internal void EnsureItemSearchCatalogApplied()
+    {
+        if (_itemSearchCatalogApplied || IsFixtureMode || _itemCatalog.Count == 0)
+        {
+            return;
+        }
+
+        _itemSearchCatalogApplied = true;
+        ItemSearchPanel.SetCatalog(_itemCatalog);
+        ItemSearchPanel.SetSpellCatalog(_spellCatalog);
+        if (_loadedItemsMetadata is { ItemDetailsMetadata.Count: > 0 } detailsCatalog)
+        {
+            ItemSearchPanel.RegisterDetailsMetadata(detailsCatalog.ItemDetailsMetadata);
+        }
+
+        RefreshItemSearchStates();
+    }
 
     internal Task EnsureItemsMetadataLoadedAsync(CancellationToken cancellationToken)
     {
@@ -3618,16 +3874,27 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
 
-            _itemsMetadataLoaded = true;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                CraftingPanel.SetGameData(
-                    _itemCatalog,
-                    _worldCatalog,
-                    _craftingModifierCatalog,
-                    _hideoutPowerLevelCatalog,
-                    catalog.CraftingMetadata);
-                if (catalog.ItemDetailsMetadata.Count > 0)
+                if (!_craftingCatalogApplied && !_itemSearchCatalogApplied)
+                {
+                    _itemsMetadataLoadTask = null;
+                    return;
+                }
+
+                _loadedItemsMetadata = catalog;
+                _itemsMetadataLoaded = true;
+                if (_craftingCatalogApplied)
+                {
+                    CraftingPanel.SetGameData(
+                        _itemCatalog,
+                        _worldCatalog,
+                        _craftingModifierCatalog,
+                        _hideoutPowerLevelCatalog,
+                        catalog.CraftingMetadata);
+                }
+
+                if (_itemSearchCatalogApplied && catalog.ItemDetailsMetadata.Count > 0)
                 {
                     ItemSearchPanel.RegisterDetailsMetadata(catalog.ItemDetailsMetadata);
                 }
@@ -3708,7 +3975,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                         _spellCatalogOverride,
                         itemResult.GameFolder ?? gameFolder,
                         new ScaledProgress(progress, 63, 17),
-                        cancellationToken)
+                        cancellationToken,
+                        loadDashboardMobCatalog: false)
                     .ConfigureAwait(false);
 
             var mistsResult = await _mistsCatalogService.PrepareAsync(
@@ -3796,12 +4064,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 DungeonsPanel.Refresh();
                 _craftingModifierCatalog = result.CraftingModifierCatalog;
                 _hideoutPowerLevelCatalog = result.HideoutPowerLevelCatalog;
-                CraftingPanel.SetGameData(
-                    _itemCatalog,
-                    _worldCatalog,
-                    _craftingModifierCatalog,
-                    _hideoutPowerLevelCatalog,
-                    result.ItemsMetadataCatalog?.CraftingMetadata);
+                _loadedItemsMetadata = result.ItemsMetadataCatalog;
+                _craftingCatalogApplied = false;
+                _itemSearchCatalogApplied = false;
+                if (InitialTabIndex == 7)
+                {
+                    EnsureCraftingCatalogApplied();
+                }
+
                 var dashboardWorldCatalog = new DashboardWorldCatalog(
                     _worldCatalog.Entries.Select(e => new DashboardWorldEntry(e.Index, e.DisplayName, e.Type)));
                 DashboardPanel.SetCatalogs(
@@ -3809,6 +4079,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     _worldCatalog,
                     result.DashboardMobCatalog,
                     dashboardWorldCatalog);
+                if (result.DashboardMobCatalog is { HasDashboardMetadata: true })
+                {
+                    _dashboardMobCatalogLoaded = true;
+                }
                 GatheringPanel.SetCatalogs(_itemCatalog, _worldCatalog);
                 _gameDataStatus = result.Message;
                 if (_snapshot is not null)
@@ -3839,14 +4113,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             await Dispatcher.UIThread.InvokeAsync(
                 () =>
                 {
-                    ItemSearchPanel.SetCatalog(result.ItemCatalog);
-                    ItemSearchPanel.SetSpellCatalog(result.SpellCatalog);
-                    if (result.ItemsMetadataCatalog is { ItemDetailsMetadata.Count: > 0 } detailsCatalog)
+                    if (InitialTabIndex == 1 || HasItemPresentationFixture)
                     {
-                        ItemSearchPanel.RegisterDetailsMetadata(detailsCatalog.ItemDetailsMetadata);
+                        EnsureItemSearchCatalogApplied();
                     }
-
-                    RefreshItemSearchStates();
                 });
             await _damageMeterFeature.SetMetadataAsync(
                     result.MobCatalog,
@@ -3857,9 +4127,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 .ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(
                 DamageMeterPanel.Refresh);
-            System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
-                System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-            GC.Collect(2, GCCollectionMode.Aggressive, blocking: false, compacting: true);
+            LinuxNativeMemory.CompactManagedAndTrimNative();
+
             return result;
         }
         catch (OperationCanceledException) when (
