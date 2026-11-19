@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
         Opened += MainWindow_Opened;
         PropertyChanged += MainWindow_PropertyChanged;
         DataContextChanged += MainWindow_DataContextChanged;

@@ -11,9 +11,15 @@
         ShowInTaskbar="True"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         Focusable="False">
-  <Grid PointerPressed="Window_PointerPressed">
+  <Border Background="#1E2126"
+          BorderBrush="#323B43"
+          BorderThickness="1"
+          CornerRadius="8"
+          ClipToBounds="True">
+    <Grid PointerPressed="Window_PointerPressed">
     <ProgressBar Minimum="0"
                  Maximum="100"
                  Value="{Binding Progress}"
@@ -32,5 +38,6 @@
                  FontWeight="SemiBold"
                  VerticalAlignment="Center" />
     </StackPanel>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

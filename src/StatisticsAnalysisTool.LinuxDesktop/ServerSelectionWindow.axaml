@@ -11,7 +11,8 @@
         CanResize="False"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         FontSize="14">
   <Window.Styles>
     <Style Selector="Button">
@@ -39,13 +40,14 @@
     </Style>
   </Window.Styles>
 
-  <Grid>
-    <Border BorderBrush="#63B0E3" BorderThickness="1" />
+  <Border Background="#1E2126"
+          BorderBrush="#63B0E3"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
     <Grid RowDefinitions="33,*">
       <Border Grid.Row="0"
               Background="#16191C"
-              BorderBrush="#63B0E3"
-              BorderThickness="1,1,1,0"
               PointerPressed="Header_PointerPressed">
         <Grid ColumnDefinitions="41,*,36">
           <TextBlock Grid.Column="0"
@@ -175,5 +177,5 @@
         </Grid>
       </Grid>
     </Grid>
-  </Grid>
+  </Border>
 </Window>

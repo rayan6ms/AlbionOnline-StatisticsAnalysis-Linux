@@ -10,7 +10,8 @@
         WindowDecorations="None"
         ShowInTaskbar="False"
         Topmost="True"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         FontSize="14">
   <Window.Styles>
     <Style Selector="Button">
@@ -24,12 +25,15 @@
     </Style>
   </Window.Styles>
 
-  <Grid>
-    <Border BorderBrush="#63B0E3" BorderThickness="1,0,1,1" />
-    <Border Height="33" VerticalAlignment="Top"
-            Background="#16191C" BorderBrush="#63B0E3"
-            BorderThickness="1,1,1,0"
-            PointerPressed="Header_PointerPressed">
+  <Border Background="#1E2126"
+          BorderBrush="#63B0E3"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
+    <Grid>
+      <Border Height="33" VerticalAlignment="Top"
+              Background="#16191C"
+              PointerPressed="Header_PointerPressed">
       <Grid ColumnDefinitions="*,36">
         <TextBlock Margin="10,0,0,0"
                    Text="{Binding Title}"
@@ -67,5 +71,6 @@
               IsCancel="True" Content="{Binding Cancel}"
               Click="Cancel_Click" />
     </StackPanel>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

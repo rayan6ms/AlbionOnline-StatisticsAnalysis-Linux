@@ -214,8 +214,8 @@
                 <CheckBox x:Name="StartWithWindowsCheckBox"
                           IsChecked="{Binding IsStartWithWindowsActive, Mode=TwoWay}">
                   <StackPanel>
-                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StartWithWindows}" />
-                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StartWithWindowsDescription}" />
+                    <TextBlock Classes="SettingsOptionTitle" Text="Start on login" />
+                    <TextBlock Classes="SettingsDescriptionText" Text="Automatically start when you log in to your Linux desktop session." />
                   </StackPanel>
                 </CheckBox>
 
@@ -247,22 +247,6 @@
                   <StackPanel>
                     <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.HideWithGame}" />
                     <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.HideWithGameDescription}" />
-                  </StackPanel>
-                </CheckBox>
-
-                <CheckBox x:Name="StartTrackingWithGameCheckBox"
-                          IsChecked="{Binding IsStartTrackingWithGameActive, Mode=TwoWay}">
-                  <StackPanel>
-                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StartTrackingWithGame}" />
-                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StartTrackingWithGameDescription}" />
-                  </StackPanel>
-                </CheckBox>
-
-                <CheckBox x:Name="StopTrackingWithGameCheckBox"
-                          IsChecked="{Binding IsStopTrackingWithGameActive, Mode=TwoWay}">
-                  <StackPanel>
-                    <TextBlock Classes="SettingsOptionTitle" Text="{Binding Translations.StopTrackingWithGame}" />
-                    <TextBlock Classes="SettingsDescriptionText" Text="{Binding Translations.StopTrackingWithGameDescription}" />
                   </StackPanel>
                 </CheckBox>
               </StackPanel>
@@ -340,7 +324,7 @@
                   RowDefinitions="Auto,Auto,Auto"
                   ColumnDefinitions="*,16,*">
               <StackPanel Grid.Row="0" Grid.Column="0" Classes="SettingsField">
-                <TextBlock Classes="SettingsFieldLabel" Text="{Binding Translations.PacketProvider}" />
+                <TextBlock Classes="SettingsFieldLabel" Text="Capture service" />
                 <ComboBox x:Name="CaptureModeComboBox"
                           ItemsSource="{Binding CaptureModeOptions}"
                           SelectedItem="{Binding SelectedCaptureMode}"

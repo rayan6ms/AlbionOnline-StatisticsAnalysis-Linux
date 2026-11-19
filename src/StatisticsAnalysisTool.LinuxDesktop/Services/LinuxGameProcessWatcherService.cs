@@ -147,15 +147,13 @@ internal sealed class LinuxGameProcessWatcherService : IDisposable
         }
 
         return string.Equals(trimmed, "Albion-Online", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(trimmed, "Albion-Online.exe", StringComparison.OrdinalIgnoreCase)
                || string.Equals(trimmed, "Albion-Online.bin", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(trimmed, "AlbionOnline", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(trimmed, "AlbionOnline.exe", StringComparison.OrdinalIgnoreCase);
+               || string.Equals(trimmed, "AlbionOnline", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ExtractFileName(string path)
     {
-        var lastSlash = path.LastIndexOfAny(['/', '\\']);
+        var lastSlash = path.LastIndexOf('/');
         return lastSlash >= 0 && lastSlash < path.Length - 1
             ? path[(lastSlash + 1)..]
             : path;

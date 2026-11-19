@@ -10,7 +10,8 @@
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
         CanResize="True"
-        Background="#1E2126">
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
   <Window.Resources>
     <DataTemplate x:Key="ChestCategoryTemplate">
       <StackPanel MinWidth="200" Margin="20,5">
@@ -92,6 +93,12 @@
     </Style>
   </Window.Styles>
 
+  <Border x:Name="WindowChromeBorder"
+          Background="#1E2126"
+          BorderBrush="#323B43"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
   <Grid RowDefinitions="33,*" Background="#1E2126" PointerPressed="Window_PointerPressed">
     <Grid Grid.Row="0" Background="#1A1D21" ColumnDefinitions="*,28,28,28">
       <TextBlock Grid.Column="0"
@@ -314,4 +321,5 @@
       </StackPanel>
     </ScrollViewer>
   </Grid>
+  </Border>
 </Window>

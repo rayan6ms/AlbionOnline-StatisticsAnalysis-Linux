@@ -10,7 +10,8 @@ namespace StatisticsAnalysisTool.LinuxDesktop.Services;
 /// </summary>
 internal sealed class LinuxAutostartService
 {
-    private const string InstalledCommandPath = "/usr/local/bin/albion-statistics-analysis";
+    private const string SystemInstalledCommandPath = "/usr/bin/albion-statistics-analysis";
+    private const string LocalInstalledCommandPath = "/usr/local/bin/albion-statistics-analysis";
     private readonly string _desktopEntryPath;
     private readonly Func<string?> _executablePathProvider;
     private readonly Func<string, bool> _externalLauncher;
@@ -131,9 +132,20 @@ internal sealed class LinuxAutostartService
 
     private static string? ResolveDefaultExecutablePath()
     {
-        if (File.Exists(InstalledCommandPath))
+        var appImagePath = Environment.GetEnvironmentVariable("APPIMAGE");
+        if (!string.IsNullOrWhiteSpace(appImagePath) && File.Exists(appImagePath))
         {
-            return InstalledCommandPath;
+            return appImagePath;
+        }
+
+        if (File.Exists(SystemInstalledCommandPath))
+        {
+            return SystemInstalledCommandPath;
+        }
+
+        if (File.Exists(LocalInstalledCommandPath))
+        {
+            return LocalInstalledCommandPath;
         }
 
         return Environment.ProcessPath;

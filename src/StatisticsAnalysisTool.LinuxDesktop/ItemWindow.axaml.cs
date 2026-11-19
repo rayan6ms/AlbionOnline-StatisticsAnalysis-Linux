@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
@@ -14,6 +15,7 @@ public partial class ItemWindow : Window
     public ItemWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1),
             DispatcherPriority.Background,
             Timer_Tick);

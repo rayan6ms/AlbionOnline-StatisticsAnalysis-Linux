@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+bundle_dir=""
+output_dir=""
+appimagetool_bin=""
+
+usage() {
+  echo "Usage: scripts/linux-package-appimage.sh --bundle <dir> --output <dir> [--appimagetool <path>]"
+  echo
+  echo "Builds a portable x86_64 AppImage from a built Linux bundle."
+}
+
+while (($# > 0)); do
+  case "$1" in
+    --bundle)
+      (($# >= 2)) && [[ -n "$2" ]] || { echo "--bundle requires a directory." >&2; exit 2; }
+      bundle_dir="$(realpath "$2")"
+      shift 2
+      ;;
+    --output)
+      (($# >= 2)) && [[ -n "$2" ]] || { echo "--output requires a directory." >&2; exit 2; }
+      output_dir="$(realpath -m "$2")"
+      shift 2
+      ;;
+    --appimagetool)
+      (($# >= 2)) && [[ -n "$2" ]] || { echo "--appimagetool requires a path." >&2; exit 2; }
+      appimagetool_bin="$(realpath "$2")"
+      shift 2
+      ;;
+    --help|-h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+[[ -n "$bundle_dir" && -d "$bundle_dir/payload/desktop" && -d "$bundle_dir/payload/capture" ]] \
+  || { echo "Valid --bundle directory is required." >&2; exit 2; }
+[[ -n "$output_dir" ]] || { echo "--output directory is required." >&2; exit 2; }
+
+resolve_appimagetool() {
+  if [[ -n "$appimagetool_bin" && -x "$appimagetool_bin" ]]; then
+    printf '%s\n' "$appimagetool_bin"
+    return 0
+  fi
+
+  if command -v appimagetool >/dev/null 2>&1; then
+    command -v appimagetool
+    return 0
+  fi
+
+  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/albion-statistics-analysis-packaging"
+  local cached_tool="$cache_dir/appimagetool-x86_64.AppImage"
+  if [[ -x "$cached_tool" ]]; then
+    printf '%s\n' "$cached_tool"
+    return 0
+  fi
+
+  mkdir -p "$cache_dir"
+  local url="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+  local tmp_tool="$cache_dir/appimagetool-x86_64.AppImage.tmp.$$"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 -o "$tmp_tool" "$url"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$tmp_tool" "$url"
+  else
+    echo "Neither appimagetool nor curl/wget is available to build AppImage." >&2
+    return 1
+  fi
+  chmod 0755 "$tmp_tool"
+  mv -f -- "$tmp_tool" "$cached_tool"
+  printf '%s\n' "$cached_tool"
+}
+
+tool_path="$(resolve_appimagetool)"
+raw_version="$(tr -d '\r\n' < "$bundle_dir/VERSION")"
+
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/albion-appimage-build.XXXXXX")"
+trap 'rm -rf -- "$work_dir"' EXIT
+
+appdir="$work_dir/AlbionOnline-StatisticsAnalysis.AppDir"
+mkdir -p \
+  "$appdir/usr/lib/albion-statistics-analysis/desktop" \
+  "$appdir/usr/libexec/albion-statistics-analysis" \
+  "$appdir/usr/lib/systemd/user" \
+  "$appdir/usr/share/applications" \
+  "$appdir/usr/share/icons/hicolor/128x128/apps" \
+  "$appdir/usr/bin"
+
+cp -a "$bundle_dir/payload/desktop/." "$appdir/usr/lib/albion-statistics-analysis/desktop/"
+cp -a "$bundle_dir/payload/capture/." "$appdir/usr/libexec/albion-statistics-analysis/"
+rm -f \
+  "$appdir/usr/libexec/albion-statistics-analysis/libpcap.so" \
+  "$appdir/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0/libpcap.so"
+
+install -m 0644 "$bundle_dir/systemd/albion-statistics-analysis-capture.service" \
+  "$appdir/usr/lib/systemd/user/albion-statistics-analysis-capture.service"
+install -m 0644 "$bundle_dir/icons/albion-statistics-analysis.png" \
+  "$appdir/albion-statistics-analysis.png"
+install -m 0644 "$bundle_dir/icons/albion-statistics-analysis.png" \
+  "$appdir/usr/share/icons/hicolor/128x128/apps/albion-statistics-analysis.png"
+ln -sf albion-statistics-analysis.png "$appdir/.DirIcon"
+install -m 0644 "$bundle_dir/VERSION" "$appdir/VERSION"
+install -m 0644 "$bundle_dir/LICENSE" "$appdir/LICENSE"
+
+sed 's|^Exec=.*|Exec=albion-statistics-analysis|' \
+  "$bundle_dir/applications/albion-statistics-analysis.desktop" \
+  > "$appdir/albion-statistics-analysis.desktop"
+cp -f "$appdir/albion-statistics-analysis.desktop" \
+  "$appdir/usr/share/applications/albion-statistics-analysis.desktop"
+
+cat > "$appdir/usr/bin/install-capture-helper.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${1:-install}"
+src_capture="${2:-}"
+src_unit="${3:-}"
+
+dest_capture="/usr/local/libexec/albion-statistics-analysis"
+dest_unit="/usr/local/lib/systemd/user/albion-statistics-analysis-capture.service"
+
+if [[ "$mode" == "uninstall" ]]; then
+  rm -rf -- "$dest_capture"
+  rm -f -- "$dest_unit"
+  exit 0
+fi
+
+[[ -d "$src_capture" && -f "$src_unit" ]] || { echo "Missing capture helper payload." >&2; exit 1; }
+
+system_libpcap="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
+if [[ -z "$system_libpcap" ]]; then
+  for candidate in /usr/lib64/libpcap.so.1 /lib64/libpcap.so.1 /usr/lib/x86_64-linux-gnu/libpcap.so.0.8; do
+    if [[ -e "$candidate" ]]; then
+      system_libpcap="$candidate"
+      break
+    fi
+  done
+fi
+[[ -n "$system_libpcap" ]] || { echo "libpcap was not found on this system." >&2; exit 1; }
+
+tmp_dir="/usr/local/libexec/.albion-capture-install.$$"
+rm -rf -- "$tmp_dir"
+install -d -m 0755 "$tmp_dir"
+cp -a "$src_capture/." "$tmp_dir/"
+find "$tmp_dir" -type d -exec chmod 0755 {} +
+find "$tmp_dir" -type f -exec chmod 0644 {} +
+chmod 0755 "$tmp_dir/StatisticsAnalysisTool.LinuxProbe"
+install -d -m 0755 "$tmp_dir/runtimes/linux-x64/lib/net7.0"
+ln -sf "$system_libpcap" "$tmp_dir/libpcap.so"
+ln -sf "$system_libpcap" "$tmp_dir/runtimes/linux-x64/lib/net7.0/libpcap.so"
+chown -R root:root "$tmp_dir"
+setcap cap_net_raw,cap_net_admin=ep "$tmp_dir/StatisticsAnalysisTool.LinuxProbe"
+
+rm -rf -- "$dest_capture"
+mv -- "$tmp_dir" "$dest_capture"
+install -d -m 0755 "$(dirname "$dest_unit")"
+install -m 0644 "$src_unit" "$dest_unit"
+EOF
+chmod 0755 "$appdir/usr/bin/install-capture-helper.sh"
+
+cat > "$appdir/AppRun" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DESKTOP_BIN="$HERE/usr/lib/albion-statistics-analysis/desktop/StatisticsAnalysisTool.LinuxDesktop"
+HELPER_INSTALLER="$HERE/usr/bin/install-capture-helper.sh"
+SRC_CAPTURE="$HERE/usr/libexec/albion-statistics-analysis"
+SRC_UNIT="$HERE/usr/lib/systemd/user/albion-statistics-analysis-capture.service"
+
+run_privileged() {
+  if ((EUID == 0)); then
+    "$@"
+  elif command -v pkexec >/dev/null 2>&1 && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+    pkexec "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  else
+    return 1
+  fi
+}
+
+has_ready_capture_helper() {
+  local probe
+  for probe in \
+    /usr/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe \
+    /usr/local/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe; do
+    if [[ -x "$probe" ]] && command -v getcap >/dev/null 2>&1; then
+      local caps
+      caps="$(getcap "$probe" 2>/dev/null || true)"
+      if [[ "$caps" == *"cap_net_raw"* && "$caps" == *"cap_net_admin"* ]]; then
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
+case "${1:-}" in
+  --install-capture-service)
+    run_privileged "$HELPER_INSTALLER" install "$SRC_CAPTURE" "$SRC_UNIT"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    echo "Installed AlbionOnline StatisticsAnalysisTool capture service."
+    exit 0
+    ;;
+  --uninstall-capture-service)
+    systemctl --user stop albion-statistics-analysis-capture.service >/dev/null 2>&1 || true
+    run_privileged "$HELPER_INSTALLER" uninstall
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    echo "Removed AlbionOnline StatisticsAnalysisTool capture service."
+    exit 0
+    ;;
+esac
+
+if ! has_ready_capture_helper; then
+  if run_privileged "$HELPER_INSTALLER" install "$SRC_CAPTURE" "$SRC_UNIT"; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
+fi
+
+exec "$DESKTOP_BIN" "$@"
+EOF
+chmod 0755 "$appdir/AppRun"
+
+mkdir -p "$output_dir"
+appimage_path="$output_dir/AlbionOnline-StatisticsAnalysis-${raw_version}-x86_64.AppImage"
+rm -f -- "$appimage_path"
+
+ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$tool_path" --no-appstream "$appdir" "$appimage_path" >/dev/null
+chmod 0755 "$appimage_path"
+
+echo "AppImage: $appimage_path"

@@ -11,7 +11,8 @@
         MinHeight="500"
         WindowDecorations="None"
         CanResize="True"
-        Background="#1D2329">
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
   <Window.Resources>
     <DataTemplate x:Key="ChestCategoryTemplate">
       <StackPanel MinWidth="200" Margin="20,5">
@@ -393,6 +394,12 @@
     </Style>
   </Window.Styles>
 
+  <Border x:Name="WindowChromeBorder"
+          Background="#1D2329"
+          BorderBrush="#323B43"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
   <Grid>
     <Border Width="960"
             Height="398"
@@ -810,4 +817,5 @@
       </Grid>
     </Border>
   </Grid>
+  </Border>
 </Window>

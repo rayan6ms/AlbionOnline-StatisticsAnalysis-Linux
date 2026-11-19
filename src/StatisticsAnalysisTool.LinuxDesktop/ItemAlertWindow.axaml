@@ -10,7 +10,8 @@
         Focusable="False"
         AutomationProperties.Name="{Binding Title}"
         AutomationProperties.AutomationId="ItemAlertWindow"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         FontSize="14">
   <Window.Styles>
     <Style Selector="Button.WindowButton">
@@ -24,15 +25,19 @@
     </Style>
   </Window.Styles>
 
-  <Grid>
-    <Image Name="AlertBackground"
-           AutomationProperties.IsControlElementOverride="False"
-           Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/alert_window_background.jpg"
-           Stretch="None"
-           HorizontalAlignment="Center"
-           VerticalAlignment="Center"
-           Opacity="0.1" />
-    <Border BorderBrush="#444F5A" BorderThickness="1" />
+  <Border Background="#1E2126"
+          BorderBrush="#444F5A"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
+    <Grid>
+      <Image Name="AlertBackground"
+             AutomationProperties.IsControlElementOverride="False"
+             Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/alert_window_background.jpg"
+             Stretch="None"
+             HorizontalAlignment="Center"
+             VerticalAlignment="Center"
+             Opacity="0.1" />
 
     <Grid Name="AlertHeader"
           Height="33"
@@ -154,5 +159,6 @@
                  TextAlignment="Center"
                  TextWrapping="Wrap" />
     </Grid>
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

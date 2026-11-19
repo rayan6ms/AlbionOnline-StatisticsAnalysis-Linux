@@ -9,6 +9,11 @@ bash -n scripts/linux-*.sh packaging/linux/bundle/*.sh
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -x -P packaging/linux/bundle \
     scripts/linux-package-build.sh \
+    scripts/linux-package-deb.sh \
+    scripts/linux-package-rpm.sh \
+    scripts/linux-package-appimage.sh \
+    scripts/linux-package-arch.sh \
+    scripts/linux-package-formats.sh \
     scripts/linux-package-lifecycle-test.sh \
     scripts/linux-v10-acceptance-smoke.sh \
     packaging/linux/bundle/install.sh \

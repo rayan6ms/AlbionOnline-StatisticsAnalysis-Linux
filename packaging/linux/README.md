@@ -4,10 +4,35 @@ This bundle contains the self-contained Avalonia desktop and the minimal
 capability-bearing packet-capture helper. A .NET SDK or repository checkout is
 not required on the target machine.
 
-Supported package target: x86-64 Linux with systemd, ICU, and libpcap.
+Supported package target: x86-64 systemd Linux with ICU, libpcap, and libcap.
 
-- Fedora: `libicu` and `libpcap`
-- Debian/Ubuntu: the distribution's versioned `libicu` package and `libpcap0.8`
+- **Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`):**
+  ```bash
+  sudo apt install ./albion-statistics-analysis_*_amd64.deb
+  ```
+- **Fedora / RHEL / openSUSE / Nobara (`.rpm`):**
+  ```bash
+  sudo dnf install ./albion-statistics-analysis-*.x86_64.rpm
+  ```
+- **Universal AppImage (`.AppImage`):**
+  ```bash
+  chmod +x AlbionOnline-StatisticsAnalysis-*-x86_64.AppImage
+  ./AlbionOnline-StatisticsAnalysis-*-x86_64.AppImage
+  ```
+  On first run, the AppImage prompts once (`pkexec`/`sudo`) to install only the
+  capability-bearing capture helper (`LinuxProbe`) and systemd user service.
+  You can also manage the helper explicitly with `--install-capture-service` or
+  `--uninstall-capture-service`.
+- **Arch Linux / CachyOS / EndeavourOS (`PKGBUILD`):**
+  Build and install using the generated `arch/PKGBUILD` and `arch/albion-statistics-analysis.install`
+  with `makepkg -si`.
+- **Portable tarball (`.tar.gz`):** Extract and run `./install.sh` below.
+
+All packages are built from a single self-contained publish pass with:
+
+```bash
+./scripts/linux-package-formats.sh --version v10.0.6
+```
 
 A normal graphical workstation already supplies the display, font, and
 standard C++ runtime libraries required by Avalonia. Minimal/container images

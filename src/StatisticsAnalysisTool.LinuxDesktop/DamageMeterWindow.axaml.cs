@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
 
@@ -8,6 +9,7 @@ public partial class DamageMeterWindow : Window
     public DamageMeterWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
     }
 
     private void CloseButton_Click(

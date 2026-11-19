@@ -13,7 +13,8 @@
         WindowDecorations="None"
         ShowInTaskbar="False"
         Topmost="True"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         FontSize="14">
   <Window.Styles>
     <Style Selector="Button">
@@ -49,15 +50,16 @@
     </Style>
   </Window.Styles>
 
-  <Grid>
-    <Border BorderBrush="#63B0E3"
-            BorderThickness="1,0,1,1" />
-    <Border Name="ConfirmationHeader" Height="33"
-            VerticalAlignment="Top"
-            Background="#16191C"
-            BorderBrush="#63B0E3"
-            BorderThickness="1,1,1,0"
-            PointerPressed="Header_PointerPressed">
+  <Border Background="#1E2126"
+          BorderBrush="#63B0E3"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
+    <Grid>
+      <Border Name="ConfirmationHeader" Height="33"
+              VerticalAlignment="Top"
+              Background="#16191C"
+              PointerPressed="Header_PointerPressed">
       <Grid>
         <Grid Name="ConfirmationWarningIcon"
               Width="26" Height="26" Margin="10,3,0,0"
@@ -121,5 +123,6 @@
             FontSize="18"
             FontWeight="Bold"
             Click="No_Click" />
-  </Grid>
+    </Grid>
+  </Border>
 </Window>

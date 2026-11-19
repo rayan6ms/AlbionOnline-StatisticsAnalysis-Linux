@@ -5,7 +5,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <Version>10.0.6</Version>
     <AssemblyVersion>10.0.0.0</AssemblyVersion>
     <FileVersion>10.0.6.0</FileVersion>
@@ -59,8 +58,6 @@
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\purple_glow.png" Link="Assets\purple_glow.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\gold_glow.png" Link="Assets\gold_glow.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\repair_cross.png" Link="Assets\repair_cross.png" />
-    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\preparation_folder.png" Link="Assets\preparation_folder.png" />
-    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\preparation_folder_steam.png" Link="Assets\preparation_folder_steam.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\heart.png" Link="Assets\heart.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ko-fi-icon.png" Link="Assets\ko-fi-icon.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ko-fi-qrcode.png" Link="Assets\ko-fi-qrcode.png" />

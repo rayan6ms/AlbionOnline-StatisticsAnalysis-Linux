@@ -202,16 +202,19 @@ public sealed class LinuxV10PersistenceAndWatcherTests
     }
 
     [Test]
-    public void LinuxGameProcessWatcherService_DetectsNativeAndProtonClients_AndFiresTransitionsPerSettings()
+    public void LinuxGameProcessWatcherService_DetectsNativeLinuxClients_AndFiresTransitionsPerSettings()
     {
-        // Process matching rules: native Linux + Steam Proton/Wine clients match; launcher & others do not.
+        // Process matching rules: native Linux Steam & Standalone clients match; launcher, Windows .exe, and others do not.
         LinuxGameProcessWatcherService.IsAlbionProcessMatch("Albion-Online", null).Should().BeTrue();
         LinuxGameProcessWatcherService.IsAlbionProcessMatch(
-            "wine64-preloader",
-            "/home/user/.steam/steam/steamapps/common/Albion Online/game_x64/Albion-Online.exe\0-popupwindow").Should().BeTrue();
+            "Albion-Online",
+            "/home/user/.local/share/Steam/steamapps/common/Albion Online/game_x64/Albion-Online\0-popupwindow").Should().BeTrue();
         LinuxGameProcessWatcherService.IsAlbionProcessMatch(
-            "proton",
-            "Z:\\games\\Albion Online\\game\\Albion-Online.exe\0").Should().BeTrue();
+            "AlbionOnline",
+            "/home/user/albiononline/game_x64/Albion-Online.bin\0").Should().BeTrue();
+        LinuxGameProcessWatcherService.IsAlbionProcessMatch(
+            "wine64-preloader",
+            "/home/user/.steam/steam/steamapps/common/Albion Online/game_x64/Albion-Online.exe\0").Should().BeFalse();
         LinuxGameProcessWatcherService.IsAlbionProcessMatch("AlbionLauncher", "/opt/albion/AlbionLauncher").Should().BeFalse();
         LinuxGameProcessWatcherService.IsAlbionProcessMatch("firefox", "/usr/bin/firefox").Should().BeFalse();
 

@@ -11,7 +11,8 @@
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
         CanResize="True"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         AutomationProperties.Name="{Binding ItemWindowText}">
   <Window.Styles>
     <Style Selector="TextBlock">
@@ -76,9 +77,12 @@
     </Style>
   </Window.Styles>
 
-  <Border BorderBrush="#677683"
+  <Border x:Name="WindowChromeBorder"
+          BorderBrush="#677683"
           BorderThickness="1"
-          Background="#1E2126">
+          Background="#1E2126"
+          CornerRadius="10"
+          ClipToBounds="True">
     <Grid RowDefinitions="80,*">
       <Grid x:Name="ItemWindowHeader"
             Grid.Row="0"

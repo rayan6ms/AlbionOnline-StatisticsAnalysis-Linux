@@ -11,7 +11,8 @@
         CanResize="False"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
-        Background="#1E2126"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         FontSize="14">
   <Window.Styles>
     <Style Selector="Button">
@@ -47,13 +48,14 @@
     </Style>
   </Window.Styles>
 
-  <Grid>
-    <Border BorderBrush="#63B0E3" BorderThickness="1" />
+  <Border Background="#1E2126"
+          BorderBrush="#63B0E3"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
     <Grid RowDefinitions="33,*">
       <Border Grid.Row="0"
               Background="#16191C"
-              BorderBrush="#63B0E3"
-              BorderThickness="1,1,1,0"
               PointerPressed="Header_PointerPressed">
         <Grid ColumnDefinitions="41,*,36">
           <TextBlock Grid.Column="0"
@@ -166,46 +168,92 @@
                 <Grid Width="720"
                       Margin="0,0,0,12"
                       ColumnDefinitions="*,14,*">
-                  <StackPanel Grid.Column="0"
-                              HorizontalAlignment="Center">
-                    <TextBlock Text="{Binding StandaloneLauncherTitle}"
-                               Foreground="#63B0E3"
-                               FontSize="16"
-                               TextAlignment="Center"
-                               Margin="0,0,0,4" />
-                    <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder.png"
-                           Height="118"
-                           Width="280"
-                           Stretch="Uniform" />
-                    <TextBlock Text="{Binding StandaloneLauncherMessage}"
-                               Foreground="#DDE3E9"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               Width="300" />
-                  </StackPanel>
+                  <Border Grid.Column="0"
+                          Padding="12"
+                          Background="#171A1E"
+                          BorderBrush="#323B43"
+                          BorderThickness="1"
+                          CornerRadius="6">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Steam (Linux / Native)"
+                                 Foreground="#63B0E3"
+                                 FontSize="15"
+                                 FontWeight="SemiBold" />
+                      <TextBlock Text="Native or Flatpak Steam library folder:"
+                                 Foreground="#C8D1D9"
+                                 FontSize="12"
+                                 TextWrapping="Wrap" />
+                      <Border Background="#111418"
+                              BorderBrush="#2A3138"
+                              BorderThickness="1"
+                              CornerRadius="4"
+                              Padding="8,6">
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="~/.local/share/Steam/steamapps/common/Albion Online"
+                                     Foreground="#E9EDF1"
+                                     FontFamily="Monospace"
+                                     FontSize="10.5"
+                                     TextWrapping="Wrap" />
+                          <TextBlock Text="~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Albion Online"
+                                     Foreground="#9BA8B5"
+                                     FontFamily="Monospace"
+                                     FontSize="10"
+                                     TextWrapping="Wrap" />
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Text="Contains game_x64/Albion-Online_Data/StreamingAssets/GameData"
+                                 Foreground="#9BA8B5"
+                                 FontSize="11"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
                   <Border Grid.Column="1"
                           Width="2"
-                          Margin="6,0"
+                          Margin="6,8"
                           Background="#3498DB" />
-                  <StackPanel Grid.Column="2"
-                              HorizontalAlignment="Center">
-                    <TextBlock Text="{Binding SteamLauncherTitle}"
-                               Foreground="#63B0E3"
-                               FontSize="16"
-                               TextAlignment="Center"
-                               Margin="0,0,0,4" />
-                    <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/preparation_folder_steam.png"
-                           Height="118"
-                           Width="300"
-                           Stretch="Uniform" />
-                    <TextBlock Text="{Binding SteamLauncherMessage}"
-                               Foreground="#DDE3E9"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               Width="300" />
-                  </StackPanel>
+                  <Border Grid.Column="2"
+                          Padding="12"
+                          Background="#171A1E"
+                          BorderBrush="#323B43"
+                          BorderThickness="1"
+                          CornerRadius="6">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Standalone Linux Launcher"
+                                 Foreground="#63B0E3"
+                                 FontSize="15"
+                                 FontWeight="SemiBold" />
+                      <TextBlock Text="Native Linux Albion Online install directory:"
+                                 Foreground="#C8D1D9"
+                                 FontSize="12"
+                                 TextWrapping="Wrap" />
+                      <Border Background="#111418"
+                              BorderBrush="#2A3138"
+                              BorderThickness="1"
+                              CornerRadius="4"
+                              Padding="8,6">
+                        <StackPanel Spacing="3">
+                          <TextBlock Text="~/albiononline"
+                                     Foreground="#E9EDF1"
+                                     FontFamily="Monospace"
+                                     FontSize="10.5"
+                                     TextWrapping="Wrap" />
+                          <TextBlock Text="├── game_x64/Albion-Online"
+                                     Foreground="#9BA8B5"
+                                     FontFamily="Monospace"
+                                     FontSize="10" />
+                          <TextBlock Text="└── game_x64/Albion-Online_Data/StreamingAssets/GameData"
+                                     Foreground="#9BA8B5"
+                                     FontFamily="Monospace"
+                                     FontSize="10"
+                                     TextWrapping="Wrap" />
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Text="Select the main Albion Online folder (or game_x64)."
+                                 Foreground="#9BA8B5"
+                                 FontSize="11"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
                 </Grid>
                 <DockPanel Width="650"
                            LastChildFill="True"
@@ -271,39 +319,26 @@
             <Grid IsVisible="{Binding IsCaptureSetupStep}">
               <StackPanel Width="650"
                           HorizontalAlignment="Center"
-                          VerticalAlignment="Center">
-                <TextBlock Text="The managed service is the normal installed workflow. Manual mode is intended for development and diagnostics."
+                          VerticalAlignment="Center"
+                          Spacing="14">
+                <TextBlock Text="Packet capture runs automatically through the installed systemd user capture service while this app is open."
                            Foreground="#DDE3E9"
                            FontSize="15"
                            TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Margin="0,0,0,18" />
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Margin="0,0,0,14">
-                  <RadioButton Content="Managed capture service"
-                               GroupName="CaptureSetup"
-                               IsChecked="{Binding IsManagedServiceSelected}"
-                               FontSize="16"
-                               Margin="0,0,28,0" />
-                  <RadioButton Content="Manual capture helper"
-                               GroupName="CaptureSetup"
-                               IsChecked="{Binding IsManualHelperSelected}"
-                               FontSize="16" />
-                </StackPanel>
-                <TextBlock Text="{Binding CaptureSetupInstruction}"
-                           Foreground="#CBD4DC"
-                           FontSize="14"
+                           TextAlignment="Center" />
+                <TextBlock Text="Only the lightweight LinuxProbe helper receives network capture capabilities (cap_net_raw, cap_net_admin) — the desktop app runs unprivileged."
+                           Foreground="#9BA8B5"
+                           FontSize="13"
                            TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Margin="0,0,0,12" />
-                <Border BorderBrush="#B26A22"
+                           TextAlignment="Center" />
+                <Border BorderBrush="#323B43"
                         BorderThickness="1"
+                        CornerRadius="6"
                         Background="#16191C"
-                        Padding="12"
+                        Padding="14"
                         Width="620">
                   <TextBlock Text="{Binding CaptureServiceDisplayText}"
-                             Foreground="#F0A04B"
+                             Foreground="#63B0E3"
                              FontSize="13"
                              TextWrapping="Wrap"
                              TextAlignment="Center" />
@@ -483,5 +518,5 @@
         </Grid>
       </Grid>
     </Grid>
-  </Grid>
+  </Border>
 </Window>

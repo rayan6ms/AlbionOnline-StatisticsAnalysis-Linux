@@ -10,7 +10,8 @@
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
         CanResize="True"
-        Background="#1E2126">
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
   <Window.Styles>
     <Style Selector="TextBlock">
       <Setter Property="Foreground" Value="#E9EDF1" />
@@ -29,9 +30,12 @@
     </Style>
   </Window.Styles>
 
-  <Border BorderBrush="#323B43"
+  <Border x:Name="WindowChromeBorder"
+          BorderBrush="#323B43"
           BorderThickness="1"
-          Background="#1E2126">
+          Background="#1E2126"
+          CornerRadius="10"
+          ClipToBounds="True">
     <Grid RowDefinitions="33,*">
       <Grid Grid.Row="0"
             Background="#1A1D21"
