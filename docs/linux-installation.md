@@ -10,13 +10,38 @@ Unix domain socket (`$XDG_RUNTIME_DIR/albion-statistics-analysis/capture-v2.sock
 
 ## Prerequisites
 
-- **x86-64 Linux** with a graphical desktop session (X11 or Wayland/XWayland), `systemd --user`, `libpcap`, and `libicu`:
-  - **Fedora:** `sudo dnf install libpcap libicu libcap`
-  - **Ubuntu 24.04+:** `sudo apt install libpcap0.8t64 libicu74 libcap2-bin`
-  - **Debian 12 / Ubuntu 22.04:** `sudo apt install libpcap0.8 libicu72 libcap2-bin`
-- **Albion Online** installed locally (native Linux Steam client, standalone client, or Proton/Wine).
+- **x86-64 Linux** with a graphical desktop session (X11 or Wayland/XWayland), `systemd --user`, `libpcap`, `libicu`, and `libcap`:
+  - **Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`):** dependencies (`libpcap`, `libicu`, `libcap2-bin`, `systemd`) are installed automatically by `apt`.
+  - **Fedora / RHEL / openSUSE / Nobara (`.rpm`):** dependencies (`libpcap`, `libicu`, `libcap`, `systemd`) are installed automatically by `dnf`.
+  - **Tarball / AppImage manual prerequisites:**
+    - **Fedora:** `sudo dnf install libpcap libicu libcap`
+    - **Ubuntu 24.04+:** `sudo apt install libpcap0.8t64 libicu74 libcap2-bin`
+    - **Debian 12 / Ubuntu 22.04:** `sudo apt install libpcap0.8 libicu72 libcap2-bin`
+    - **Arch Linux:** `sudo pacman -S libpcap icu libcap`
+- **Albion Online** installed natively on Linux (Steam, Flatpak Steam, or official Standalone Linux launcher).
 
-## Install From a Release Archive
+## Recommended: Install Native Packages
+
+Download the matching package from this repository's [**Releases**](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/latest) page:
+
+- **Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`):**
+  ```bash
+  sudo apt install ./albion-statistics-analysis_*_amd64.deb
+  ```
+- **Fedora / RHEL / openSUSE / Nobara (`.rpm`):**
+  ```bash
+  sudo dnf install ./albion-statistics-analysis-*.x86_64.rpm
+  ```
+- **Universal AppImage (`.AppImage`):**
+  ```bash
+  chmod +x AlbionOnline-StatisticsAnalysis-*-x86_64.AppImage
+  ./AlbionOnline-StatisticsAnalysis-*-x86_64.AppImage
+  ```
+  On first launch, the AppImage prompts once (`pkexec`/`sudo`) to install only the capability-bearing `LinuxProbe` helper and systemd user service. You can also run `--install-capture-service` or `--uninstall-capture-service`.
+- **Arch Linux / CachyOS / EndeavourOS (`PKGBUILD`):**
+  Download `PKGBUILD` and `albion-statistics-analysis.install` from the release and run `makepkg -si`.
+
+## Install From a Release Archive (`.tar.gz`)
 
 1. Download `albion-statistics-analysis-<version>-linux-x64.tar.gz` and its `.sha256` file from this fork's **Releases** page.
 2. Verify and extract the archive:

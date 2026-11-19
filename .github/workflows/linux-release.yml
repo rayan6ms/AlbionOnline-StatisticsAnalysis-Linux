@@ -1,0 +1,87 @@
+name: Linux Release
+
+on:
+  push:
+    tags:
+      - "v*-linux*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v10.0.6-linux.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-release:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+          global-json-file: src/global.json
+
+      - name: Install Linux packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpcap-dev rpm shellcheck
+
+      - name: Determine release version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            tag="${{ inputs.tag }}"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Build all Linux release formats
+        run: |
+          mkdir -p dist-release
+          ./scripts/linux-package-formats.sh --version "${{ steps.meta.outputs.tag }}" --output dist-release
+
+      - name: Publish Linux GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.meta.outputs.tag }}"
+          prerelease_flag=""
+          if [[ "$tag" == *rc* || "$tag" == *alpha* || "$tag" == *beta* ]]; then
+            prerelease_flag="--prerelease"
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              dist-release/*.deb \
+              dist-release/*.rpm \
+              dist-release/*.AppImage \
+              dist-release/*.tar.gz \
+              dist-release/arch/PKGBUILD \
+              dist-release/arch/albion-statistics-analysis.install \
+              dist-release/SHA256SUMS \
+              --clobber
+          else
+            gh release create "$tag" \
+              dist-release/*.deb \
+              dist-release/*.rpm \
+              dist-release/*.AppImage \
+              dist-release/*.tar.gz \
+              dist-release/arch/PKGBUILD \
+              dist-release/arch/albion-statistics-analysis.install \
+              dist-release/SHA256SUMS \
+              --title "AlbionOnline StatisticsAnalysisTool ${tag} (Linux)" \
+              --notes "Unofficial Linux release based on upstream Triky313/AlbionOnline-StatisticsAnalysis. For Windows, use https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/latest." \
+              ${prerelease_flag}
+          fi

@@ -1,107 +1,121 @@
-> **Unofficial Linux Port (GPLv3 Community Fork)**
+> **Unofficial Linux Version (GPLv3 Community Fork)**
 >
 > This repository is an **unofficial, community-maintained Linux port** of
 > [Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis)
-> (upstream `v10.0.6`), licensed under **GNU GPLv3** (`LICENSE`).
+> (based on upstream `v10.0.6`), licensed under **GNU GPLv3** (`LICENSE`).
 >
+> - **Looking for Windows?** Please download the official Windows version from the original repository: **[Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/latest)**. This fork publishes **Linux releases only**.
 > - **All credit for the original application, design, protocol research, and Windows implementation belongs to [Triky313](https://github.com/Triky313) and the upstream contributors.** All in-app credits, Thanks, and Donation links remain pointed directly to Triky313.
-> - **Please do NOT report Linux issues or ask for Linux support on Triky313's repository or Discord.** Report any Linux bugs or packaging issues on this fork's issue tracker instead.
-> - **Linux installation & build instructions:** see [docs/linux-installation.md](docs/linux-installation.md).
+> - **Please do NOT report Linux issues or ask for Linux support on Triky313's repository or Discord.** Report any Linux bugs or packaging issues on [this fork's issue tracker](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/issues) instead.
 
-AlbionOnline - Statistics Analysis
-===================
-[![GitHub release (with filter)](https://img.shields.io/github/v/release/Triky313/AlbionOnline-StatisticsAnalysis?style=for-the-badge&labelColor=1E2126&color=0C637F)](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases)
-[![GitHub all releases downloads](https://img.shields.io/github/downloads/Triky313/AlbionOnline-StatisticsAnalysis/total?style=for-the-badge&labelColor=1E2126&color=EF476F)
-](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases)
-[![Build + Tests Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/Triky313/AlbionOnline-StatisticsAnalysis/pr-build-and-unit-tests.yml?style=for-the-badge&label=%F0%9F%9B%A0%EF%B8%8F%20Build%20%2B%20Unit%20tests&labelColor=1E2126&color=09C3A5)](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/actions/workflows/pr-build-and-unit-tests.yml)
-![GitHub commits since latest release (by date)](https://img.shields.io/github/commits-since/Triky313/AlbionOnline-StatisticsAnalysis/latest?style=for-the-badge&labelColor=1E2126&color=09C3A5)
-[![GitHub issues](https://img.shields.io/github/issues/Triky313/AlbionOnline-StatisticsAnalysis?style=for-the-badge&labelColor=1E2126&color=FBAF69)](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/issues)
-[![CodeFactor](https://www.codefactor.io/repository/github/triky313/albiononline-statisticsanalysis/badge/main?style=for-the-badge&labelColor=1E2126&color=0CB0A9)](https://www.codefactor.io/repository/github/triky313/albiononline-statisticsanalysis/overview/main)
-[![Discord](https://img.shields.io/discord/772406813438115891?style=for-the-badge&logo=discord&logoColor=7289da&label=discord&labelColor=1E2126&color=7289da)](https://discord.gg/Wv5RWehbrU)
-[![Donate PAYPAL](https://img.shields.io/badge/paypal-donate-1e477a?style=for-the-badge&labelColor=1E2126&color=1e477a)](https://www.paypal.com/donate/?hosted_button_id=N6T3CWXYNGHKC)
-[![Support me on Patreon](https://img.shields.io/endpoint.svg?url=https%3A%2F%2Fshieldsio-patreon.vercel.app%2Fapi%3Fusername%3DTriky313%26type%3Dpatrons&style=for-the-badge)](https://patreon.com/Triky313)
+# AlbionOnline - Statistics Analysis (Linux Version)
 
-A tool to easily read auction house data with a loot logger, damage meter, dungeon tracker, dungeon entry timer, crafting calculator, map history and player information
+[![Latest Linux Release](https://img.shields.io/github/v/release/rayan6ms/AlbionOnline-StatisticsAnalysis?style=for-the-badge&label=Linux%20Release&labelColor=1E2126&color=0C637F)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/rayan6ms/AlbionOnline-StatisticsAnalysis/total?style=for-the-badge&labelColor=1E2126&color=EF476F)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases)
+[![Linux CI](https://img.shields.io/github/actions/workflow/status/rayan6ms/AlbionOnline-StatisticsAnalysis/linux-build-and-test.yml?style=for-the-badge&label=Linux%20Build%20%2B%20Tests&labelColor=1E2126&color=09C3A5)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/actions/workflows/linux-build-and-test.yml)
+[![GitHub Issues](https://img.shields.io/github/issues/rayan6ms/AlbionOnline-StatisticsAnalysis?style=for-the-badge&labelColor=1E2126&color=FBAF69)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/issues)
+[![Donate PayPal (Triky313)](https://img.shields.io/badge/paypal-support%20Triky313-1e477a?style=for-the-badge&labelColor=1E2126&color=1e477a)](https://www.paypal.com/donate/?hosted_button_id=N6T3CWXYNGHKC)
+[![Support Triky313 on Patreon](https://img.shields.io/endpoint.svg?url=https%3A%2F%2Fshieldsio-patreon.vercel.app%2Fapi%3Fusername%3DTriky313%26type%3Dpatrons&style=for-the-badge)](https://patreon.com/Triky313)
 
-<p align="center" align='right'>
-  <img src="https://user-images.githubusercontent.com/14247773/147143464-c36d0cba-dddb-4b34-bd2e-11e3f65e3289.png" data-canonical-src="https://user-images.githubusercontent.com/14247773/147143464-c36d0cba-dddb-4b34-bd2e-11e3f65e3289.png" width="400" height="400" />
+A native Linux port of AlbionOnline - Statistics Analysis for live session tracking, dashboard charts, loot logging, damage meter, dungeon tracking, gathering & trade monitoring, crafting & Black Market calculator, guild/storage/map history, and player information.
+
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/14247773/147143464-c36d0cba-dddb-4b34-bd2e-11e3f65e3289.png" data-canonical-src="https://user-images.githubusercontent.com/14247773/147143464-c36d0cba-dddb-4b34-bd2e-11e3f65e3289.png" width="360" height="360" alt="AlbionOnline Statistics Analysis Tool" />
 </p>
 
-## Getting Started
+## Getting Started (Linux)
 
-### Prerequisites & Installation
-- You need **Windows 10** or higher
-- Install **.NET 10.0 Desktop Runtime** (v10.0.0 or higher) [here](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) (To start the tool)
+All Linux packages are **self-contained** — **no `.NET` SDK or runtime installation is required**.
 
-**Download the Statistics Analysis Tool**
-[**DOWNLOAD**](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/download/v9.1.2/StatisticsAnalysis-AlbionOnline-v9.1.2-windows-x64.exe)
-Unzip the `.zip` file and start `StatisticsAnalysisTool.exe` with a double click. You may not be able to see the `.exe`. Don't worry, usually it's the file with the icon.  
-[Latest release](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/latest)
+Download the latest Linux release from [**Releases**](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/latest):
 
-![tool_dir](https://user-images.githubusercontent.com/14247773/170473306-4dcc629e-384e-41b2-ada8-657cabe1b472.png)
+### Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`)
+```bash
+sudo apt install ./albion-statistics-analysis_*_amd64.deb
+```
+Dependencies (`libpcap`, `libicu`, `libcap2-bin`, `systemd`) and capture capabilities are configured automatically.
 
+### Fedora / RHEL / openSUSE / Nobara (`.rpm`)
+```bash
+sudo dnf install ./albion-statistics-analysis-*.x86_64.rpm
+```
+Dependencies (`libpcap`, `libicu`, `libcap`, `systemd`) and capture capabilities are configured automatically.
 
-### Tracking via socket
-If tracking is used via socket, the tool only needs to be started as an administrator for it to work fully.
+### Universal Linux (`.AppImage`)
+```bash
+chmod +x AlbionOnline-StatisticsAnalysis-*-x86_64.AppImage
+./AlbionOnline-StatisticsAnalysis-*-x86_64.AppImage
+```
+On first launch, the AppImage prompts once (`pkexec`/`sudo`) to install only the tiny capability-bearing `LinuxProbe` helper and its `systemd --user` service. You can also manage the helper explicitly with `--install-capture-service` or `--uninstall-capture-service`.
 
-### Tracking via Npcap
-As an alternative there is the Npcap variant, for this Npcap must be installed, but the tool must no longer be started as administrator.
-In addition, a filtering is available for VPN users that allows IP and port filtering.
+### Arch Linux / CachyOS / EndeavourOS (`PKGBUILD`)
+Download `PKGBUILD` and `albion-statistics-analysis.install` from the release assets and run:
+```bash
+makepkg -si
+```
 
-https://npcap.com/ (Normally the latest version should work!)
+### Portable Tarball (`.tar.gz`)
+Requires `libpcap`, `libicu`, and `libcap`:
+```bash
+tar -xzf albion-statistics-analysis-*-linux-x64.tar.gz
+cd albion-statistics-analysis-*-linux-x64
+./install.sh
+```
+
+For full security boundaries, rollback/uninstall commands, and building from source, see [docs/linux-installation.md](docs/linux-installation.md).
+
+### How Packet Capture Works on Linux
+- The desktop GUI (`StatisticsAnalysisTool.LinuxDesktop`) runs **completely unprivileged**.
+- Only the separate lightweight helper (`StatisticsAnalysisTool.LinuxProbe`) holds minimal Linux file capabilities (`cap_net_raw,cap_net_admin=ep`) to passively read Albion Online UDP traffic via `libpcap`.
+- The helper runs as a `systemd --user` service that starts automatically when you open the app and stops cleanly when you close it.
 
 ## Is This Allowed
-[Debate](https://forum.albiononline.com/index.php/Thread/124819-Regarding-3rd-Party-Software-and-Network-Traffic-aka-do-not-cheat-Update-16-45-U/) (Original link),  [Clarified](https://forum.albiononline.com/index.php/Thread/153238-DPS-METER/#:~:text=As%20noted%20on%20the%20GitHub,to%20use%20it%20without%20concern.) (2023 short CM answer)  
+[Debate](https://forum.albiononline.com/index.php/Thread/124819-Regarding-3rd-Party-Software-and-Network-Traffic-aka-do-not-cheat-Update-16-45-U/) (Original link), [Clarified](https://forum.albiononline.com/index.php/Thread/153238-DPS-METER/#:~:text=As%20noted%20on%20the%20GitHub,to%20use%20it%20without%20concern.) (2023 short CM answer)
 
-✅ Only monitors
+✅ Only monitors passive network traffic
 
-✅ Does not modify our game client
+✅ Does not modify the game client
 
-✅ Does not track players that are not within the player's view
+✅ Does not track players outside your client's view
 
-✅ Does not have an overlay to the game
+✅ Does not inject an overlay into the game
 
 ## FAQ
-### Which operating system is supported?
-✅ Windows 10 (10.0.19041.0) and later
 
-❌ Windows XP, Vista, 7 and 8 are not supported!
+### Which operating systems are supported?
+✅ **x86-64 Linux with `systemd`** (tested on Ubuntu 24.04 LTS, Debian 12, Fedora 44/45; compatible with Linux Mint, Pop!_OS, Arch, CachyOS, EndeavourOS, openSUSE, and other modern glibc + systemd distros)
 
-❌ Linux is currently not supported!
+🪟 **Windows:** Use the original upstream repository — **[Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis)**
 
-❌ Mac is currently not supported!
+❌ **macOS** is not supported
 
-### Can I use the tool with Geforce Now
-No, unfortunately this is not technically possible.
+### Which Albion Online Linux clients are supported?
+Native Linux **Steam**, **Flatpak Steam**, and the official **Standalone Linux Launcher**.
 
-### Can I use the tool with ExitLag or VPN?
-Yes, VPN or ExitLag can generally be used, if you use Npcap tracking
+### Can I use the tool with GeForce Now?
+No, unfortunately this is not technically possible because the game traffic runs remotely.
 
-### How fast does my internet need to be?
-An internet connection with at least 1M/bit (256KB/s) download rate.
+### Can I use the tool with a VPN?
+Yes, `libpcap` captures on the `any` interface, which works with standard Linux VPN interfaces.
 
-### Can I use the tool even if the game is not started
-Yes, but not all features are available. 
-It is only important that you set the game server from automatic to one of your choice in the settings. Otherwise the tool does not know for which server it should load data.
+### Can I use the tool even if the game is not running?
+Yes, most offline views (Item Search, Crafting, history) work without the game open. Set your default server in Settings so the tool knows which server's data to load.
 
-## WIKI
-More information can be found on the [Wiki](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/wiki) pages.
+## Upstream Wiki & Website
+More documentation about how the tool's features work can be found on Triky313's original [Wiki](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/wiki) and [website](https://triky313.github.io/AlbionOnline-StatisticsAnalysis/).
 
-## Tool website
-[triky313.github.io/AlbionOnline-StatisticsAnalysis](https://triky313.github.io/AlbionOnline-StatisticsAnalysis/)
-
-## DONATIONS
-This project has existed since June 2019. Almost every week I put +10 hours into this project and I love it. That's why I often don't have the time to play Albion Online. So if you want to make me happy and support this project, just donate a few items or donate on Patreon.
+## Support the Original Creator (Triky313)
+All original design, features, and ongoing game-protocol work come from **Triky313**. Please support them directly:
 
 [Patreon - Triky313](https://www.patreon.com/triky313)
 
-<img src="https://user-images.githubusercontent.com/14247773/166248069-3211a206-b475-4e83-860b-e5c51b9554bf.png" data-canonical-src="https://www.patreon.com/triky313" width="40" height="40" />
+<img src="https://user-images.githubusercontent.com/14247773/166248069-3211a206-b475-4e83-860b-e5c51b9554bf.png" data-canonical-src="https://www.patreon.com/triky313" width="40" height="40" alt="Patreon" />
 
 [PayPal - Triky313](https://www.paypal.com/donate/?hosted_button_id=N6T3CWXYNGHKC)
 
-<img src="https://user-images.githubusercontent.com/14247773/201472890-33a0ed70-7ef8-4804-aa84-46f0a84f3168.png" width="100" height="100" />
+<img src="https://user-images.githubusercontent.com/14247773/201472890-33a0ed70-7ef8-4804-aa84-46f0a84f3168.png" width="100" height="100" alt="PayPal QR" />
 
-## Contributors
+## Upstream Contributors
 <!-- readme: contributors -start -->
 <table>
 <tr>

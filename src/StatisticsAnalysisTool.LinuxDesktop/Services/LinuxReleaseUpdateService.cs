@@ -136,9 +136,11 @@ internal sealed class LinuxReleaseUpdateService
             }
 
             var hasLinuxAsset = release.Assets?.Any(x =>
-                x.Name?.EndsWith(
-                    "-linux-x64.tar.gz",
-                    StringComparison.OrdinalIgnoreCase) == true)
+                x.Name is { } name
+                && (name.EndsWith("-linux-x64.tar.gz", StringComparison.OrdinalIgnoreCase)
+                    || name.EndsWith(".deb", StringComparison.OrdinalIgnoreCase)
+                    || name.EndsWith(".rpm", StringComparison.OrdinalIgnoreCase)
+                    || name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)))
                 == true;
             if (releaseVersion <= currentVersion || !hasLinuxAsset)
             {
