@@ -80,8 +80,21 @@ public sealed class CaptureIpcServer : IAsyncDisposable
 
         if (File.Exists(fullPath))
         {
-            throw new IOException(
-                $"The IPC socket path already exists: {fullPath}. Remove the stale socket before restarting the helper.");
+            if (IsStaleUnixSocket(fullPath))
+            {
+                try
+                {
+                    File.Delete(fullPath);
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                }
+            }
+            else
+            {
+                throw new IOException(
+                    $"The IPC socket path already exists: {fullPath}. Remove the stale socket before restarting the helper.");
+            }
         }
 
         var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -209,6 +222,26 @@ public sealed class CaptureIpcServer : IAsyncDisposable
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private static bool IsStaleUnixSocket(string socketPath)
+    {
+        try
+        {
+            using var probe = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            probe.Connect(new UnixDomainSocketEndPoint(socketPath));
+            return false; // Active server is listening on this socket.
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused)
+        {
+            // ECONNREFUSED on a Unix domain socket path specifically indicates an orphaned socket
+            // file with no listening process (regular files fail with ENOTSOCK / AccessDenied).
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private bool IsAuthorized(Socket socket)

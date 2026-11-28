@@ -475,9 +475,6 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
             RegisterDetailsMetadata(detailsMetadata);
         }
 
-        _alertController.StopAllAlerts();
-        _alertController = CreateAlertController();
-
         if (_selectedEntry is not null)
         {
             RefreshInformationTab();

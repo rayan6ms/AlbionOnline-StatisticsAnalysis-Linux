@@ -361,6 +361,20 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         RefreshProjection();
     }
 
+    public void ReleaseCatalogForMemory()
+    {
+        _itemCatalog = ItemCatalog.Empty;
+        EquipmentItems.Clear();
+        InventoryItems.Clear();
+        CraftingItems.Clear();
+        OnPropertyChanged(nameof(HasEquipmentItems));
+        OnPropertyChanged(nameof(HasInventoryItems));
+        OnPropertyChanged(nameof(HasCraftingItems));
+        OnPropertyChanged(nameof(IsEquipmentEmpty));
+        OnPropertyChanged(nameof(IsInventoryEmpty));
+        OnPropertyChanged(nameof(IsCraftingEmpty));
+    }
+
     public void SwitchServer(AlbionServerLocation server, string? cacheFilePath)
     {
         _activeServer = server;

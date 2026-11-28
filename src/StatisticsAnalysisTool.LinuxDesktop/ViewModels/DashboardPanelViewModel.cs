@@ -1103,9 +1103,35 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         _lastVisibleMobsFingerprint = null;
         _visibleMobsDirty = true;
         _mobsProjectionDeferred = true;
+        if (_projection is not null)
+        {
+            _projection = _projection with { Mobs = null };
+        }
+
         if (_visibleMobs.Count > 0)
         {
             VisibleMobs = Array.Empty<DashboardMobRowViewModel>();
+        }
+    }
+
+    private bool _isHostTabActive = true;
+
+    public bool IsHostTabActive
+    {
+        get => _isHostTabActive;
+        set
+        {
+            if (_isHostTabActive == value)
+            {
+                return;
+            }
+
+            _isHostTabActive = value;
+            if (value && _selectedTabIndex == 4 && _mobsProjectionDeferred)
+            {
+                EnsureMobsProjectionLoaded();
+                MaterializeVisibleMobsIfNeeded(notify: true);
+            }
         }
     }
 
@@ -1373,7 +1399,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             .Select(x => x.ValueType)
             .ToHashSet();
 
-        var includeMobs = _selectedTabIndex == 4;
+        var includeMobs = _isHostTabActive && _selectedTabIndex == 4;
         var scopes = includeMobs
             ? DashboardUpdateScope.All
             : DashboardUpdateScope.All & ~DashboardUpdateScope.Mobs;

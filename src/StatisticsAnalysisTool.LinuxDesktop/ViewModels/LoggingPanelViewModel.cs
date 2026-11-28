@@ -500,8 +500,31 @@ internal sealed class LoggingPanelViewModel : INotifyPropertyChanged
     public LoggingPanelPresentation Current => _current;
     public LoggingTextViewModel Text { get; }
     public bool IsFixture => _isFixture;
-    public int InitialContentTabIndex => _initialContentTabIndex;
-    public int InitialTopTabIndex => _initialTopTabIndex;
+    public int InitialContentTabIndex
+    {
+        get => _initialContentTabIndex;
+        set
+        {
+            if (_initialContentTabIndex != value)
+            {
+                _initialContentTabIndex = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public int InitialTopTabIndex
+    {
+        get => _initialTopTabIndex;
+        set
+        {
+            if (_initialTopTabIndex != value)
+            {
+                _initialTopTabIndex = value;
+                OnPropertyChanged();
+            }
+        }
+    }
     public bool IsComparatorInfoVisible
     {
         get => _isComparatorInfoVisible;

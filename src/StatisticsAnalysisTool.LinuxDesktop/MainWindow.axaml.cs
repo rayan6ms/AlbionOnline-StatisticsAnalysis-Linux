@@ -130,6 +130,11 @@ public partial class MainWindow : Window
                 settings.SaveRequested -= SettingsSave_Click;
                 break;
         }
+
+        if (content is Control control)
+        {
+            control.DataContext = null;
+        }
     }
 
     private DamageMeterControl CreateDamageMeterControl(MainWindowViewModel viewModel)
@@ -208,8 +213,18 @@ public partial class MainWindow : Window
         PropertyChanged -= MainWindow_PropertyChanged;
         if (DataContext is MainWindowViewModel viewModel)
         {
+            viewModel.OpenExtendedDashboardWindowRequested -= OnOpenExtendedDashboardWindowRequested;
             viewModel.ShowWindowFromGameWatcherRequested -= OnGameWatcherShowWindowRequested;
             viewModel.HideWindowFromGameWatcherRequested -= OnGameWatcherHideWindowRequested;
+        }
+
+        for (var i = 0; i < MainNavigationTabs.Items.Count; i++)
+        {
+            if (MainNavigationTabs.Items[i] is TabItem tabItem && tabItem.Content is not null)
+            {
+                DetachTabControlEvents(tabItem.Content);
+                tabItem.Content = null;
+            }
         }
 
         _trayIconController?.Dispose();
@@ -783,7 +798,14 @@ public partial class MainWindow : Window
         {
             DataContext = viewModel
         };
-        _debugConsoleWindow.Closed += (_, _) => _debugConsoleWindow = null;
+        _debugConsoleWindow.Closed += (_, _) =>
+        {
+            if (_debugConsoleWindow is { } win)
+            {
+                win.DataContext = null;
+            }
+            _debugConsoleWindow = null;
+        };
         _debugConsoleWindow.Show();
     }
 
@@ -914,7 +936,14 @@ public partial class MainWindow : Window
         {
             DataContext = DataContext
         };
-        _dashboardWindow.Closed += (_, _) => _dashboardWindow = null;
+        _dashboardWindow.Closed += (_, _) =>
+        {
+            if (_dashboardWindow is { } win)
+            {
+                win.DataContext = null;
+            }
+            _dashboardWindow = null;
+        };
         _dashboardWindow.Show();
     }
 
@@ -944,7 +973,14 @@ public partial class MainWindow : Window
         {
             DataContext = viewModel
         };
-        _damageMeterWindow.Closed += (_, _) => _damageMeterWindow = null;
+        _damageMeterWindow.Closed += (_, _) =>
+        {
+            if (_damageMeterWindow is { } win)
+            {
+                win.DataContext = null;
+            }
+            _damageMeterWindow = null;
+        };
         _damageMeterWindow.Show();
     }
 

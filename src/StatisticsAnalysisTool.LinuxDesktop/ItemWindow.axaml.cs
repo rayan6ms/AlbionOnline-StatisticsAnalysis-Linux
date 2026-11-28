@@ -20,7 +20,6 @@ public partial class ItemWindow : Window
             DispatcherPriority.Background,
             Timer_Tick);
         Opened += (_, _) => _timer.Start();
-        Closed += (_, _) => _timer.Stop();
     }
 
     public event EventHandler? SessionCloseRequested;
@@ -96,7 +95,9 @@ public partial class ItemWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _timer.Tick -= Timer_Tick;
         SessionCloseRequested?.Invoke(this, EventArgs.Empty);
+        DataContext = null;
         base.OnClosed(e);
     }
 
@@ -111,6 +112,12 @@ public partial class ItemWindow : Window
         try
         {
             await panel.TickAsync(DateTimeOffset.UtcNow);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
         }
         finally
         {

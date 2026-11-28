@@ -12,6 +12,21 @@ public partial class LossExplorerControl : UserControl
         PropertyChanged += OnControlPropertyChanged;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (IsVisible && DataContext is LossExplorerPanelViewModel viewModel)
+        {
+            _ = viewModel.RefreshAsync();
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        PropertyChanged -= OnControlPropertyChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private void OnControlPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == IsVisibleProperty

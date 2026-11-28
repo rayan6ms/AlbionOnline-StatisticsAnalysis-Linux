@@ -551,8 +551,15 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
 
     private void Refresh()
     {
-        if (!IsFixture)
+        if (!IsFixture && _catalog.Count == 0)
         {
+            Rows.Clear();
+            CounterText = "0/0";
+            LocalImageCounterText = _getCachedImageCount().ToString("N0");
+            OnPropertyChanged(nameof(CounterText));
+            OnPropertyChanged(nameof(LocalImageCounterText));
+            OnPropertyChanged(nameof(ItemCounterAutomationText));
+            OnPropertyChanged(nameof(ImageCounterAutomationText));
             return;
         }
 
@@ -747,7 +754,8 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
             return string.Empty;
         }
 
-        var age = _fixtureNow - updatedAt.Value;
+        var now = IsFixture ? _fixtureNow : DateTimeOffset.UtcNow;
+        var age = now - updatedAt.Value;
         var value = age.TotalDays > 365
             ? T("OVER_A_YEAR")
             : age.TotalHours > 48

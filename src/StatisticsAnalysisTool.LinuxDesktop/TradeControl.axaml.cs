@@ -18,6 +18,14 @@ public partial class TradeControl : UserControl
         InitializeComponent();
     }
 
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        _searchCancellation?.Cancel();
+        _searchCancellation?.Dispose();
+        _searchCancellation = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private async void TradeSearchBox_TextChanged(
         object? sender,
         TextChangedEventArgs e)

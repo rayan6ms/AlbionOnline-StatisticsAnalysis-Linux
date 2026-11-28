@@ -672,15 +672,29 @@ public sealed class LoggingSessionService
                     loot.LootedFromName) + totalValue;
         }
 
-        _bestSingleLootItems.Add(new BestSingleLoot(
-            loot.ItemIndex,
-            loot.UniqueName,
-            loot.DisplayName,
-            string.IsNullOrWhiteSpace(loot.LootedByName)
-                ? "-"
-                : loot.LootedByName,
-            unitValue,
-            observedAt));
+        if (unitValue > 0
+            && (_bestSingleLootItems.Count < 32
+                || unitValue > _bestSingleLootItems[^1].UnitValue))
+        {
+            _bestSingleLootItems.Add(new BestSingleLoot(
+                loot.ItemIndex,
+                loot.UniqueName,
+                loot.DisplayName,
+                string.IsNullOrWhiteSpace(loot.LootedByName)
+                    ? "-"
+                    : loot.LootedByName,
+                unitValue,
+                observedAt));
+            if (_bestSingleLootItems.Count > 32)
+            {
+                _bestSingleLootItems.Sort(static (a, b) =>
+                {
+                    var cmp = b.UnitValue.CompareTo(a.UnitValue);
+                    return cmp != 0 ? cmp : b.ObservedAt.CompareTo(a.ObservedAt);
+                });
+                _bestSingleLootItems.RemoveRange(32, _bestSingleLootItems.Count - 32);
+            }
+        }
         if (unitValue > _bestSingleLootValue)
         {
             _bestSingleLootValue = unitValue;

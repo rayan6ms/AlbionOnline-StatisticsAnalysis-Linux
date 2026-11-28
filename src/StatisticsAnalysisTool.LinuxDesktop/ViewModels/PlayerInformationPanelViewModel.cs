@@ -447,18 +447,31 @@ internal sealed class PlayerInformationPanelViewModel : INotifyPropertyChanged, 
             SearchSuggestions.Add(suggestion);
         }
 
-        SearchedProfile = new PlayerProfileCardViewModel(
-            state.SearchedProfile,
-            _translations,
-            _avatarImageResolver,
-            _cancellationToken);
-        LocalProfile = new PlayerProfileCardViewModel(
-            state.LocalProfile,
-            _translations,
-            _avatarImageResolver,
-            _cancellationToken);
+        if (!Equals(_lastSearchedProfile, state.SearchedProfile))
+        {
+            _lastSearchedProfile = state.SearchedProfile;
+            SearchedProfile = new PlayerProfileCardViewModel(
+                state.SearchedProfile,
+                _translations,
+                _avatarImageResolver,
+                _cancellationToken);
+        }
+
+        if (!Equals(_lastLocalProfile, state.LocalProfile))
+        {
+            _lastLocalProfile = state.LocalProfile;
+            LocalProfile = new PlayerProfileCardViewModel(
+                state.LocalProfile,
+                _translations,
+                _avatarImageResolver,
+                _cancellationToken);
+        }
+
         LastError = state.LastError;
     }
+
+    private CurrentPlayerInformationProfile? _lastSearchedProfile;
+    private CurrentPlayerInformationProfile? _lastLocalProfile;
 
     private string ResolveServerName(AlbionServerLocation server) => server switch
     {

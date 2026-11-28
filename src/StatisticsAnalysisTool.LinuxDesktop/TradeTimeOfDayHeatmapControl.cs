@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
@@ -69,10 +70,7 @@ internal sealed class TradeTimeOfDayHeatmapControl : Control
             .Select(Math.Abs)
             .DefaultIfEmpty(0d)
             .Max();
-        var neutral = Color.Parse("#101215");
-        var positive = Color.Parse("#35DB6C");
-        var negative = Color.Parse("#FA494C");
-        var stroke = new Pen(new SolidColorBrush(Color.Parse("#1A1D21")), 1);
+        var stroke = CachedCellStroke;
 
         for (var dayIndex = 0; dayIndex < Days; dayIndex++)
         {
@@ -88,11 +86,11 @@ internal sealed class TradeTimeOfDayHeatmapControl : Control
                     GetMetricValue(point),
                     maxPositive,
                     maxNegative,
-                    neutral,
-                    positive,
-                    negative);
+                    NeutralColor,
+                    PositiveColor,
+                    NegativeColor);
                 context.DrawRectangle(
-                    new SolidColorBrush(color),
+                    GetCachedBrush(color),
                     stroke,
                     layout.GetCellBounds(dayIndex, hour),
                     CellCornerRadius,
@@ -220,18 +218,73 @@ internal sealed class TradeTimeOfDayHeatmapControl : Control
             (byte)(from.B + (to.B - from.B) * effective));
     }
 
+    private static readonly Color NeutralColor = Color.Parse("#101215");
+    private static readonly Color PositiveColor = Color.Parse("#35DB6C");
+    private static readonly Color NegativeColor = Color.Parse("#FA494C");
+    private static readonly Pen CachedCellStroke = new(new ImmutableSolidColorBrush(Color.Parse("#1A1D21")), 1);
+    private static readonly IBrush CachedLabelBrush = new ImmutableSolidColorBrush(Color.Parse("#E9EDF1"));
+    private static readonly Typeface CachedLabelTypeface = new(FontFamily.Default);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, IBrush> CellBrushCache = new();
+    private static string? _cachedLabelCulture;
+    private static FormattedText[]? _cachedHourLabels;
+    private static FormattedText[]? _cachedDayLabels;
+
+    private static IBrush GetCachedBrush(Color color)
+    {
+        var key = ((uint)color.A << 24) | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B;
+        if (CellBrushCache.TryGetValue(key, out var existing))
+        {
+            return existing;
+        }
+
+        if (CellBrushCache.Count > 512)
+        {
+            CellBrushCache.Clear();
+        }
+
+        return CellBrushCache.GetOrAdd(key, _ => new ImmutableSolidColorBrush(color));
+    }
+
     private static void DrawLabels(
         DrawingContext context,
         HeatmapLayout layout)
     {
         var culture = CultureInfo.CurrentCulture;
-        var brush = new SolidColorBrush(Color.Parse("#E9EDF1"));
-        var typeface = new Typeface(FontFamily.Default);
+        if (!string.Equals(_cachedLabelCulture, culture.Name, StringComparison.Ordinal)
+            || _cachedHourLabels is null
+            || _cachedDayLabels is null)
+        {
+            _cachedLabelCulture = culture.Name;
+            _cachedHourLabels = new FormattedText[Hours];
+            for (var h = 0; h < Hours; h++)
+            {
+                _cachedHourLabels[h] = new FormattedText(
+                    h.ToString("00", culture),
+                    culture,
+                    FlowDirection.LeftToRight,
+                    CachedLabelTypeface,
+                    LabelTextSize,
+                    CachedLabelBrush);
+            }
+
+            _cachedDayLabels = new FormattedText[Days];
+            for (var d = 0; d < Days; d++)
+            {
+                _cachedDayLabels[d] = new FormattedText(
+                    culture.DateTimeFormat.GetAbbreviatedDayName(GetOrderedDay(d)),
+                    culture,
+                    FlowDirection.LeftToRight,
+                    CachedLabelTypeface,
+                    LabelTextSize,
+                    CachedLabelBrush);
+            }
+        }
+
         var hourY = layout.Top + layout.TotalHeight + LabelTextSize + 8;
         for (var hour = 0; hour < Hours; hour++)
         {
             var cell = layout.GetCellBounds(0, hour);
-            var label = CreateLabel(hour.ToString("00", culture));
+            var label = _cachedHourLabels[hour];
             context.DrawText(
                 label,
                 new Point(
@@ -242,30 +295,13 @@ internal sealed class TradeTimeOfDayHeatmapControl : Control
         for (var dayIndex = 0; dayIndex < Days; dayIndex++)
         {
             var cell = layout.GetCellBounds(dayIndex, 0);
-            var label = new FormattedText(
-                culture.DateTimeFormat.GetAbbreviatedDayName(
-                    GetOrderedDay(dayIndex)),
-                culture,
-                FlowDirection.LeftToRight,
-                typeface,
-                LabelTextSize,
-                brush);
+            var label = _cachedDayLabels[dayIndex];
             context.DrawText(
                 label,
                 new Point(
                     layout.Left - 8 - label.Width,
                     cell.Center.Y - label.Height / 2));
         }
-
-        return;
-
-        FormattedText CreateLabel(string text) => new(
-            text,
-            culture,
-            FlowDirection.LeftToRight,
-            typeface,
-            LabelTextSize,
-            brush);
     }
 
     internal readonly record struct HeatmapLayout(

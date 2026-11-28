@@ -139,8 +139,9 @@ public partial class App : Application
             default,
             0,
             default);
-        var image = new Bitmap(AssetLoader.Open(new Uri(
-            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/bag.png")));
+        using var bagStream = AssetLoader.Open(new Uri(
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/bag.png"));
+        var image = new Bitmap(bagStream);
         return new ItemAlertWindow
         {
             DataContext = new ItemAlertWindowViewModel(

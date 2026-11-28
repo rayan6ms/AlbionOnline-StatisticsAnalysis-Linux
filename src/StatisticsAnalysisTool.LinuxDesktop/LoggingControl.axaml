@@ -196,7 +196,7 @@
     <TabControl x:Name="LoggingTopTabs"
                 Background="Transparent"
                 BorderThickness="0"
-                SelectedIndex="{Binding InitialTopTabIndex}">
+                SelectedIndex="{Binding InitialTopTabIndex, Mode=TwoWay}">
       <!-- TAB 1: LOGGING (03a & 03a2) -->
       <TabItem Header="{Binding Text.Logging}">
         <Grid RowDefinitions="Auto,*">
@@ -318,7 +318,7 @@
           <!-- Inner Boxed Tabs: Notifications | Stats -->
           <TabControl x:Name="LoggingContentTabs"
                       Grid.Row="1"
-                      SelectedIndex="{Binding InitialContentTabIndex, Mode=OneTime}"
+                      SelectedIndex="{Binding InitialContentTabIndex, Mode=TwoWay}"
                       Background="Transparent"
                       BorderThickness="0">
             <TabItem Header="{Binding Text.Notifications}">

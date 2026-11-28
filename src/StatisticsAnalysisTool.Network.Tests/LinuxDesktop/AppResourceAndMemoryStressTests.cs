@@ -205,6 +205,126 @@ public sealed class AppResourceAndMemoryStressTests
         act.Should().NotThrow();
     }
 
+    [AvaloniaTest]
+    public void ItemSearchPanel_ProductionMode_PopulatesFiltersAndSurvivesReleaseReentry()
+    {
+        var directory = CreateTempDir();
+        try
+        {
+            using var vm = new MainWindowViewModel(
+            [
+                "--settings", Path.Combine(directory, "settings.json"),
+                "--dashboard-statistics", Path.Combine(directory, "dashboard-statistics.json"),
+                "--gathering-history", Path.Combine(directory, "gathering.json"),
+                "--estimated-market-values", Path.Combine(directory, "EstimatedMarketValues.json"),
+                "--chest-history", Path.Combine(directory, "chest-history.json"),
+                "--player-kill-death-cache", Path.Combine(directory, "player-kill-death.json"),
+                "--guild-history", Path.Combine(directory, "Guild.json"),
+                "--map-history", Path.Combine(directory, "Maphistory.json"),
+                "--storage-history", Path.Combine(directory, "Vaults.json"),
+                "--crafting-store", Path.Combine(directory, "Craftings.json"),
+                "--black-market-history", Path.Combine(directory, "BlackMarketHistory.json")
+            ]);
+
+            vm.ItemSearchPanel.IsFixture.Should().BeFalse();
+            var catalog = CreateSyntheticItems(40);
+            vm.ItemSearchPanel.SetCatalog(catalog);
+            vm.ItemSearchPanel.Rows.Count.Should().Be(40);
+
+            vm.ItemSearchPanel.SearchText = "Synthetic Sword 7";
+            vm.ItemSearchPanel.Rows.Count.Should().Be(1);
+
+            vm.ItemSearchPanel.ReleaseCatalogForMemory();
+            vm.ItemSearchPanel.Rows.Count.Should().Be(0);
+
+            vm.ItemSearchPanel.SetCatalog(catalog);
+            vm.ItemSearchPanel.SearchText.Should().Be("Synthetic Sword 7");
+            vm.ItemSearchPanel.Rows.Count.Should().Be(1);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void DashboardPanel_ReleaseMobsCatalog_ClearsProjectionMobsAndSkipsWhenInactive()
+    {
+        var directory = CreateTempDir();
+        try
+        {
+            using var vm = new MainWindowViewModel(CreateIsolatedArgs(directory));
+            var items = CreateSyntheticItems(20);
+            var world = CreateSyntheticWorlds(5);
+            var mobs = CreateSyntheticMobs(30);
+
+            vm.DashboardPanel.SelectedTabIndex = 4;
+            vm.DashboardPanel.SetCatalogs(items, world, mobs, new DashboardWorldCatalog([]));
+            vm.DashboardPanel.CurrentProjection?.Mobs.Should().NotBeNull();
+
+            vm.DashboardPanel.IsHostTabActive = false;
+            vm.DashboardPanel.ReleaseMobsCatalogForMemory();
+            vm.DashboardPanel.CurrentProjection?.Mobs.Should().BeNull();
+
+            // Live refresh while Tab 0 is inactive must not re-run Mobs projection
+            vm.DashboardPanel.RefreshProjection();
+            vm.DashboardPanel.CurrentProjection?.Mobs.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task CaptureIpcServer_RecoversCleanlyFromStaleOrphanedUnixSocket()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var dir = Path.Combine("/tmp", $"sat-stale-sock-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var socketPath = Path.Combine(dir, "capture-v2.sock");
+        try
+        {
+            // Simulate a crashed helper leaving behind a dead socket inode (on .NET 10, Socket.Dispose
+            // automatically unlinks bound Unix sockets, so bind+close via python3 to leave the stale file).
+            using (var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                       "python3",
+                       $"-c \"import socket; s=socket.socket(socket.AF_UNIX); s.bind('{socketPath}'); s.close()\"")
+                   {
+                       UseShellExecute = false
+                   }))
+            {
+                proc.Should().NotBeNull();
+                proc!.WaitForExit(3000).Should().BeTrue();
+                proc.ExitCode.Should().Be(0);
+            }
+
+            File.Exists(socketPath).Should().BeTrue();
+
+            var snapshot = new StatisticsAnalysisTool.Network.Tracking.TrackingPacketAccumulator().CreateSnapshot();
+            await using var server = StatisticsAnalysisTool.LinuxIpc.CaptureIpcServer.Start(
+                socketPath,
+                () => new StatisticsAnalysisTool.ApplicationCore.Tracking.TrackingSessionUpdate(
+                    DateTimeOffset.UtcNow,
+                    StatisticsAnalysisTool.ApplicationCore.Tracking.TrackingSessionStatus.Ready,
+                    snapshot,
+                    "ready"));
+            File.Exists(server.SocketPath).Should().BeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+
     private static int WalkAllTabsAndSubTabs(Window window, TabControl mainTabs)
     {
         var maxVisuals = 0;

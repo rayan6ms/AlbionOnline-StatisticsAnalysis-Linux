@@ -931,7 +931,8 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public void ReleaseRowsForMemory()
     {
-        _itemCatalog = ItemCatalog.Empty;
+        // Keep _itemCatalog reference (already shared by MainWindowViewModel) so live Black Market
+        // packet capture continues resolving item indices while Tab 7 is unmounted.
         _allRows.Clear();
         _allRows.TrimExcess();
         _rowsByKey.Clear();
@@ -1245,7 +1246,8 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedItemSoldLast30DaysText));
         OnPropertyChanged(nameof(SelectedItemSoldLast365DaysText));
 
-        if (SelectedItem is null)
+        var selected = _selectedItem;
+        if (selected is null)
         {
             SelectedItemTitle = string.Empty;
             SelectedItemAverageItemsPerDay = 0d;
@@ -1253,10 +1255,10 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             return;
         }
 
-        SelectedItemTitle = $"{SelectedItem.ItemName} | {SelectedItem.TierLevelString} | {SelectedItem.QualityName}";
-        HydrateItemRowIcon(SelectedItem.Item);
+        SelectedItemTitle = $"{selected.ItemName} | {selected.TierLevelString} | {selected.QualityName}";
+        HydrateItemRowIcon(selected.Item);
         var now = _utcNowProvider();
-        var entry = _service.GetEntry(SelectedItem.ItemUniqueName, SelectedItem.QualityLevel, now);
+        var entry = _service.GetEntry(selected.ItemUniqueName, selected.QualityLevel, now);
         var projection = CurrentBlackMarketHistoryService.ProjectChart(
             entry,
             SelectedChartDays.Key,
@@ -1353,6 +1355,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     private void RebuildCategories()
     {
+        var previousCategoryId = _selectedShopCategory?.Id;
         var eligible = _itemCatalog.Entries.Where(IsEligibleCatalogEntry).ToList();
         ItemShopCategories.Clear();
         ItemShopCategories.Add(new CraftingCategoryOption(string.Empty, string.Empty));
@@ -1364,7 +1367,11 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             ItemShopCategories.Add(new CraftingCategoryOption(id, FormatCategoryName(id)));
         }
 
-        _selectedShopCategory = ItemShopCategories[0];
+        _selectedShopCategory = (!string.IsNullOrWhiteSpace(previousCategoryId)
+                ? ItemShopCategories.FirstOrDefault(x => string.Equals(x.Id, previousCategoryId, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? ItemShopCategories[0];
+        OnPropertyChanged(nameof(SelectedShopCategory));
         RebuildSubCategories1();
     }
 
@@ -2331,7 +2338,12 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         _craftingMetadata = new Dictionary<string, CurrentCraftingItemMetadata>(StringComparer.OrdinalIgnoreCase);
         ItemSearchResults.Clear();
         BlackMarket.ReleaseRowsForMemory();
-        LossExplorer.SetItemCatalog(ItemCatalog.Empty);
+        LossExplorer.ReleaseCatalogForMemory();
+    }
+
+    public void SetBlackMarketCaptureCatalog(ItemCatalog itemCatalog)
+    {
+        BlackMarket.SetItemCatalog(itemCatalog);
     }
 
     public void SwitchStores(
@@ -2352,10 +2364,23 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         if (_savedCraftingStore is not null)
         {
             var loaded = await _savedCraftingStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-            SavedCraftings.Clear();
-            foreach (var dto in loaded.OrderByDescending(x => x.LastChangedUtc))
+            var ordered = loaded.OrderByDescending(x => x.LastChangedUtc).ToArray();
+            void ApplySaved()
             {
-                SavedCraftings.Add(CreateSavedCraftingRow(dto));
+                SavedCraftings.Clear();
+                foreach (var dto in ordered)
+                {
+                    SavedCraftings.Add(CreateSavedCraftingRow(dto));
+                }
+            }
+
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                ApplySaved();
+            }
+            else
+            {
+                await Dispatcher.UIThread.InvokeAsync(ApplySaved);
             }
         }
 
@@ -2785,31 +2810,57 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
             var locationNames = MarketLocations.Select(x => x.ParameterName).ToArray();
             var outputPrices = await _priceFetcher(_selectedItem.UniqueName, locationNames, cancellationToken)
                 .ConfigureAwait(false);
-            PopulatePriceOptions(SellPriceOptions, outputPrices, CurrentCraftingPricePreference.HigherIsBetter);
-            OutputUnitPrice = ResolveLocationPrice(outputPrices, SelectedMarketLocation);
-
-            foreach (var resource in Resources)
+            var resourceSnapshot = Resources.ToArray();
+            var resourcePriceList = new List<(CraftingResourceRowViewModel Row, IReadOnlyList<ItemWindowMarketPrice> Prices)>(resourceSnapshot.Length);
+            foreach (var resource in resourceSnapshot)
             {
                 var resourcePrices = await _priceFetcher(resource.UniqueName, locationNames, cancellationToken)
                     .ConfigureAwait(false);
-                PopulatePriceOptions(resource.PriceOptions, resourcePrices, CurrentCraftingPricePreference.LowerIsBetter);
-                resource.UnitPrice = ResolveLocationPrice(resourcePrices, SelectedMarketLocation, forceSellMin: true);
+                resourcePriceList.Add((resource, resourcePrices));
             }
 
-            if (Journal is not null)
+            var journal = Journal;
+            IReadOnlyList<ItemWindowMarketPrice>? emptyPrices = null;
+            IReadOnlyList<ItemWindowMarketPrice>? fullPrices = null;
+            if (journal is not null)
             {
-                var emptyPrices = await _priceFetcher(Journal.EmptyJournalUniqueName, locationNames, cancellationToken)
+                emptyPrices = await _priceFetcher(journal.EmptyJournalUniqueName, locationNames, cancellationToken)
                     .ConfigureAwait(false);
-                PopulatePriceOptions(Journal.EmptyJournalPriceOptions, emptyPrices, CurrentCraftingPricePreference.LowerIsBetter);
-                Journal.EmptyJournalPrice = ResolveLocationPrice(emptyPrices, SelectedMarketLocation, forceSellMin: true);
-
-                var fullPrices = await _priceFetcher(Journal.FullJournalUniqueName, locationNames, cancellationToken)
+                fullPrices = await _priceFetcher(journal.FullJournalUniqueName, locationNames, cancellationToken)
                     .ConfigureAwait(false);
-                PopulatePriceOptions(Journal.FullJournalPriceOptions, fullPrices, CurrentCraftingPricePreference.HigherIsBetter);
-                Journal.FullJournalPrice = ResolveLocationPrice(fullPrices, SelectedMarketLocation, forceSellMin: true);
             }
 
-            StatusText = _translations.CraftingMarketPricesLoaded;
+            void ApplyPrices()
+            {
+                PopulatePriceOptions(SellPriceOptions, outputPrices, CurrentCraftingPricePreference.HigherIsBetter);
+                OutputUnitPrice = ResolveLocationPrice(outputPrices, SelectedMarketLocation);
+
+                foreach (var (resource, resourcePrices) in resourcePriceList)
+                {
+                    PopulatePriceOptions(resource.PriceOptions, resourcePrices, CurrentCraftingPricePreference.LowerIsBetter);
+                    resource.UnitPrice = ResolveLocationPrice(resourcePrices, SelectedMarketLocation, forceSellMin: true);
+                }
+
+                if (journal is not null && emptyPrices is not null && fullPrices is not null)
+                {
+                    PopulatePriceOptions(journal.EmptyJournalPriceOptions, emptyPrices, CurrentCraftingPricePreference.LowerIsBetter);
+                    journal.EmptyJournalPrice = ResolveLocationPrice(emptyPrices, SelectedMarketLocation, forceSellMin: true);
+
+                    PopulatePriceOptions(journal.FullJournalPriceOptions, fullPrices, CurrentCraftingPricePreference.HigherIsBetter);
+                    journal.FullJournalPrice = ResolveLocationPrice(fullPrices, SelectedMarketLocation, forceSellMin: true);
+                }
+
+                StatusText = _translations.CraftingMarketPricesLoaded;
+            }
+
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                ApplyPrices();
+            }
+            else
+            {
+                await Dispatcher.UIThread.InvokeAsync(ApplyPrices);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -3374,6 +3425,7 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
 
     private void RebuildItemCategories()
     {
+        var previousCategoryId = _selectedShopCategory?.Id;
         var entries = GetCraftableCatalogCandidates()
             .Select(x => x.CatalogEntry)
             .Where(x => x is not null)
@@ -3392,7 +3444,11 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
                 CultureInfo.CurrentCulture.TextInfo.ToTitleCase(id.Replace('_', ' ').ToLowerInvariant())));
         }
 
-        _selectedShopCategory = ItemShopCategories[0];
+        _selectedShopCategory = (!string.IsNullOrWhiteSpace(previousCategoryId)
+                ? ItemShopCategories.FirstOrDefault(x => string.Equals(x.Id, previousCategoryId, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? ItemShopCategories[0];
+        OnPropertyChanged(nameof(SelectedShopCategory));
         RebuildSubCategories1();
     }
 
