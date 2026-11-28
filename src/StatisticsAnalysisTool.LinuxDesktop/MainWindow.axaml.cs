@@ -932,6 +932,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.SetExtendedDashboardWindowOpen(true);
+        }
+
         _dashboardWindow = new DashboardWindow
         {
             DataContext = DataContext
@@ -943,6 +948,10 @@ public partial class MainWindow : Window
                 win.DataContext = null;
             }
             _dashboardWindow = null;
+            if (DataContext is MainWindowViewModel mainVm)
+            {
+                mainVm.SetExtendedDashboardWindowOpen(false);
+            }
         };
         _dashboardWindow.Show();
     }
@@ -969,6 +978,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.SetDamageMeterWindowOpen(true);
+        }
+
         _damageMeterWindow = new DamageMeterWindow
         {
             DataContext = viewModel
@@ -980,6 +994,10 @@ public partial class MainWindow : Window
                 win.DataContext = null;
             }
             _damageMeterWindow = null;
+            if (DataContext is MainWindowViewModel mainVm)
+            {
+                mainVm.SetDamageMeterWindowOpen(false);
+            }
         };
         _damageMeterWindow.Show();
     }

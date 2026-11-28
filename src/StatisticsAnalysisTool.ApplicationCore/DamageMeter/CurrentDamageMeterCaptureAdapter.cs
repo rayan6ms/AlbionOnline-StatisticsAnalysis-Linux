@@ -25,6 +25,8 @@ public sealed record CurrentDamageMeterCaptureReplayResult(
 
 public sealed class CurrentDamageMeterCaptureAdapter
 {
+    private const int MaxTrackedMobs = 512;
+    private const int MaxCachedPlayerWeapons = 2048;
     private readonly CurrentDamageStatsTracker _statsTracker;
     private readonly Func<TrackingZoneIdentity?, CurrentDamageMeterZoneContext> _resolveZone;
     private readonly Func<int, CurrentDamageMeterSpellMetadata?>? _resolveSpellMetadata;
@@ -275,6 +277,12 @@ public sealed class CurrentDamageMeterCaptureAdapter
             && guid != Guid.Empty
             && lc.Equipment is not null)
         {
+            if (_mainHandByPlayerGuid.Count >= MaxCachedPlayerWeapons
+                && !_mainHandByPlayerGuid.ContainsKey(guid))
+            {
+                _mainHandByPlayerGuid.Clear();
+            }
+
             _mainHandByPlayerGuid[guid] = lc.Equipment.MainHand;
         }
     }
@@ -394,6 +402,21 @@ public sealed class CurrentDamageMeterCaptureAdapter
                                        _currentZone.MapTier,
                                        IsProvisional: true);
                 stats.UpdateMob(resolvedMeta);
+            }
+
+            if (_mobsByObjectId.Count >= MaxTrackedMobs)
+            {
+                var evictCount = (_mobsByObjectId.Count - MaxTrackedMobs) + Math.Max(1, MaxTrackedMobs / 8);
+                var oldestIds = _mobsByObjectId
+                    .OrderBy(kvp => kvp.Value.Version)
+                    .ThenBy(kvp => kvp.Value.FirstSeenUtc)
+                    .Take(evictCount)
+                    .Select(kvp => kvp.Key)
+                    .ToArray();
+                foreach (var oldId in oldestIds)
+                {
+                    _mobsByObjectId.Remove(oldId);
+                }
             }
 
             _mobsByObjectId[mobParticipant.ObjectId] = stats;

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -36,6 +37,9 @@ internal sealed record DamageMeterPresentationSettings(
 internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
 {
     private const double MaximumDps = 9999;
+    private static readonly ConcurrentDictionary<string, IBrush> CachedBrushes = new(StringComparer.OrdinalIgnoreCase);
+    private static IBrush GetCachedBrush(string hex) =>
+        CachedBrushes.GetOrAdd(hex, static key => new SolidColorBrush(Color.Parse(key)));
     private readonly DamageMeterFeatureAdapter _feature;
     private readonly Func<int, string?> _shopCategoryResolver;
     private readonly Func<int, CancellationToken, Task<IImage?>>
@@ -58,6 +62,8 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
     private IReadOnlyList<CurrentCombatMobDamageStats>? _fixtureMobs;
     private CurrentDamageStatsSnapshotDto? _fixtureV10Stats;
     private bool _hasLiveCaptureData;
+    private bool _isHostVisible = true;
+    private bool _presentationRefreshPending;
     private DamageMeterRecoveryState _recoveryState =
         DamageMeterRecoveryState.Disconnected;
     private string _recoveryMessage =
@@ -303,8 +309,26 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
     public string TrackingToggleGlyph =>
         IsTrackingActive ? "\uf205" : "\uf204";
     public IBrush TrackingToggleBrush =>
-        new SolidColorBrush(Color.Parse(
-            IsTrackingActive ? "#3498DB" : "#E9EDF1"));
+        GetCachedBrush(IsTrackingActive ? "#3498DB" : "#E9EDF1");
+
+    internal bool IsHostVisible
+    {
+        get => _isHostVisible;
+        set
+        {
+            if (_isHostVisible == value)
+            {
+                return;
+            }
+
+            _isHostVisible = value;
+            if (value && _presentationRefreshPending)
+            {
+                _presentationRefreshPending = false;
+                RebuildPresentation();
+            }
+        }
+    }
 
     public DamageMeterSortOption SelectedSort
     {
@@ -507,7 +531,15 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             || result.ProcessedMobCacheEventCount > 0)
         {
             _hasLiveCaptureData = true;
-            RebuildPresentation();
+            if (_isHostVisible)
+            {
+                _presentationRefreshPending = false;
+                RebuildPresentation();
+            }
+            else
+            {
+                _presentationRefreshPending = true;
+            }
         }
 
         return result;
@@ -1860,7 +1892,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             value,
             barPct,
             sharePct,
-            new SolidColorBrush(Color.Parse(colorHex)),
+            GetCachedBrush(colorHex),
             iconGlyph);
     }
 
@@ -2090,7 +2122,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             "arcanestaff" => "#732653",
             _ => "#555555"
         };
-        return new SolidColorBrush(Color.Parse(color));
+        return GetCachedBrush(color);
     }
 
     private static double Percent(long value, long total)

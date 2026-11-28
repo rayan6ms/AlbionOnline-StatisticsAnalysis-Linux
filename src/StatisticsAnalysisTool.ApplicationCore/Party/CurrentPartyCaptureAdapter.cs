@@ -13,6 +13,7 @@ public sealed record CurrentPartyCaptureReplayResult(
 
 public sealed class CurrentPartyCaptureAdapter
 {
+    private const int MaxCachedNonPartyPlayers = 2048;
     private readonly CurrentPartyService _service;
     private readonly Func<int, CurrentPartyItemSlot?> _resolveItemSlot;
     private readonly Dictionary<Guid, string> _partyMembers = [];
@@ -213,6 +214,8 @@ public sealed class CurrentPartyCaptureAdapter
                         SyncToService(observedUtc);
                     }
                 }
+
+                PruneNonPartyCachesIfNeeded();
             }
 
             return;
@@ -256,6 +259,8 @@ public sealed class CurrentPartyCaptureAdapter
 
         if (ev.SourceOperationCode == (int)OperationCodes.ChangeCluster)
         {
+            _objectIdToGuid.Clear();
+            PruneNonPartyCaches();
             _service.ResetInspectedPlayers();
             return;
         }
@@ -307,6 +312,52 @@ public sealed class CurrentPartyCaptureAdapter
             SyncToService(observedUtc);
         }
     }
+
+    private void PruneNonPartyCachesIfNeeded()
+    {
+        if (_objectIdToGuid.Count > MaxCachedNonPartyPlayers
+            || _equipmentByGuid.Count > MaxCachedNonPartyPlayers
+            || _itemPowerByGuid.Count > MaxCachedNonPartyPlayers)
+        {
+            PruneNonPartyCaches();
+        }
+    }
+
+    private void PruneNonPartyCaches()
+    {
+        PruneDictionary(_equipmentByGuid);
+        PruneDictionary(_itemPowerByGuid);
+
+        if (_objectIdToGuid.Count > MaxCachedNonPartyPlayers)
+        {
+            var staleObjectIds = _objectIdToGuid
+                .Where(kvp => !IsTrackedGuid(kvp.Value))
+                .Select(kvp => kvp.Key)
+                .ToArray();
+            foreach (var objectId in staleObjectIds)
+            {
+                _objectIdToGuid.Remove(objectId);
+            }
+        }
+    }
+
+    private void PruneDictionary<TValue>(Dictionary<Guid, TValue> map)
+    {
+        if (map.Count == 0)
+        {
+            return;
+        }
+
+        var stale = map.Keys.Where(guid => !IsTrackedGuid(guid)).ToArray();
+        foreach (var guid in stale)
+        {
+            map.Remove(guid);
+        }
+    }
+
+    private bool IsTrackedGuid(Guid guid) =>
+        _partyMembers.ContainsKey(guid)
+        || (_localPlayerGuid.HasValue && _localPlayerGuid.Value == guid);
 
     private void SyncToService(DateTime observedUtc)
     {

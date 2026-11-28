@@ -325,6 +325,123 @@ public sealed class AppResourceAndMemoryStressTests
         }
     }
 
+    [Test]
+    public void CurrentPartyCaptureAdapter_ChangeCluster_PrunesNonPartyCityPlayersWhileKeepingParty()
+    {
+        var service = new StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyService();
+        var adapter = new StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyCaptureAdapter(
+            service,
+            idx => idx > 0
+                ? new StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyItemSlot(idx, $"T8_ITEM_{idx}", 8, 0)
+                : null);
+
+        var t0 = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
+        var localGuid = Guid.NewGuid();
+        var events = new List<StatisticsAnalysisTool.Network.Tracking.TrackingDashboardCombatEntityEvent>
+        {
+            new(1, 1, StatisticsAnalysisTool.Network.Tracking.TrackingDashboardCombatEntityEventKind.Join)
+            {
+                CharacterGuid = localGuid,
+                ObjectId = 1,
+                Name = "LocalHero",
+                ReceivedAtUtc = t0
+            }
+        };
+
+        // Simulate 2,600 bystanders walking by in a crowded city
+        for (var i = 0; i < 2600; i++)
+        {
+            events.Add(new StatisticsAnalysisTool.Network.Tracking.TrackingDashboardCombatEntityEvent(
+                i + 2,
+                i + 2,
+                StatisticsAnalysisTool.Network.Tracking.TrackingDashboardCombatEntityEventKind.NewCharacter)
+            {
+                CharacterGuid = Guid.NewGuid(),
+                ObjectId = 100 + i,
+                EquipmentSlots = [100, 101, 102, 103, 104],
+                ReceivedAtUtc = t0.AddSeconds(1)
+            });
+        }
+
+        // Zone transition should clear cluster-local object IDs and prune non-party players
+        events.Add(new StatisticsAnalysisTool.Network.Tracking.TrackingDashboardCombatEntityEvent(
+            events.Count + 1,
+            events.Count + 1,
+            StatisticsAnalysisTool.Network.Tracking.TrackingDashboardCombatEntityEventKind.UnsupportedMutation)
+        {
+            SourceOperationCode = (int)StatisticsAnalysisTool.Network.OperationCodes.ChangeCluster,
+            ReceivedAtUtc = t0.AddSeconds(2)
+        });
+
+        var baseSnapshot = new StatisticsAnalysisTool.Network.Tracking.TrackingPacketAccumulator().CreateSnapshot(t0);
+        var snapshot = baseSnapshot with
+        {
+            CaptureStartedAt = t0,
+            DashboardCombatEntityEvents = events,
+            LatestDashboardCombatEntityEventSequence = events.Count
+        };
+
+        adapter.Apply(snapshot);
+
+        var equipField = typeof(StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyCaptureAdapter)
+            .GetField("_equipmentByGuid", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var objField = typeof(StatisticsAnalysisTool.ApplicationCore.Party.CurrentPartyCaptureAdapter)
+            .GetField("_objectIdToGuid", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        ((System.Collections.ICollection)equipField.GetValue(adapter)!).Count.Should().BeLessThanOrEqualTo(1);
+        ((System.Collections.ICollection)objField.GetValue(adapter)!).Count.Should().Be(0);
+        service.CreateSnapshot().Members.Should().ContainSingle(m => m.Username == "LocalHero");
+    }
+
+    [Test]
+    public void CurrentDamageMeterCaptureAdapter_BoundsTrackedMobsOverLongSession()
+    {
+        var tracker = new StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentDamageStatsTracker();
+        var adapter = new StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentDamageMeterCaptureAdapter(tracker);
+
+        var t0 = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
+        var player = new StatisticsAnalysisTool.Network.Tracking.TrackingCombatParticipant(
+            42,
+            StatisticsAnalysisTool.Network.Tracking.TrackingCombatParticipantType.Player)
+        {
+            CharacterGuid = Guid.NewGuid(),
+            Name = "DpsHero",
+            IsInParty = true
+        };
+
+        var healthEvents = new List<StatisticsAnalysisTool.Network.Tracking.TrackingCombatHealthEvent>(700);
+        for (var i = 1; i <= 700; i++)
+        {
+            healthEvents.Add(new StatisticsAnalysisTool.Network.Tracking.TrackingCombatHealthEvent(
+                i,
+                t0.AddSeconds(i),
+                new StatisticsAnalysisTool.Network.Tracking.TrackingCombatParticipant(
+                    10_000 + i,
+                    StatisticsAnalysisTool.Network.Tracking.TrackingCombatParticipantType.Mob)
+                {
+                    MobIndex = 16
+                },
+                player,
+                -250,
+                750,
+                0,
+                0,
+                1));
+        }
+
+        var baseSnapshot = new StatisticsAnalysisTool.Network.Tracking.TrackingPacketAccumulator().CreateSnapshot(t0);
+        var snapshot = baseSnapshot with
+        {
+            CaptureStartedAt = t0,
+            CombatHealthEvents = healthEvents,
+            LatestCombatHealthEventSequence = healthEvents.Count
+        };
+
+        adapter.Apply(snapshot);
+
+        adapter.SnapshotMobs().Count.Should().BeLessThanOrEqualTo(512);
+    }
+
     private static int WalkAllTabsAndSubTabs(Window window, TabControl mainTabs)
     {
         var maxVisuals = 0;

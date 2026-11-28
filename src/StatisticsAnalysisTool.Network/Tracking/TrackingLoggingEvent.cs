@@ -68,6 +68,7 @@ public sealed record TrackingLoggingEvent(
 internal sealed class TrackingLoggingEventAccumulator
 {
     private const int MaximumRetainedEvents = 8_192;
+    private const int MaxTrackedPlayers = 4_096;
     private readonly Queue<TrackingLoggingEvent> _events = new();
     private readonly Func<string, bool> _isPartyMember;
     private readonly Func<long, bool> _isPartyMemberObject;
@@ -510,6 +511,16 @@ internal sealed class TrackingLoggingEventAccumulator
 
         var guild = Text(Get(parameters, 8));
         var previous = GetAffiliation(name);
+        if (_players.Count >= MaxTrackedPlayers && !_players.ContainsKey(name))
+        {
+            var localAffiliation = GetAffiliation(_characterName);
+            _players.Clear();
+            if (!string.IsNullOrWhiteSpace(_characterName))
+            {
+                _players[_characterName] = localAffiliation;
+            }
+        }
+
         _players[name] = new PlayerAffiliation(
             string.IsNullOrWhiteSpace(guild) ? previous.Guild : guild,
             previous.Alliance);

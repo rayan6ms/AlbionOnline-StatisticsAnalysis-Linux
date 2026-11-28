@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -285,7 +286,7 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
             ? $"avares://StatisticsAnalysisTool.LinuxDesktop/Assets/butterfly_{RarityName(run.Level)}.png"
             : null;
         TierLevel = $"T{(run.Tier < 0 ? "?" : run.Tier)}{LevelText(run.Level)}";
-        TierLevelBrush = new SolidColorBrush(Color.Parse(LevelColor(run.Level)));
+        TierLevelBrush = GetCachedBrush(LevelColor(run.Level));
         EnteredAt = run.EnteredAt.UtcDateTime.ToString(translations.Culture);
         RunTime = TimeSpan.FromSeconds(Math.Max(0, run.TotalRunTimeInSeconds))
             .ToString(@"hh\:mm\:ss", translations.Culture);
@@ -426,8 +427,12 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
     public string TierLevel { get; }
     public string Tier => $"T{(Run.Tier < 0 ? "?" : Run.Tier)}";
     public string DisplayTierLevel => IsTierOnly ? Tier : TierLevel;
+    private static readonly ConcurrentDictionary<string, IBrush> CachedBrushes = new(StringComparer.OrdinalIgnoreCase);
+    private static IBrush GetCachedBrush(string hex) =>
+        CachedBrushes.GetOrAdd(hex, static key => new SolidColorBrush(Color.Parse(key)));
+
     public IBrush DisplayTierLevelBrush => IsTierOnly
-        ? new SolidColorBrush(Color.Parse("#DDE3E9"))
+        ? GetCachedBrush("#DDE3E9")
         : TierLevelBrush;
     public IBrush TierLevelBrush { get; }
     public int NumberOfFloors => Run.NumberOfFloors;
@@ -443,12 +448,12 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
         : IsCorrupted
             ? Translations.Corrupted
             : MapName;
-    public IBrush HistoryLocationBrush => new SolidColorBrush(Color.Parse(
+    public IBrush HistoryLocationBrush => GetCachedBrush(
         IsHellGate
             ? "#EF1527"
             : IsCorrupted
                 ? "#FF662E"
-                : "#E9EDF1"));
+                : "#E9EDF1");
     public double SecondaryMetricsWidth => IsHellGate ? 1580d : 180d;
     public string Fame { get; }
     public string FamePerHour { get; }

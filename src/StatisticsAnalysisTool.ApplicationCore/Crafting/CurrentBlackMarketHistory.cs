@@ -274,6 +274,7 @@ public sealed class CurrentBlackMarketHistoryService
     public const int SevenDaysWindowDays = 7;
     public const int FourWeeksWindowDays = 28;
 
+    private const int MaxPendingRequestContexts = 256;
     private readonly object _lock = new();
     private readonly Dictionary<(string ItemUniqueName, int QualityLevel), CurrentBlackMarketHistoryEntry> _history = new();
     private readonly ConcurrentDictionary<int, CurrentBlackMarketAverageStatsRequestContext> _requestContexts = new();
@@ -293,6 +294,19 @@ public sealed class CurrentBlackMarketHistoryService
             || GetGameHistoryWindowDays(context.TimeRange) <= 0)
         {
             return false;
+        }
+
+        if (_requestContexts.Count >= MaxPendingRequestContexts
+            && !_requestContexts.ContainsKey(context.RequestId))
+        {
+            var oldestKeys = _requestContexts.Keys
+                .OrderBy(id => id)
+                .Take(MaxPendingRequestContexts / 2)
+                .ToArray();
+            foreach (var key in oldestKeys)
+            {
+                _requestContexts.TryRemove(key, out _);
+            }
         }
 
         _requestContexts[context.RequestId] = context;

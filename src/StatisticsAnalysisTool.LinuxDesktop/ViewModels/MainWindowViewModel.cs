@@ -189,6 +189,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private int _activeMainTabIndex;
     private bool _loggingRefreshPending;
     private bool _dungeonsRefreshPending;
+    private bool _isExtendedDashboardWindowOpen;
+    private bool _isDamageMeterWindowOpen;
     private readonly Lock _avatarCacheLock = new();
     private readonly Dictionary<string, IImage> _remoteAvatarCache = new(StringComparer.Ordinal);
     private readonly LinkedList<string> _remoteAvatarLru = new();
@@ -3719,6 +3721,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         _activeMainTabIndex = index;
         DashboardPanel.IsHostTabActive = index == 0;
+        DamageMeterPanel.IsHostVisible = index == 4 || _isDamageMeterWindowOpen || IsFixtureMode;
+        PartyPanel.IsHostVisible = index == 8 || IsFixtureMode;
         if (index == 0 && DashboardPanel.SelectedTabIndex == 4)
         {
             _ = EnsureDashboardMobCatalogLoadedAsync(_cancellationTokenSource.Token);
@@ -3745,11 +3749,39 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    internal void SetExtendedDashboardWindowOpen(bool isOpen)
+    {
+        _isExtendedDashboardWindowOpen = isOpen;
+        if (isOpen)
+        {
+            RefreshHistoryChart(force: true);
+        }
+        else if (!IsFixtureMode)
+        {
+            DashboardHistorySeries = [];
+            DashboardHistoryXAxes = [new Axis()];
+        }
+    }
+
+    internal void SetDamageMeterWindowOpen(bool isOpen)
+    {
+        _isDamageMeterWindowOpen = isOpen;
+        DamageMeterPanel.IsHostVisible = _activeMainTabIndex == 4 || _isDamageMeterWindowOpen || IsFixtureMode;
+    }
+
     internal void OnMainTabDeactivated(int index)
     {
         if (index == 0)
         {
             DashboardPanel.IsHostTabActive = false;
+        }
+        else if (index == 4)
+        {
+            DamageMeterPanel.IsHostVisible = _isDamageMeterWindowOpen || IsFixtureMode;
+        }
+        else if (index == 8)
+        {
+            PartyPanel.IsHostVisible = IsFixtureMode;
         }
 
         if (IsFixtureMode)
@@ -4646,7 +4678,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     private void RefreshHistoryChart(bool force)
     {
-        if (!IsActivityChartVisible)
+        if (!IsActivityChartVisible
+            || (!_isExtendedDashboardWindowOpen && !IsFixtureMode))
         {
             return;
         }

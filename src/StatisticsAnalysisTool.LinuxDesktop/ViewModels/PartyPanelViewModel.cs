@@ -304,6 +304,8 @@ internal sealed class PartyPanelViewModel : INotifyPropertyChanged
     private double _maximumBasicItemPower = 900;
     private double _averagePartyIp;
     private double _averagePartyBasicIp;
+    private bool _isHostVisible = true;
+    private bool _refreshPending;
 
     public PartyPanelViewModel(
         DashboardTranslations translations,
@@ -404,13 +406,40 @@ internal sealed class PartyPanelViewModel : INotifyPropertyChanged
         }
     }
 
+    internal bool IsHostVisible
+    {
+        get => _isHostVisible;
+        set
+        {
+            if (_isHostVisible == value)
+            {
+                return;
+            }
+
+            _isHostVisible = value;
+            if (value && _refreshPending)
+            {
+                _refreshPending = false;
+                Refresh();
+            }
+        }
+    }
+
     public CurrentPartyCaptureReplayResult ApplyCaptureSnapshot(
         TrackingPacketSnapshot? snapshot)
     {
         var result = _captureAdapter.Apply(snapshot);
         if (result.ProcessedEntityEventCount > 0)
         {
-            Refresh();
+            if (_isHostVisible)
+            {
+                _refreshPending = false;
+                Refresh();
+            }
+            else
+            {
+                _refreshPending = true;
+            }
         }
 
         if (result.TriggeredDeathAlertPlayers.Count > 0)
@@ -442,6 +471,12 @@ internal sealed class PartyPanelViewModel : INotifyPropertyChanged
     public void Refresh()
     {
         var snapshot = _service.CreateSnapshot();
+
+        if (_expandedSpellsMembers.Count > 0)
+        {
+            var activeGuids = snapshot.Members.Select(m => m.Guid).ToHashSet();
+            _expandedSpellsMembers.IntersectWith(activeGuids);
+        }
 
         Members.Clear();
         foreach (var member in snapshot.Members)
