@@ -578,6 +578,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     private DashboardSummaryCardViewModel _sessionTimeCard;
     private DashboardSummaryCardViewModel _factionPointsCard;
     private DashboardSummaryCardViewModel _factionStandingCard;
+    private string _summaryComparisonText = string.Empty;
 
     private string _totalFameByContentText = "0";
     private string _totalSilverByContentText = "0";
@@ -972,6 +973,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     public DashboardSummaryCardViewModel SessionTimeCard { get => _sessionTimeCard; private set => SetField(ref _sessionTimeCard, value); }
     public DashboardSummaryCardViewModel FactionPointsCard { get => _factionPointsCard; private set => SetField(ref _factionPointsCard, value); }
     public DashboardSummaryCardViewModel FactionStandingCard { get => _factionStandingCard; private set => SetField(ref _factionStandingCard, value); }
+    public string SummaryComparisonText { get => _summaryComparisonText; private set => SetField(ref _summaryComparisonText, value); }
     public string TotalFameByContentText { get => _totalFameByContentText; private set => SetField(ref _totalFameByContentText, value); }
     public string TotalSilverByContentText { get => _totalSilverByContentText; private set => SetField(ref _totalSilverByContentText, value); }
     public bool HasFameRanking => FameRankingItems.Count > 0;
@@ -1486,6 +1488,8 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         {
             comparisonText = snapshot.ComparisonKey.Replace('_', ' ').ToLowerInvariant();
         }
+
+        SummaryComparisonText = comparisonText;
 
         var byType = snapshot.Summaries.ToDictionary(x => x.ValueType, x => x.Metric);
 

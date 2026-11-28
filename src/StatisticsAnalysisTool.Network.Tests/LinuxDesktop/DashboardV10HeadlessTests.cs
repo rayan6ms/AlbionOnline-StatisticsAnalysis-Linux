@@ -510,6 +510,94 @@ public sealed class DashboardV10HeadlessTests
         ], hasDashboardMetadata: true);
     }
 
+    [AvaloniaTest]
+    public void DashboardControl_DeltaLabels_ExposeDynamicComparisonTooltipAcrossTabsAndTemplates()
+    {
+        var translations = LoadTranslations();
+        var nowUtc = new DateTime(2026, 11, 26, 18, 0, 0, DateTimeKind.Utc);
+        var panel = new DashboardPanelViewModel(
+            translations,
+            utcNow: () => nowUtc,
+            timeZone: TimeZoneInfo.Utc);
+
+        panel.SetCatalogs(
+            CreateTestItemCatalog(),
+            WorldCatalog.Empty,
+            CreateTestMobCatalog(),
+            CreateTestDashboardWorldCatalog());
+        panel.SetLocalPlayerName("Tester");
+        panel.ApplyHostSnapshot(CreateRichHostSnapshot(nowUtc), nowUtc);
+
+        var control = new DashboardControl
+        {
+            DataContext = panel
+        };
+
+        var window = new Window
+        {
+            Width = 1280,
+            Height = 860,
+            Content = control
+        };
+
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            TextBlock[] GetDashDeltas() => control
+                .GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Where(tb => tb.Classes.Contains("DashDelta"))
+                .ToArray();
+
+            panel.SummaryComparisonText.Should().Be("vs previous hours");
+
+            var overviewDeltas = GetDashDeltas();
+            overviewDeltas.Should().NotBeEmpty();
+            overviewDeltas.Should().OnlyContain(tb => Equals(ToolTip.GetTip(tb), "vs previous hours"));
+
+            panel.SelectedChartRange = panel.ChartRanges.Single(x => x.Option.Unit == DashboardChartRangeUnit.Minute && x.Option.BucketCount == 10);
+            Dispatcher.UIThread.RunJobs();
+
+            panel.SummaryComparisonText.Should().Be("vs previous minutes");
+            GetDashDeltas().Should().NotBeEmpty().And.OnlyContain(tb => Equals(ToolTip.GetTip(tb), "vs previous minutes"));
+
+            panel.SelectedChartRange = panel.ChartRanges.Single(x => x.Option.Unit == DashboardChartRangeUnit.Hour && x.Option.BucketCount == 1);
+            Dispatcher.UIThread.RunJobs();
+
+            panel.SummaryComparisonText.Should().Be("vs previous hour");
+            GetDashDeltas().Should().NotBeEmpty().And.OnlyContain(tb => Equals(ToolTip.GetTip(tb), "vs previous hour"));
+
+            // Verify looted chest DataTemplate delta also receives the comparison tooltip
+            panel.IsLootedChestsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            var chestDelta = GetDashDeltas()
+                .Where(tb => tb.DataContext is DashboardLootedChestCardViewModel)
+                .ToArray();
+            chestDelta.Should().NotBeEmpty();
+            chestDelta.Should().OnlyContain(tb => Equals(ToolTip.GetTip(tb), "vs previous hour"));
+
+            // Verify Economy and Mobs tab deltas update with range changes too
+            panel.SelectedChartRange = panel.ChartRanges.Single(x => x.Option.Unit == DashboardChartRangeUnit.Day && x.Option.BucketCount == 7);
+            var tabs = control.FindControl<TabControl>("DashboardInnerTabs")!;
+            tabs.SelectedIndex = 3; // Economy
+            Dispatcher.UIThread.RunJobs();
+
+            panel.SummaryComparisonText.Should().Be("vs previous days");
+            GetDashDeltas().Should().NotBeEmpty().And.OnlyContain(tb => Equals(ToolTip.GetTip(tb), "vs previous days"));
+
+            tabs.SelectedIndex = 4; // Mobs
+            Dispatcher.UIThread.RunJobs();
+            GetDashDeltas().Should().NotBeEmpty().And.OnlyContain(tb => Equals(ToolTip.GetTip(tb), "vs previous days"));
+        }
+        finally
+        {
+            window.Close();
+            panel.Dispose();
+        }
+    }
+
     private static DashboardTranslations LoadTranslations()
     {
         var localizationPath = Path.GetFullPath(

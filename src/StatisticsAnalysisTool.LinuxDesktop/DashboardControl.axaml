@@ -80,6 +80,7 @@
     </Style>
     <Style Selector="TextBlock.DashDelta">
       <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="ToolTip.Tip" Value="{Binding $parent[UserControl].DataContext.SummaryComparisonText}" />
     </Style>
     <Style Selector="TextBlock.DashColHeader">
       <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.3}" />
@@ -536,7 +537,7 @@
                             <Grid Grid.Row="1" Margin="0,6,0,0" ColumnDefinitions="1.35*,18,*,*,*,*">
                               <StackPanel Grid.Column="0" Margin="3,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding TotalText}" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
-                                <TextBlock Text="{Binding DeltaText}" Foreground="{Binding DeltaColorHex}" FontSize="10.5" />
+                                <TextBlock Classes="DashDelta" Text="{Binding DeltaText}" Foreground="{Binding DeltaColorHex}" />
                               </StackPanel>
 
                               <Border Grid.Column="1" Width="1" Margin="8,3" Background="{DynamicResource SolidColorBrush.Background.4}" />
