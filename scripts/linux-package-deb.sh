@@ -112,8 +112,8 @@ Priority: optional
 Architecture: amd64
 Installed-Size: ${installed_size}
 Depends: libpcap0.8t64 | libpcap0.8, libicu76 | libicu75 | libicu74 | libicu72 | libicu71 | libicu70, libcap2-bin, systemd
-Maintainer: rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis>
-Homepage: https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis
+Maintainer: rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux>
+Homepage: https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 Description: Statistics and session analysis tool for Albion Online (Linux)
  Unofficial Linux port of AlbionOnline-StatisticsAnalysis (originally made by
  Triky313, licensed under GNU GPLv3). Provides live session statistics,

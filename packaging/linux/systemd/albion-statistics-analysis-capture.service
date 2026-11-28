@@ -1,6 +1,6 @@
 [Unit]
 Description=Albion Online Statistics Analysis capture helper
-Documentation=https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis
+Documentation=https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 
 [Service]
 Type=simple

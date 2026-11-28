@@ -16,7 +16,7 @@ public sealed class LinuxReleaseUpdateServiceTests
             """
             {
               "tag_name": "v9.4.0",
-              "html_url": "https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/tag/v9.4.0",
+              "html_url": "https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/tag/v9.4.0",
               "draft": false,
               "prerelease": false,
               "assets": [
@@ -35,7 +35,7 @@ public sealed class LinuxReleaseUpdateServiceTests
         result.ReleasePage.Should().Be(
             new Uri(
                 "https://github.com/rayan6ms/"
-                + "AlbionOnline-StatisticsAnalysis/releases/tag/v9.4.0"));
+                + "AlbionOnline-StatisticsAnalysis-Linux/releases/tag/v9.4.0"));
     }
 
     [Test]
@@ -45,7 +45,7 @@ public sealed class LinuxReleaseUpdateServiceTests
             """
             {
               "tag_name": "v9.4.0",
-              "html_url": "https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/tag/v9.4.0",
+              "html_url": "https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/tag/v9.4.0",
               "draft": false,
               "prerelease": false,
               "assets": [

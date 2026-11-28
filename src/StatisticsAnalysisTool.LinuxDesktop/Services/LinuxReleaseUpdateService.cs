@@ -63,10 +63,10 @@ internal sealed class LinuxReleaseUpdateService
 {
     internal const string LatestReleaseApiUrl =
         "https://api.github.com/repos/rayan6ms/"
-        + "AlbionOnline-StatisticsAnalysis/releases/latest";
+        + "AlbionOnline-StatisticsAnalysis-Linux/releases/latest";
     internal const string ReleasesPageUrl =
         "https://github.com/rayan6ms/"
-        + "AlbionOnline-StatisticsAnalysis/releases";
+        + "AlbionOnline-StatisticsAnalysis-Linux/releases";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -214,7 +214,7 @@ internal sealed class LinuxReleaseUpdateService
                 "github.com",
                 StringComparison.OrdinalIgnoreCase)
             || !uri.AbsolutePath.StartsWith(
-                "/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/",
+                "/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/",
                 StringComparison.OrdinalIgnoreCase))
         {
             return false;

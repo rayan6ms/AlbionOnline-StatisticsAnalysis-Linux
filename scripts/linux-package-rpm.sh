@@ -72,7 +72,7 @@ Version:        ${rpm_version}
 Release:        ${rpm_release}
 Summary:        Statistics and session analysis tool for Albion Online (Linux)
 License:        GPL-3.0-only
-URL:            https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis
+URL:            https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 AutoReqProv:    no
 Requires:       libpcap
 Requires:       libicu
@@ -169,7 +169,7 @@ fi
 /usr/share/pixmaps/albion-statistics-analysis.png
 
 %changelog
-* $(LC_ALL=C date '+%a %b %d %Y') rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis> - ${rpm_version}-${rpm_release}
+* $(LC_ALL=C date '+%a %b %d %Y') rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux> - ${rpm_version}-${rpm_release}
 - Unofficial Linux package build for AlbionOnline-StatisticsAnalysis
 EOF
 

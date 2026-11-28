@@ -81,20 +81,20 @@ pre_remove() {
 EOF
 
 cat > "$arch_out/PKGBUILD" <<EOF
-# Maintainer: rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis>
+# Maintainer: rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux>
 pkgname=albion-statistics-analysis-bin
 pkgver=${pkgver}
 pkgrel=1
 pkgdesc="Statistics and session analysis tool for Albion Online (unofficial Linux port of Triky313's tool)"
 arch=('x86_64')
-url="https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis"
+url="https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux"
 license=('GPL-3.0-only')
 depends=('libpcap' 'icu' 'libcap' 'systemd')
 provides=('albion-statistics-analysis')
 conflicts=('albion-statistics-analysis')
 options=('!strip' '!debug')
 install=albion-statistics-analysis.install
-source=("${archive_name}::https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/download/${version_id}/${archive_name}")
+source=("${archive_name}::https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/download/${version_id}/${archive_name}")
 sha256sums=('${archive_sha256}')
 
 package() {

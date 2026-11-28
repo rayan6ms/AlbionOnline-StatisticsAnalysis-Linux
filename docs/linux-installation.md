@@ -22,7 +22,7 @@ Unix domain socket (`$XDG_RUNTIME_DIR/albion-statistics-analysis/capture-v2.sock
 
 ## Recommended: Install Native Packages
 
-Download the matching package from this repository's [**Releases**](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/latest) page:
+Download the matching package from this repository's [**Releases**](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/latest) page:
 
 - **Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`):**
   ```bash

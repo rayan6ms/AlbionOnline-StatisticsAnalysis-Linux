@@ -6,14 +6,14 @@
 >
 > - **Looking for Windows?** Please download the official Windows version from the original repository: **[Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/latest)**. This fork publishes **Linux releases only**.
 > - **All credit for the original application, design, protocol research, and Windows implementation belongs to [Triky313](https://github.com/Triky313) and the upstream contributors.** All in-app credits, Thanks, and Donation links remain pointed directly to Triky313.
-> - **Please do NOT report Linux issues or ask for Linux support on Triky313's repository or Discord.** Report any Linux bugs or packaging issues on [this fork's issue tracker](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/issues) instead.
+> - **Please do NOT report Linux issues or ask for Linux support on Triky313's repository or Discord.** Report any Linux bugs or packaging issues on [this fork's issue tracker](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/issues) instead.
 
 # AlbionOnline - Statistics Analysis (Linux Version)
 
-[![Latest Linux Release](https://img.shields.io/github/v/release/rayan6ms/AlbionOnline-StatisticsAnalysis?style=for-the-badge&label=Linux%20Release&labelColor=1E2126&color=0C637F)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/rayan6ms/AlbionOnline-StatisticsAnalysis/total?style=for-the-badge&labelColor=1E2126&color=EF476F)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases)
-[![Linux CI](https://img.shields.io/github/actions/workflow/status/rayan6ms/AlbionOnline-StatisticsAnalysis/linux-build-and-test.yml?style=for-the-badge&label=Linux%20Build%20%2B%20Tests&labelColor=1E2126&color=09C3A5)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/actions/workflows/linux-build-and-test.yml)
-[![GitHub Issues](https://img.shields.io/github/issues/rayan6ms/AlbionOnline-StatisticsAnalysis?style=for-the-badge&labelColor=1E2126&color=FBAF69)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/issues)
+[![Latest Linux Release](https://img.shields.io/github/v/release/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux?style=for-the-badge&label=Linux%20Release&labelColor=1E2126&color=0C637F)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/total?style=for-the-badge&labelColor=1E2126&color=EF476F)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases)
+[![Linux CI](https://img.shields.io/github/actions/workflow/status/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/linux-build-and-test.yml?style=for-the-badge&label=Linux%20Build%20%2B%20Tests&labelColor=1E2126&color=09C3A5)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/actions/workflows/linux-build-and-test.yml)
+[![GitHub Issues](https://img.shields.io/github/issues/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux?style=for-the-badge&labelColor=1E2126&color=FBAF69)](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/issues)
 [![Donate PayPal (Triky313)](https://img.shields.io/badge/paypal-support%20Triky313-1e477a?style=for-the-badge&labelColor=1E2126&color=1e477a)](https://www.paypal.com/donate/?hosted_button_id=N6T3CWXYNGHKC)
 [![Support Triky313 on Patreon](https://img.shields.io/endpoint.svg?url=https%3A%2F%2Fshieldsio-patreon.vercel.app%2Fapi%3Fusername%3DTriky313%26type%3Dpatrons&style=for-the-badge)](https://patreon.com/Triky313)
 
@@ -27,7 +27,7 @@ A native Linux port of AlbionOnline - Statistics Analysis for live session track
 
 All Linux packages are **self-contained** — **no `.NET` SDK or runtime installation is required**.
 
-Download the latest Linux release from [**Releases**](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis/releases/latest):
+Download the latest Linux release from [**Releases**](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/latest):
 
 ### Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`)
 ```bash
