@@ -83,7 +83,7 @@ internal sealed class LinuxTrayIconController : IDisposable
 
             var trayIcon = new TrayIcon
             {
-                ToolTipText = "AlbionOnline - StatisticsAnalysisTool",
+                ToolTipText = "Statistics Analysis Tool - AO",
                 Menu = menu,
                 IsVisible = true
             };

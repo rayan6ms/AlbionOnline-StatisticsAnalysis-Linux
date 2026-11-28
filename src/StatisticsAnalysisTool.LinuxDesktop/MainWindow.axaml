@@ -3,7 +3,7 @@
         xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
         xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
         x:Class="StatisticsAnalysisTool.LinuxDesktop.MainWindow"
-        Title="AlbionOnline - StatisticsAnalysisTool"
+        Title="Statistics Analysis Tool - AO"
         Icon="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/sat-icon.png"
         Width="1000"
         Height="550"
@@ -428,7 +428,7 @@
                     VerticalAlignment="Top"
                     Orientation="Horizontal">
           <TextBlock Classes="WindowTitle"
-                     Text="AlbionOnline - STATISTICS ANALYSIS TOOL"
+                     Text="STATISTICS ANALYSIS TOOL - AO"
                      VerticalAlignment="Center" />
           <TextBlock x:Name="TopBarLinuxBadge"
                      Text="Linux"

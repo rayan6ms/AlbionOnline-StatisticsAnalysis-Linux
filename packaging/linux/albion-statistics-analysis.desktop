@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=AlbionOnline - StatisticsAnalysisTool
+Name=Statistics Analysis Tool - AO
 Comment=Statistics and session analysis for Albion Online
 Exec=/usr/local/bin/albion-statistics-analysis
 Icon=albion-statistics-analysis

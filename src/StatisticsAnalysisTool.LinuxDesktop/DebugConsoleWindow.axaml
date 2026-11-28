@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="StatisticsAnalysisTool.LinuxDesktop.DebugConsoleWindow"
-        Title="Debug Console - AlbionOnline StatisticsAnalysisTool"
+        Title="Debug Console - Statistics Analysis Tool - AO"
         Icon="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/sat-icon.png"
         Width="780"
         Height="480"

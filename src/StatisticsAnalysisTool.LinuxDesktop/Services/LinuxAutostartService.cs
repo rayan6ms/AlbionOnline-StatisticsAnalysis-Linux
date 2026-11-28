@@ -92,7 +92,7 @@ internal sealed class LinuxAutostartService
         var builder = new StringBuilder();
         builder.AppendLine("[Desktop Entry]");
         builder.AppendLine("Type=Application");
-        builder.AppendLine("Name=AlbionOnline - StatisticsAnalysisTool");
+        builder.AppendLine("Name=Statistics Analysis Tool - AO");
         builder.AppendLine("Comment=Statistics and session analysis for Albion Online");
         builder.Append("Exec=").AppendLine(execLine);
         builder.AppendLine("Icon=albion-statistics-analysis");
