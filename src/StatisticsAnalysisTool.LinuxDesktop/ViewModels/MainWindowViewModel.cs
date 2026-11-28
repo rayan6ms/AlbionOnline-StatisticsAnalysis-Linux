@@ -184,6 +184,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     private bool _isFooterUpdateAvailable;
     private bool _isFooterUpdateBlinkRed;
     private Uri? _footerUpdatePage;
+    private LinuxReleaseUpdateResult? _latestUpdateResult;
     private string _footerUpdateMessage = "Checking for Linux updates…";
     private DispatcherTimer? _footerBlinkTimer;
     private int _activeMainTabIndex;
@@ -2395,21 +2396,67 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         return IsFooterUpdateAvailable && releasePage is not null;
     }
 
+    internal FooterVersionInfo CurrentFooterVersion => _footerVersion;
+    internal LinuxReleaseUpdateResult? LatestUpdateResult => _latestUpdateResult;
+    internal HttpClient SharedHttpClient => _httpClient;
+
+    internal async Task<LinuxReleaseUpdateResult> CheckForUpdatesNowAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_fixture is not null)
+        {
+            return _latestUpdateResult ?? new LinuxReleaseUpdateResult(
+                LinuxReleaseUpdateStatus.Current,
+                _footerVersion.Version,
+                _footerVersion.Version,
+                null,
+                "Fixture mode: update check disabled.",
+                CurrentReleaseVersion: _footerVersion.ReleaseVersion,
+                LatestReleaseVersion: _footerVersion.ReleaseVersion);
+        }
+
+        var result = await _releaseUpdateService.CheckAsync(
+                _footerVersion.ReleaseVersion,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            _latestUpdateResult = result;
+            SetFooterUpdateState(
+                result.IsUpdateAvailable,
+                result.ReleasePage,
+                result.Message,
+                blink: result.IsUpdateAvailable);
+        });
+        return result;
+    }
+
     private void InitializeFooterUpdateState(string? fixture)
     {
         switch (fixture?.Trim().ToLowerInvariant())
         {
             case "update":
+                var deterministicPage = new Uri(LinuxReleaseUpdateService.ReleasesPageUrl);
+                _latestUpdateResult = new LinuxReleaseUpdateResult(
+                    LinuxReleaseUpdateStatus.Available,
+                    _footerVersion.Version,
+                    new Version(_footerVersion.Version.Major, _footerVersion.Version.Minor, _footerVersion.Version.Build + 1),
+                    deterministicPage,
+                    "Deterministic Linux update available.",
+                    CurrentReleaseVersion: _footerVersion.ReleaseVersion,
+                    LatestReleaseVersion: new LinuxReleaseVersion(_footerVersion.Version, _footerVersion.LinuxRevision + 1),
+                    ReleaseTag: $"v{LinuxReleaseVersion.FormatBaseVersion(_footerVersion.Version)}-linux.{_footerVersion.LinuxRevision + 1}",
+                    ReleaseNotes: "Deterministic test update notes.");
                 SetFooterUpdateState(
                     true,
-                    new Uri(
-                        LinuxReleaseUpdateService.ReleasesPageUrl),
+                    deterministicPage,
                     "Deterministic Linux update available.",
                     blink: false);
                 _isFooterUpdateBlinkRed = true;
                 OnPropertyChanged(nameof(FooterVersionBrush));
                 return;
             case "current":
+                _latestUpdateResult = null;
                 SetFooterUpdateState(
                     false,
                     null,
@@ -2441,15 +2488,18 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             while (!cancellationToken.IsCancellationRequested)
             {
                 var result = await _releaseUpdateService.CheckAsync(
-                        _footerVersion.Version,
+                        _footerVersion.ReleaseVersion,
                         cancellationToken)
                     .ConfigureAwait(false);
                 await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    _latestUpdateResult = result;
                     SetFooterUpdateState(
                         result.IsUpdateAvailable,
                         result.ReleasePage,
                         result.Message,
-                        blink: result.IsUpdateAvailable));
+                        blink: result.IsUpdateAvailable);
+                });
                 await Task.Delay(
                         TimeSpan.FromMinutes(30),
                         cancellationToken)

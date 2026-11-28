@@ -84,6 +84,8 @@ trap cleanup EXIT
 
 desktop_publish="$build_root/desktop"
 capture_publish="$build_root/capture"
+informational_version="${release_id#v}"
+informational_version="${informational_version#V}"
 dotnet publish \
   "$repo_root/src/StatisticsAnalysisTool.LinuxDesktop/StatisticsAnalysisTool.LinuxDesktop.csproj" \
   --configuration Release \
@@ -93,6 +95,8 @@ dotnet publish \
   -p:PublishSingleFile=false \
   -p:DebugSymbols=false \
   -p:DebugType=None \
+  -p:InformationalVersion="$informational_version" \
+  -p:IncludeSourceRevisionInInformationalVersion=false \
   --output "$desktop_publish"
 dotnet publish \
   "$repo_root/src/StatisticsAnalysisTool.LinuxProbe/StatisticsAnalysisTool.LinuxProbe.csproj" \

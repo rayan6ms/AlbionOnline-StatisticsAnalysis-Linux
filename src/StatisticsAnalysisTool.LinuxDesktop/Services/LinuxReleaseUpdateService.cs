@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace StatisticsAnalysisTool.LinuxDesktop.Services;
 
@@ -12,21 +14,130 @@ internal enum LinuxReleaseUpdateStatus
     Unavailable
 }
 
+internal sealed record LinuxReleaseAsset(
+    string Name,
+    Uri DownloadUrl,
+    long SizeBytes);
+
+internal sealed partial record LinuxReleaseVersion(
+    Version BaseVersion,
+    int LinuxRevision) : IComparable<LinuxReleaseVersion>
+{
+    [GeneratedRegex(@"^linux\.(\d+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LinuxRevisionPattern();
+
+    public string DisplayTag
+    {
+        get
+        {
+            var baseText = FormatBaseVersion(BaseVersion);
+            return LinuxRevision > 0
+                ? $"v{baseText}-linux.{LinuxRevision}"
+                : $"v{baseText}";
+        }
+    }
+
+    public int CompareTo(LinuxReleaseVersion? other)
+    {
+        if (other is null)
+        {
+            return 1;
+        }
+
+        var baseCmp = Normalize(BaseVersion).CompareTo(Normalize(other.BaseVersion));
+        return baseCmp != 0
+            ? baseCmp
+            : LinuxRevision.CompareTo(other.LinuxRevision);
+    }
+
+    public static bool operator >(LinuxReleaseVersion left, LinuxReleaseVersion right) =>
+        left.CompareTo(right) > 0;
+
+    public static bool operator <(LinuxReleaseVersion left, LinuxReleaseVersion right) =>
+        left.CompareTo(right) < 0;
+
+    public static bool operator >=(LinuxReleaseVersion left, LinuxReleaseVersion right) =>
+        left.CompareTo(right) >= 0;
+
+    public static bool operator <=(LinuxReleaseVersion left, LinuxReleaseVersion right) =>
+        left.CompareTo(right) <= 0;
+
+    internal static bool TryParse(string? raw, out LinuxReleaseVersion version)
+    {
+        version = new LinuxReleaseVersion(new Version(0, 0, 0), 0);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        var withoutMetadata = raw
+            .Split('+', 2, StringSplitOptions.TrimEntries)[0]
+            .Trim()
+            .TrimStart('v', 'V');
+        var dashParts = withoutMetadata.Split('-', 2, StringSplitOptions.TrimEntries);
+        if (!Version.TryParse(dashParts[0], out var baseVersion))
+        {
+            return false;
+        }
+
+        var linuxRev = 0;
+        if (dashParts.Length == 2 && !string.IsNullOrWhiteSpace(dashParts[1]))
+        {
+            var match = LinuxRevisionPattern().Match(dashParts[1]);
+            if (match.Success
+                && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedRev))
+            {
+                linuxRev = parsedRev;
+            }
+        }
+
+        version = new LinuxReleaseVersion(baseVersion, linuxRev);
+        return true;
+    }
+
+    internal static string FormatBaseVersion(Version version) =>
+        version.Revision >= 0
+            ? version.ToString(4)
+            : version.Build >= 0
+                ? version.ToString(3)
+                : version.ToString(2);
+
+    private static Version Normalize(Version v) =>
+        new(
+            Math.Max(0, v.Major),
+            Math.Max(0, v.Minor),
+            Math.Max(0, v.Build),
+            Math.Max(0, v.Revision));
+}
+
 internal sealed record LinuxReleaseUpdateResult(
     LinuxReleaseUpdateStatus Status,
     Version CurrentVersion,
     Version? ReleaseVersion,
     Uri? ReleasePage,
-    string Message)
+    string Message,
+    LinuxReleaseVersion? CurrentReleaseVersion = null,
+    LinuxReleaseVersion? LatestReleaseVersion = null,
+    string? ReleaseTag = null,
+    string? ReleaseNotes = null,
+    IReadOnlyList<LinuxReleaseAsset>? Assets = null)
 {
     public bool IsUpdateAvailable =>
         Status == LinuxReleaseUpdateStatus.Available;
+
+    public IReadOnlyList<LinuxReleaseAsset> SafeAssets =>
+        Assets ?? [];
 }
 
 internal sealed record FooterVersionInfo(
     Version Version,
-    string DisplayText)
+    string DisplayText,
+    int LinuxRevision = 0)
 {
+    public LinuxReleaseVersion ReleaseVersion => new(Version, LinuxRevision);
+
+    public string FullDisplayTag => ReleaseVersion.DisplayTag;
+
     public static FooterVersionInfo Current
     {
         get
@@ -41,21 +152,16 @@ internal sealed record FooterVersionInfo(
 
     internal static FooterVersionInfo Parse(string? informationalVersion)
     {
-        var value = informationalVersion?
-            .Split('+', 2, StringSplitOptions.TrimEntries)[0]
-            .Trim()
-            .TrimStart('v', 'V');
-        var version = System.Version.TryParse(value, out var parsed)
-            ? parsed
-            : new Version(0, 0, 0);
-        var displayVersion = version.Revision >= 0
-            ? version.ToString(4)
-            : version.Build >= 0
-                ? version.ToString(3)
-                : version.ToString(2);
-        return new FooterVersionInfo(
-            version,
-            $"v{displayVersion}");
+        if (LinuxReleaseVersion.TryParse(informationalVersion, out var parsed))
+        {
+            return new FooterVersionInfo(
+                parsed.BaseVersion,
+                $"v{LinuxReleaseVersion.FormatBaseVersion(parsed.BaseVersion)}",
+                parsed.LinuxRevision);
+        }
+
+        var fallback = new Version(0, 0, 0);
+        return new FooterVersionInfo(fallback, $"v{fallback.ToString(3)}", 0);
     }
 }
 
@@ -80,8 +186,16 @@ internal sealed class LinuxReleaseUpdateService
         _httpClient = httpClient;
     }
 
-    public async Task<LinuxReleaseUpdateResult> CheckAsync(
+    public Task<LinuxReleaseUpdateResult> CheckAsync(
         Version currentVersion,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(currentVersion);
+        return CheckAsync(new LinuxReleaseVersion(currentVersion, 0), cancellationToken);
+    }
+
+    public async Task<LinuxReleaseUpdateResult> CheckAsync(
+        LinuxReleaseVersion currentVersion,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(currentVersion);
@@ -123,7 +237,7 @@ internal sealed class LinuxReleaseUpdateService
             if (release is null
                 || release.Draft
                 || release.Prerelease
-                || !TryParseReleaseVersion(
+                || !LinuxReleaseVersion.TryParse(
                     release.TagName,
                     out var releaseVersion)
                 || !TryGetTrustedReleasePage(
@@ -135,31 +249,53 @@ internal sealed class LinuxReleaseUpdateService
                     "The latest release metadata was not usable.");
             }
 
-            var hasLinuxAsset = release.Assets?.Any(x =>
+            var rawAssets = release.Assets ?? [];
+            var hasLinuxAsset = rawAssets.Any(x =>
                 x.Name is { } name
-                && (name.EndsWith("-linux-x64.tar.gz", StringComparison.OrdinalIgnoreCase)
-                    || name.EndsWith(".deb", StringComparison.OrdinalIgnoreCase)
-                    || name.EndsWith(".rpm", StringComparison.OrdinalIgnoreCase)
-                    || name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)))
-                == true;
+                && IsLinuxPackageAssetName(name));
+
+            var trustedAssets = new List<LinuxReleaseAsset>();
+            foreach (var asset in rawAssets)
+            {
+                if (!string.IsNullOrWhiteSpace(asset.Name)
+                    && TryGetTrustedAssetDownloadUri(asset.BrowserDownloadUrl, out var downloadUri)
+                    && downloadUri is not null)
+                {
+                    trustedAssets.Add(new LinuxReleaseAsset(
+                        asset.Name.Trim(),
+                        downloadUri,
+                        Math.Max(0L, asset.Size)));
+                }
+            }
+
             if (releaseVersion <= currentVersion || !hasLinuxAsset)
             {
                 return new LinuxReleaseUpdateResult(
                     LinuxReleaseUpdateStatus.Current,
-                    currentVersion,
-                    releaseVersion,
+                    currentVersion.BaseVersion,
+                    releaseVersion.BaseVersion,
                     releasePage,
                     hasLinuxAsset
-                        ? "This Linux build is current."
-                        : "The latest upstream release has no Linux bundle.");
+                        ? $"This Linux build ({currentVersion.DisplayTag}) is up to date."
+                        : "The latest upstream release has no Linux bundle.",
+                    CurrentReleaseVersion: currentVersion,
+                    LatestReleaseVersion: releaseVersion,
+                    ReleaseTag: release.TagName?.Trim(),
+                    ReleaseNotes: release.Body,
+                    Assets: trustedAssets);
             }
 
             return new LinuxReleaseUpdateResult(
                 LinuxReleaseUpdateStatus.Available,
-                currentVersion,
-                releaseVersion,
+                currentVersion.BaseVersion,
+                releaseVersion.BaseVersion,
                 releasePage,
-                $"Linux update {releaseVersion} is available.");
+                $"Linux update {releaseVersion.DisplayTag} is available.",
+                CurrentReleaseVersion: currentVersion,
+                LatestReleaseVersion: releaseVersion,
+                ReleaseTag: release.TagName?.Trim() ?? releaseVersion.DisplayTag,
+                ReleaseNotes: release.Body,
+                Assets: trustedAssets);
         }
         catch (OperationCanceledException) when (
             cancellationToken.IsCancellationRequested)
@@ -179,27 +315,45 @@ internal sealed class LinuxReleaseUpdateService
         }
     }
 
+    internal static bool IsLinuxPackageAssetName(string name) =>
+        name.EndsWith("-linux-x64.tar.gz", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".deb", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".rpm", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool TryGetTrustedAssetDownloadUri(
+        string? value,
+        out Uri? downloadUri)
+    {
+        downloadUri = null;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps
+            || !string.Equals(
+                uri.Host,
+                "github.com",
+                StringComparison.OrdinalIgnoreCase)
+            || !uri.AbsolutePath.StartsWith(
+                "/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/releases/download/",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        downloadUri = uri;
+        return true;
+    }
+
     private static LinuxReleaseUpdateResult Unavailable(
-        Version currentVersion,
+        LinuxReleaseVersion currentVersion,
         string message)
     {
         return new LinuxReleaseUpdateResult(
             LinuxReleaseUpdateStatus.Unavailable,
-            currentVersion,
+            currentVersion.BaseVersion,
             null,
             null,
-            message);
-    }
-
-    private static bool TryParseReleaseVersion(
-        string? tagName,
-        out Version version)
-    {
-        var normalized = tagName?
-            .Trim()
-            .TrimStart('v', 'V')
-            .Split('-', 2, StringSplitOptions.TrimEntries)[0];
-        return Version.TryParse(normalized, out version!);
+            message,
+            CurrentReleaseVersion: currentVersion);
     }
 
     private static bool TryGetTrustedReleasePage(
@@ -232,6 +386,9 @@ internal sealed class LinuxReleaseUpdateService
         [JsonPropertyName("html_url")]
         public string? HtmlUrl { get; init; }
 
+        [JsonPropertyName("body")]
+        public string? Body { get; init; }
+
         [JsonPropertyName("draft")]
         public bool Draft { get; init; }
 
@@ -246,5 +403,11 @@ internal sealed class LinuxReleaseUpdateService
     {
         [JsonPropertyName("name")]
         public string? Name { get; init; }
+
+        [JsonPropertyName("size")]
+        public long Size { get; init; }
+
+        [JsonPropertyName("browser_download_url")]
+        public string? BrowserDownloadUrl { get; init; }
     }
 }

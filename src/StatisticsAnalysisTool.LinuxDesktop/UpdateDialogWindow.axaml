@@ -1,0 +1,207 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="StatisticsAnalysisTool.LinuxDesktop.UpdateDialogWindow"
+        Title="Update Available"
+        Width="540"
+        Height="420"
+        MinWidth="540"
+        MaxWidth="540"
+        MinHeight="380"
+        MaxHeight="480"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        FontSize="13">
+  <Window.Styles>
+    <Style Selector="Button.Primary">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="#1E824C" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.Primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#25A25A" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.Primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2A333D" />
+      <Setter Property="Foreground" Value="#7A8794" />
+    </Style>
+    <Style Selector="Button.Secondary">
+      <Setter Property="Foreground" Value="#E9EDF1" />
+      <Setter Property="Background" Value="#252D34" />
+      <Setter Property="BorderBrush" Value="#36414C" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.Secondary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#313B45" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.WindowButton">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#C8D1D9" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.WindowButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#C43B4B" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+  </Window.Styles>
+
+  <Border x:Name="WindowChromeBorder"
+          Background="#1E2126"
+          BorderBrush="#63B0E3"
+          BorderThickness="1"
+          CornerRadius="10"
+          ClipToBounds="True">
+    <Grid RowDefinitions="38,*,Auto">
+      <!-- Title bar -->
+      <Border Grid.Row="0"
+              Background="#16191C"
+              PointerPressed="Header_PointerPressed">
+        <Grid Margin="14,0,6,0" ColumnDefinitions="Auto,*,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="&#xF019;"
+                     FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Solid-900.otf#Font Awesome 5 Free"
+                     Foreground="#35DB6C"
+                     FontSize="15"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,0" />
+          <TextBlock Grid.Column="1"
+                     Text="Linux Update Available"
+                     Foreground="#F3F6F8"
+                     FontSize="14"
+                     FontWeight="Bold"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="2"
+                  x:Name="CloseButton"
+                  Classes="WindowButton"
+                  Click="LaterButton_Click"
+                  AutomationProperties.Name="Close update dialog">
+            <Path Data="M 1,1 L 9,9 M 9,1 L 1,9"
+                  Width="10"
+                  Height="10"
+                  Stroke="{Binding $parent[Button].Foreground}"
+                  StrokeThickness="1.45"
+                  StrokeLineCap="Round"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Body -->
+      <Grid Grid.Row="1" Margin="18,14,18,10" RowDefinitions="Auto,Auto,*,Auto,Auto">
+        <!-- Version summary row -->
+        <Border Grid.Row="0"
+                Background="#171A1E"
+                BorderBrush="#2C343D"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="12,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="3">
+              <TextBlock x:Name="VersionSummaryText"
+                         Foreground="#F3F6F8"
+                         FontSize="14"
+                         FontWeight="SemiBold" />
+              <TextBlock x:Name="InstallMethodText"
+                         Foreground="#9BA8B5"
+                         FontSize="12" />
+            </StackPanel>
+            <Border Grid.Column="1"
+                    Background="#183324"
+                    BorderBrush="#2B7A4B"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="8,3"
+                    VerticalAlignment="Center">
+              <TextBlock x:Name="AssetSizeBadgeText"
+                         Foreground="#64E38E"
+                         FontSize="11"
+                         FontWeight="SemiBold" />
+            </Border>
+          </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="1"
+                   Text="Release Notes"
+                   Foreground="#C8D1D9"
+                   FontSize="12"
+                   FontWeight="SemiBold"
+                   Margin="0,12,0,5" />
+
+        <Border Grid.Row="2"
+                Background="#14171B"
+                BorderBrush="#29313A"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="ReleaseNotesText"
+                       Foreground="#D6DEE6"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+          </ScrollViewer>
+        </Border>
+
+        <ProgressBar Grid.Row="3"
+                     x:Name="DownloadProgressBar"
+                     IsVisible="False"
+                     Height="6"
+                     Minimum="0"
+                     Maximum="100"
+                     Margin="0,10,0,4"
+                     Foreground="#35DB6C"
+                     Background="#262E37" />
+
+        <TextBlock Grid.Row="4"
+                   x:Name="StatusText"
+                   Foreground="#9BA8B5"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,0" />
+      </Grid>
+
+      <!-- Footer action buttons -->
+      <Border Grid.Row="2"
+              Background="#16191C"
+              BorderBrush="#262E37"
+              BorderThickness="0,1,0,0"
+              Padding="18,12">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <Button Grid.Column="0"
+                  x:Name="OpenReleasePageButton"
+                  Classes="Secondary"
+                  Content="Open Release Page"
+                  Click="OpenReleasePageButton_Click" />
+          <Button Grid.Column="2"
+                  x:Name="LaterButton"
+                  Classes="Secondary"
+                  Content="Later"
+                  Margin="0,0,8,0"
+                  Click="LaterButton_Click" />
+          <Button Grid.Column="3"
+                  x:Name="UpdateNowButton"
+                  Classes="Primary"
+                  Content="Update &amp; Restart"
+                  Click="UpdateNowButton_Click" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

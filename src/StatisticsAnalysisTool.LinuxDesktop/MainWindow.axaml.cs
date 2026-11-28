@@ -728,7 +728,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SettingsCheckForUpdate_Click(
+    private async void SettingsCheckForUpdate_Click(
         object? sender,
         RoutedEventArgs e)
     {
@@ -737,10 +737,27 @@ public partial class MainWindow : Window
             return;
         }
 
-        viewModel.SettingsPanel.CompleteOperation(
-            string.IsNullOrWhiteSpace(viewModel.FooterUpdateMessage)
-                ? $"Current version: {viewModel.FooterVersionText}"
-                : viewModel.FooterUpdateMessage);
+        viewModel.SettingsPanel.BeginOperation();
+        try
+        {
+            var result = await viewModel.CheckForUpdatesNowAsync(viewModel.ShutdownToken);
+            viewModel.SettingsPanel.CompleteOperation(
+                string.IsNullOrWhiteSpace(result.Message)
+                    ? $"Current version: {viewModel.CurrentFooterVersion.FullDisplayTag}"
+                    : result.Message);
+
+            if (result.IsUpdateAvailable)
+            {
+                await ShowUpdateDialogAsync(viewModel, result);
+            }
+        }
+        catch (OperationCanceledException) when (viewModel.ShutdownToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            viewModel.SettingsPanel.FailOperation($"Update check failed: {ex.Message}");
+        }
     }
 
     private void SettingsOpenToolDirectory_Click(
@@ -1119,20 +1136,62 @@ public partial class MainWindow : Window
         }
     }
 
-    private void FooterVersion_PointerPressed(
+    private async void FooterVersion_PointerPressed(
         object? sender,
         PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             || DataContext is not MainWindowViewModel viewModel
-            || !viewModel.TryGetFooterUpdatePage(out var releasePage)
-            || releasePage is null)
+            || !viewModel.IsFooterUpdateAvailable)
         {
             return;
         }
 
         e.Handled = true;
-        OpenExternalUrl(releasePage);
+        await OpenAvailableUpdateAsync(viewModel);
+    }
+
+    private async void FooterUpdateButton_Click(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || !viewModel.IsFooterUpdateAvailable)
+        {
+            return;
+        }
+
+        await OpenAvailableUpdateAsync(viewModel);
+    }
+
+    private async Task OpenAvailableUpdateAsync(MainWindowViewModel viewModel)
+    {
+        if (viewModel.LatestUpdateResult is { IsUpdateAvailable: true } update)
+        {
+            await ShowUpdateDialogAsync(viewModel, update);
+            return;
+        }
+
+        if (viewModel.TryGetFooterUpdatePage(out var releasePage) && releasePage is not null)
+        {
+            OpenExternalUrl(releasePage);
+        }
+    }
+
+    private async Task ShowUpdateDialogAsync(
+        MainWindowViewModel viewModel,
+        LinuxReleaseUpdateResult update)
+    {
+        var dialog = new UpdateDialogWindow(
+            update,
+            viewModel.CurrentFooterVersion,
+            viewModel.SharedHttpClient);
+        var updated = await dialog.ShowDialog<bool>(this);
+        if (updated && dialog.UpdateSucceededAndShouldRestart)
+        {
+            LinuxSelfUpdateService.TryRelaunchUpdatedApp(dialog.DetectedInstallMethod);
+            Close();
+        }
     }
 
     private static void OpenExternalUrl(Uri uri)

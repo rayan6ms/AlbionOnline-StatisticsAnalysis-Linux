@@ -743,14 +743,43 @@
                      Foreground="#E9EDF1"
                      FontSize="13"
                      LineHeight="16" />
-          <TextBlock x:Name="FooterVersionLabel"
-                     Text="{Binding FooterVersionText}"
-                     Foreground="{Binding FooterVersionBrush}"
-                     ToolTip.Tip="{Binding FooterUpdateMessage}"
-                     FontSize="13"
-                     LineHeight="16"
-                     Cursor="Hand"
-                     PointerPressed="FooterVersion_PointerPressed" />
+          <StackPanel Orientation="Horizontal"
+                      VerticalAlignment="Center"
+                      Spacing="8">
+            <TextBlock x:Name="FooterVersionLabel"
+                       Text="{Binding FooterVersionText}"
+                       Foreground="{Binding FooterVersionBrush}"
+                       ToolTip.Tip="{Binding FooterUpdateMessage}"
+                       FontSize="13"
+                       LineHeight="16"
+                       VerticalAlignment="Center"
+                       Cursor="Hand"
+                       PointerPressed="FooterVersion_PointerPressed" />
+            <Button x:Name="FooterUpdateButton"
+                    IsVisible="{Binding IsFooterUpdateAvailable}"
+                    Background="#1E824C"
+                    Foreground="#FFFFFF"
+                    BorderThickness="0"
+                    CornerRadius="4"
+                    Padding="7,1"
+                    Height="18"
+                    FontSize="10"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                    Cursor="Hand"
+                    ToolTip.Tip="{Binding FooterUpdateMessage}"
+                    AutomationProperties.Name="Install available Linux update"
+                    Click="FooterUpdateButton_Click">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <TextBlock Text="&#xF019;"
+                           FontFamily="{StaticResource FontAwesomeSolid}"
+                           FontSize="9"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="Update"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
           <TextBlock x:Name="FooterLinuxPortCreditText"
                      Text="Linux port by rayan6ms"
                      Foreground="#9BA8B5"
