@@ -1593,7 +1593,9 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                 Fill = null,
                 GeometrySize = 4,
                 Stroke = new SolidColorPaint(color, 2),
-                GeometryStroke = new SolidColorPaint(color, 2)
+                GeometryStroke = new SolidColorPaint(color, 2),
+                YToolTipLabelFormatter = point =>
+                    Math.Round(point.Coordinate.PrimaryValue).ToString("N0", CultureInfo.CurrentCulture)
             });
         }
     }

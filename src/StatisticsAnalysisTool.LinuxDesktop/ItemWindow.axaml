@@ -312,8 +312,7 @@
             <lvc:CartesianChart Grid.Row="1"
                                 Series="{Binding HistorySeries}"
                                 XAxes="{Binding HistoryXAxes}"
-                                TooltipPosition="Center"
-                                FindingStrategy="ExactMatchTakeClosest"
+                                TooltipPosition="Right"
                                 Background="Transparent" />
           </Grid>
         </TabItem>

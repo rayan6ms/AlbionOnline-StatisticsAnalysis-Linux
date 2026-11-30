@@ -241,6 +241,7 @@
                                     Grid.Row="1"
                                     Series="{Binding HistorySeries}"
                                     XAxes="{Binding HistoryXAxes}"
+                                    TooltipPosition="Right"
                                     LegendPosition="Top"
                                     LegendTextPaint="{Binding HistoryLegendTextPaint}"
                                     LegendTextSize="12"

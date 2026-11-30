@@ -393,7 +393,9 @@ internal sealed class ItemWindowPanelViewModel : INotifyPropertyChanged
                 Values = series.Points.Select(point =>
                     new ObservablePoint(point.X, point.AveragePrice)).ToArray(),
                 GeometrySize = 4,
-                LineSmoothness = 0
+                LineSmoothness = 0,
+                YToolTipLabelFormatter = point =>
+                    Math.Round(point.Coordinate.PrimaryValue).ToString("N0", _translations.Culture)
             });
         }
 

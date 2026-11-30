@@ -1056,7 +1056,9 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
                 Fill = null,
                 Stroke = new SolidColorPaint(color, 2),
                 GeometrySize = 4,
-                GeometryStroke = new SolidColorPaint(color, 2)
+                GeometryStroke = new SolidColorPaint(color, 2),
+                YToolTipLabelFormatter = point =>
+                    Math.Round(point.Coordinate.PrimaryValue).ToString("N0", CultureInfo.CurrentCulture)
             });
         }
 

@@ -3,7 +3,10 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
+using LiveChartsCore;
+using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView.Avalonia;
+using LiveChartsCore.SkiaSharpView.Painting;
 using NUnit.Framework;
 using StatisticsAnalysisTool.ApplicationCore.Dashboard;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
@@ -184,6 +187,10 @@ public sealed class DashboardV10HeadlessTests
             var chart = control.FindControl<CartesianChart>("DashboardHistoryChart");
             chart.Should().NotBeNull();
             chart!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+            chart.TooltipPosition.Should().Be(TooltipPosition.Right);
+            LiveCharts.DefaultSettings.TooltipBackgroundPaint
+                .Should().BeOfType<SolidColorPaint>()
+                .Which.Color.Alpha.Should().BeLessThan(255);
 
             var tabs = control.FindControl<TabControl>("DashboardInnerTabs")!;
             tabs.SelectedIndex = 4; // Mobs tab

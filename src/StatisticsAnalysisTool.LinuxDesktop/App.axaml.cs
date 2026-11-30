@@ -3,6 +3,10 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using LiveChartsCore;
+using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using SkiaSharp;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.ApplicationCore.Tracking;
@@ -13,9 +17,26 @@ namespace StatisticsAnalysisTool.LinuxDesktop;
 
 public partial class App : Application
 {
+    private static int _liveChartsConfigured;
+
     public override void Initialize()
     {
+        EnsureLiveChartsConfigured();
         AvaloniaXamlLoader.Load(this);
+    }
+
+    internal static void EnsureLiveChartsConfigured()
+    {
+        if (Interlocked.Exchange(ref _liveChartsConfigured, 1) != 0)
+        {
+            return;
+        }
+
+        LiveCharts.Configure(settings => settings
+            .AddDarkTheme()
+            .WithTooltipBackgroundPaint(new SolidColorPaint(new SKColor(34, 41, 51, 224)))
+            .WithTooltipTextPaint(new SolidColorPaint(new SKColor(0xF0, 0xF4, 0xF8)))
+            .WithTooltipTextSize(12));
     }
 
     public override void OnFrameworkInitializationCompleted()

@@ -2,6 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using FluentAssertions;
+using LiveChartsCore.Defaults;
+using LiveChartsCore.Measure;
+using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Avalonia;
 using NUnit.Framework;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
@@ -145,9 +148,23 @@ public sealed class GatheringV10HeadlessTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            control.FindControl<PieChart>("GatheringValueByTypePieChart")!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
-            control.FindControl<CartesianChart>("GatheringActivityChart")!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
-            control.FindControl<PieChart>("GatheringActivityByLocationPieChart")!.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+            var valuePieChart = control.FindControl<PieChart>("GatheringValueByTypePieChart")!;
+            var activityChart = control.FindControl<CartesianChart>("GatheringActivityChart")!;
+            var locationPieChart = control.FindControl<PieChart>("GatheringActivityByLocationPieChart")!;
+
+            valuePieChart.AnimationsSpeed.Should().Be(TimeSpan.FromMilliseconds(250));
+            locationPieChart.AnimationsSpeed.Should().Be(TimeSpan.FromMilliseconds(250));
+            activityChart.AnimationsSpeed.Should().Be(TimeSpan.Zero);
+            activityChart.TooltipPosition.Should().Be(TooltipPosition.Right);
+
+            panel.ResourceValueByTypeSeries
+                .OfType<PieSeries<ObservableValue>>()
+                .Should().HaveCount(3)
+                .And.OnlyContain(series => series.HoverPushout == 6);
+            panel.ActivityByLocationSeries
+                .OfType<PieSeries<ObservableValue>>()
+                .Should().HaveCount(2)
+                .And.OnlyContain(series => series.HoverPushout == 6);
 
             var valuePieChanges = 0;
             var activityChanges = 0;
@@ -164,6 +181,31 @@ public sealed class GatheringV10HeadlessTests
             activityChanges.Should().Be(0);
             locationPieChanges.Should().Be(0);
             panel.ActivityXAxes.Should().BeSameAs(axesBefore);
+
+            // Live update with same slice keys should update ObservableValue in place (0 collection rebuilds -> no blinking)
+            var updatedRows = snapshot.Rows.ToList();
+            updatedRows.Add(new GatheringSessionRow
+            {
+                Timestamp = nowUtc.AddMinutes(-5).Ticks,
+                SessionId = snapshot.Rows[0].SessionId,
+                CharacterName = "Gatherer",
+                UniqueItemName = "T6_WOOD",
+                GainedStandardAmount = 4,
+                GainedBonusAmount = 0,
+                GainedPremiumBonusAmount = 0,
+                GainedFame = 400,
+                MiningProcesses = 1,
+                ClusterIndex = "2001",
+                MapType = GatheringMapType.Unknown,
+                HasBeenFished = false,
+                EstimatedMarketValueInternal = 2_000L * 10_000L
+            });
+            var updatedSnapshot = snapshot with { Rows = updatedRows };
+            panel.ApplyHostSnapshot(updatedSnapshot, nowUtc);
+            Dispatcher.UIThread.RunJobs();
+
+            valuePieChanges.Should().Be(0);
+            locationPieChanges.Should().Be(0);
         }
         finally
         {

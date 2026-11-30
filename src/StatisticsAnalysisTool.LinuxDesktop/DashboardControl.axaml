@@ -734,6 +734,7 @@
                     <lvc:CartesianChart x:Name="DashboardHistoryChart"
                                         Height="240"
                                         AnimationsSpeed="0:0:0"
+                                        TooltipPosition="Right"
                                         Series="{Binding HistorySeries}"
                                         XAxes="{Binding HistoryXAxes}" />
                   </StackPanel>

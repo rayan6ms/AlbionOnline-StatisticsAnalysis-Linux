@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using LiveChartsCore;
+using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
@@ -372,9 +373,12 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
     private GatheringSessionFilterItem? _selectedSessionFilter;
     private GatheringChartValueOptionItem _selectedChartValueType;
     private Axis[] _activityXAxes = [new Axis { Labels = Array.Empty<string>() }];
+    private const double PieHoverPushout = 6;
     private string? _lastResourceValuePieFingerprint;
     private string? _lastActivityLineFingerprint;
     private string? _lastActivityLocationPieFingerprint;
+    private readonly Dictionary<string, (ObservableValue Value, PieSeries<ObservableValue> Series, string ColorHex)> _resourceValuePieSlices = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (ObservableValue Value, PieSeries<ObservableValue> Series, string ColorHex)> _activityLocationPieSlices = new(StringComparer.Ordinal);
 
     // Summary KPIs
     private string _totalValueText = "0";
@@ -1065,7 +1069,7 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
         if (!string.Equals(_lastResourceValuePieFingerprint, valuePieFingerprint, StringComparison.Ordinal))
         {
             _lastResourceValuePieFingerprint = valuePieFingerprint;
-            ResourceValueByTypeSeries.Clear();
+            var valueSlices = new List<(string Key, string Name, double Value, string ColorHex)>();
             foreach (var summary in snapshot.Overview.ResourceTypeSummaries)
             {
                 if (summary.Value <= 0)
@@ -1073,13 +1077,15 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                     continue;
                 }
 
-                ResourceValueByTypeSeries.Add(new PieSeries<double>
-                {
-                    Name = TranslateResourceType(summary.ResourceType),
-                    Values = [summary.Value],
-                    Fill = new SolidColorPaint(SKColor.Parse(ResolveResourceColor(summary.ResourceType)))
-                });
+                var colorHex = ResolveResourceColor(summary.ResourceType);
+                var name = TranslateResourceType(summary.ResourceType);
+                valueSlices.Add(($"{(int)summary.ResourceType}|{name}", name, summary.Value, colorHex));
             }
+
+            UpdatePieSeriesInPlace(
+                ResourceValueByTypeSeries,
+                _resourceValuePieSlices,
+                valueSlices);
         }
 
         // Line Chart: Gathering Activity Over Time
@@ -1108,7 +1114,8 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                     Fill = null,
                     GeometrySize = 4,
                     Stroke = new SolidColorPaint(color, 2),
-                    GeometryStroke = new SolidColorPaint(color, 2)
+                    GeometryStroke = new SolidColorPaint(color, 2),
+                    YToolTipLabelFormatter = point => FormatChartTooltipNumber(point.Coordinate.PrimaryValue)
                 });
             }
         }
@@ -1118,7 +1125,7 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
         if (!string.Equals(_lastActivityLocationPieFingerprint, locationPieFingerprint, StringComparison.Ordinal))
         {
             _lastActivityLocationPieFingerprint = locationPieFingerprint;
-            ActivityByLocationSeries.Clear();
+            var locationSlices = new List<(string Key, string Name, double Value, string ColorHex)>();
             foreach (var loc in snapshot.Overview.LocationSummaries)
             {
                 if (loc.TotalValue <= 0)
@@ -1127,15 +1134,73 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 }
 
                 var hex = LocationPalette[Math.Clamp(loc.PaletteIndex, 0, LocationPalette.Length - 1)];
-                ActivityByLocationSeries.Add(new PieSeries<double>
-                {
-                    Name = loc.Name,
-                    Values = [loc.TotalValue],
-                    Fill = new SolidColorPaint(SKColor.Parse(hex))
-                });
+                locationSlices.Add((loc.Name, loc.Name, loc.TotalValue, hex));
             }
+
+            UpdatePieSeriesInPlace(
+                ActivityByLocationSeries,
+                _activityLocationPieSlices,
+                locationSlices);
         }
     }
+
+    private static void UpdatePieSeriesInPlace(
+        ObservableCollection<ISeries> targetSeries,
+        Dictionary<string, (ObservableValue Value, PieSeries<ObservableValue> Series, string ColorHex)> trackedSlices,
+        IReadOnlyList<(string Key, string Name, double Value, string ColorHex)> slices)
+    {
+        var sameKeySet = trackedSlices.Count == slices.Count
+                         && targetSeries.Count == slices.Count;
+        if (sameKeySet)
+        {
+            for (var i = 0; i < slices.Count; i++)
+            {
+                if (!trackedSlices.ContainsKey(slices[i].Key))
+                {
+                    sameKeySet = false;
+                    break;
+                }
+            }
+        }
+
+        if (sameKeySet)
+        {
+            for (var i = 0; i < slices.Count; i++)
+            {
+                var slice = slices[i];
+                var tracked = trackedSlices[slice.Key];
+                tracked.Value.Value = slice.Value;
+                if (!string.Equals(tracked.ColorHex, slice.ColorHex, StringComparison.Ordinal))
+                {
+                    tracked.Series.Fill = new SolidColorPaint(SKColor.Parse(slice.ColorHex));
+                    trackedSlices[slice.Key] = (tracked.Value, tracked.Series, slice.ColorHex);
+                }
+            }
+
+            return;
+        }
+
+        targetSeries.Clear();
+        trackedSlices.Clear();
+        foreach (var slice in slices)
+        {
+            var observableValue = new ObservableValue(slice.Value);
+            var pieSeries = new PieSeries<ObservableValue>
+            {
+                Name = slice.Name,
+                Values = [observableValue],
+                Fill = new SolidColorPaint(SKColor.Parse(slice.ColorHex)),
+                Stroke = null,
+                HoverPushout = PieHoverPushout,
+                ToolTipLabelFormatter = point => FormatChartTooltipNumber(point.Coordinate.PrimaryValue)
+            };
+            trackedSlices[slice.Key] = (observableValue, pieSeries, slice.ColorHex);
+            targetSeries.Add(pieSeries);
+        }
+    }
+
+    private static string FormatChartTooltipNumber(double value) =>
+        Math.Round(value).ToString("N0", CultureInfo.CurrentCulture);
 
     private string BuildResourceValuePieFingerprint(GatheringSessionStatisticsSnapshot snapshot)
     {
