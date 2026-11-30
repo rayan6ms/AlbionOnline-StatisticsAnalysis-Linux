@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
 
@@ -9,6 +10,7 @@ public partial class ItemAlertWindow : Window
     public ItemAlertWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
     }
 
     private void CloseButton_Click(object? sender, RoutedEventArgs e) =>

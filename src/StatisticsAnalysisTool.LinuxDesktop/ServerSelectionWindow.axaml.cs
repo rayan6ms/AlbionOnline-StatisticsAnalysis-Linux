@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
@@ -10,6 +11,7 @@ public partial class ServerSelectionWindow : Window
     public ServerSelectionWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
     }
 
     private void BackButton_Click(object? sender, RoutedEventArgs e)

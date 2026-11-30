@@ -180,6 +180,7 @@ public sealed class LoggingControlHeadlessTests
     {
         var fallback = new DrawingImage();
         var loaded = new DrawingImage();
+        var pendingArtwork = new TaskCompletionSource<IImage?>();
         var adapter = new LoggingFeatureAdapter(
             LoggingHostServices.CreateDormant(key => key),
             Now);
@@ -190,12 +191,22 @@ public sealed class LoggingControlHeadlessTests
             index => FixtureCatalog.TryGet(index, out var item) ? item : null,
             _ => 0,
             fallback,
-            (_, _) => Task.FromResult<IImage?>(loaded));
+            (_, _) => pendingArtwork.Task);
         panel.ApplyFixture("populated", Now);
 
         panel.Current.Notifications.Single(row => row.IsLoot)
             .Loot!.Image.Icon.Should().BeSameAs(fallback);
-        Dispatcher.UIThread.RunJobs();
+        pendingArtwork.SetResult(loaded);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!ReferenceEquals(
+                   panel.Current.Notifications.Single(row => row.IsLoot).Loot!.Image.Icon,
+                   loaded)
+               && DateTime.UtcNow < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
+
         panel.Current.Notifications.Single(row => row.IsLoot)
             .Loot!.Image.Icon.Should().BeSameAs(loaded);
 

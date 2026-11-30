@@ -48,7 +48,8 @@
     </Style>
   </Window.Styles>
 
-  <Border Background="#1E2126"
+  <Border x:Name="WindowChromeBorder"
+          Background="#1E2126"
           BorderBrush="#63B0E3"
           BorderThickness="1"
           CornerRadius="10"

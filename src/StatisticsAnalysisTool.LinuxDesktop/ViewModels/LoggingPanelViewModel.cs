@@ -58,8 +58,21 @@ internal sealed class LoggingItemImageViewModel : INotifyPropertyChanged
         Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? resolver,
         CancellationToken cancellationToken)
     {
+        if (item is not null && resolver is not null)
+        {
+            var loadTask = resolver(item, cancellationToken);
+            if (loadTask.IsCompletedSuccessfully)
+            {
+                _icon = loadTask.Result ?? fallbackIcon;
+                return;
+            }
+
+            _icon = fallbackIcon;
+            _ = AwaitLoadAsync(loadTask, cancellationToken);
+            return;
+        }
+
         _icon = fallbackIcon;
-        _ = LoadAsync(item, resolver, cancellationToken);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -81,23 +94,23 @@ internal sealed class LoggingItemImageViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task LoadAsync(
-        ItemCatalogEntry? item,
-        Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? resolver,
+    private async Task AwaitLoadAsync(
+        Task<IImage?> loadTask,
         CancellationToken cancellationToken)
     {
-        if (item is null || resolver is null)
-        {
-            return;
-        }
-
         try
         {
-            var image = await resolver(item, cancellationToken)
-                .ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !cancellationToken.IsCancellationRequested)
             {
-                Dispatcher.UIThread.Post(() => Icon = image);
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    Icon = image;
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => Icon = image);
+                }
             }
         }
         catch (OperationCanceledException) when (

@@ -87,7 +87,6 @@ internal sealed class GatheringRowViewModel : INotifyPropertyChanged
     {
         Entry = entry;
         Item = item;
-        _icon = fallbackIcon;
         _selectionChanged = selectionChanged;
         ItemName = item?.GetLocalizedName(cultureName)
                    ?? $"Item #{Entry.ItemIndex:N0}";
@@ -96,7 +95,21 @@ internal sealed class GatheringRowViewModel : INotifyPropertyChanged
             Entry.MapIndex,
             Entry.SourceClusterIndex,
             translate);
-        _ = LoadIconAsync(imageService, cancellationToken);
+        if (Item is not null)
+        {
+            var loadTask = imageService.GetAsync(Item, cancellationToken);
+            if (loadTask.IsCompletedSuccessfully)
+            {
+                _icon = loadTask.Result ?? fallbackIcon;
+                return;
+            }
+
+            _icon = fallbackIcon;
+            _ = AwaitIconAsync(loadTask, cancellationToken);
+            return;
+        }
+
+        _icon = fallbackIcon;
     }
 
     public GatheringEntry Entry { get; }
@@ -152,22 +165,23 @@ internal sealed class GatheringRowViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task LoadIconAsync(
-        LinuxItemImageService imageService,
+    private async Task AwaitIconAsync(
+        Task<IImage?> loadTask,
         CancellationToken cancellationToken)
     {
-        if (Item is null)
-        {
-            return;
-        }
-
         try
         {
-            var image = await imageService.GetAsync(Item, cancellationToken)
-                .ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !cancellationToken.IsCancellationRequested)
             {
-                Dispatcher.UIThread.Post(() => Icon = image);
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    Icon = image;
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => Icon = image);
+                }
             }
         }
         catch (OperationCanceledException) when (

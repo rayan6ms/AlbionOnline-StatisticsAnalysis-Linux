@@ -948,6 +948,35 @@ public sealed class TradeControlHeadlessTests
         }
     }
 
+    [AvaloniaTest]
+    public void TradeItemImageViewModel_ResolvesCachedIconsSynchronously_WithoutFlashingFallback()
+    {
+        var fallback = new Avalonia.Media.DrawingImage();
+        var cachedIcon = new Avalonia.Media.DrawingImage();
+        var item = FixtureCatalog.Entries[0];
+
+        var cachedVm = new TradeItemImageViewModel(
+            item,
+            fallback,
+            (_, _) => Task.FromResult<Avalonia.Media.IImage?>(cachedIcon),
+            CancellationToken.None);
+
+        // Must already hold the cached icon immediately (no trash/fallback icon frame)
+        cachedVm.Icon.Should().BeSameAs(cachedIcon);
+
+        var tcs = new TaskCompletionSource<Avalonia.Media.IImage?>();
+        var asyncVm = new TradeItemImageViewModel(
+            item,
+            fallback,
+            (_, _) => tcs.Task,
+            CancellationToken.None);
+
+        asyncVm.Icon.Should().BeSameAs(fallback);
+        tcs.SetResult(cachedIcon);
+        WaitUntil(() => ReferenceEquals(asyncVm.Icon, cachedIcon));
+        asyncVm.Icon.Should().BeSameAs(cachedIcon);
+    }
+
     private static TradePanelViewModel CreatePanel(
         string directory,
         string mode,

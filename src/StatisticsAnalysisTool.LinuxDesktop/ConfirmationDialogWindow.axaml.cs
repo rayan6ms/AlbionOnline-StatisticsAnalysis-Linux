@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
 
@@ -9,6 +10,7 @@ public partial class ConfirmationDialogWindow : Window
     public ConfirmationDialogWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
     }
 
     private void Yes_Click(object? sender, RoutedEventArgs e)

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
@@ -11,6 +12,7 @@ public partial class GameDataPreparationWindow : Window
     public GameDataPreparationWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
     }
 
     private async void SelectFolderButton_Click(

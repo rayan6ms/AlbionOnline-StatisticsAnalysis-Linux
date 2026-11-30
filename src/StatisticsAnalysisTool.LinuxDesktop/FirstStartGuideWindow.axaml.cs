@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
@@ -14,6 +15,7 @@ public partial class FirstStartGuideWindow : Window
     public FirstStartGuideWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
     }
 
     public event EventHandler? GuideCompleted;

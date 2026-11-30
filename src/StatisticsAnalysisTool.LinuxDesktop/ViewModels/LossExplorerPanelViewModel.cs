@@ -108,11 +108,21 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
             _ => (DefaultBadgeBorder, DefaultBadgeText)
         };
 
-        _icon = fallbackIcon;
         if (catalogEntry is not null && itemImageResolver is not null)
         {
-            _ = LoadIconAsync(catalogEntry, itemImageResolver, cancellationToken);
+            var loadTask = itemImageResolver(catalogEntry, cancellationToken);
+            if (loadTask.IsCompletedSuccessfully)
+            {
+                _icon = loadTask.Result ?? fallbackIcon;
+                return;
+            }
+
+            _icon = fallbackIcon;
+            _ = AwaitIconAsync(loadTask, cancellationToken);
+            return;
         }
+
+        _icon = fallbackIcon;
     }
 
     public string ItemUniqueName { get; }
@@ -146,14 +156,13 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
         private set => SetField(ref _icon, value);
     }
 
-    private async Task LoadIconAsync(
-        ItemCatalogEntry entry,
-        Func<ItemCatalogEntry, CancellationToken, Task<IImage?>> resolver,
+    private async Task AwaitIconAsync(
+        Task<IImage?> loadTask,
         CancellationToken cancellationToken)
     {
         try
         {
-            var image = await resolver(entry, cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !cancellationToken.IsCancellationRequested)
             {
                 if (Dispatcher.UIThread.CheckAccess())

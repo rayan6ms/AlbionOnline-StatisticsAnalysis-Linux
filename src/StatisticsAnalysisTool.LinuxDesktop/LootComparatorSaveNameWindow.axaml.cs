@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 
 namespace StatisticsAnalysisTool.LinuxDesktop;
 
@@ -11,6 +12,7 @@ public partial class LootComparatorSaveNameWindow : Window
     public LootComparatorSaveNameWindow()
     {
         InitializeComponent();
+        WindowChromeHelper.AttachRoundedChrome(this, WindowChromeBorder);
         Opened += (_, _) => SaveNameTextBox.Focus();
     }
 

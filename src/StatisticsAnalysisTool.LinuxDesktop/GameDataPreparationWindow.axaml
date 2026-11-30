@@ -26,7 +26,8 @@
       <Setter Property="BorderBrush" Value="#3498DB" />
     </Style>
   </Window.Styles>
-  <Border Background="#1E2126"
+  <Border x:Name="WindowChromeBorder"
+          Background="#1E2126"
           BorderBrush="#2280BF"
           BorderThickness="1"
           CornerRadius="10"

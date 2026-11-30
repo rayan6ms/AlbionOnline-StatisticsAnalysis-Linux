@@ -2204,12 +2204,16 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                          && AlbionServerDetectionStateMachine.IsKnown(detected)
                 ? detected
                 : ActiveDataServer;
-            await _tradeFeature.HandleSessionUpdateAsync(
+            var before = _tradeFeature.Current;
+            var applyResult = await _tradeFeature.HandleSessionUpdateAsync(
                     update,
                     server,
                     cancellationToken)
                 .ConfigureAwait(false);
-            await Dispatcher.UIThread.InvokeAsync(TradePanel.Refresh);
+            if (HasTradeStateChanged(before, applyResult))
+            {
+                await Dispatcher.UIThread.InvokeAsync(TradePanel.Refresh);
+            }
         }
         catch (OperationCanceledException) when (
             cancellationToken.IsCancellationRequested)
@@ -2269,12 +2273,16 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                          && AlbionServerDetectionStateMachine.IsKnown(detected)
                 ? detected
                 : ActiveDataServer;
-            await _tradeFeature.ApplySnapshotAsync(
+            var before = _tradeFeature.Current;
+            var applyResult = await _tradeFeature.ApplySnapshotAsync(
                     snapshot,
                     server,
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
-            await Dispatcher.UIThread.InvokeAsync(TradePanel.Refresh);
+            if (HasTradeStateChanged(before, applyResult))
+            {
+                await Dispatcher.UIThread.InvokeAsync(TradePanel.Refresh);
+            }
         }
         catch (OperationCanceledException) when (
             cancellationToken.IsCancellationRequested)
@@ -2285,6 +2293,25 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             System.Diagnostics.Debug.WriteLine(
                 $"Trade diagnostic snapshot failed: {ex}");
         }
+    }
+
+    private static bool HasTradeStateChanged(
+        TradeFeatureSnapshot before,
+        TradeFeatureApplyResult applyResult)
+    {
+        var after = applyResult.Snapshot;
+        return applyResult.AcceptedRecords.Count > 0
+               || applyResult.PersistenceAttempted
+               || applyResult.ShouldShowEncryptedDataNotice
+               || after.ActiveServer != before.ActiveServer
+               || after.TrackingStatus != before.TrackingStatus
+               || after.LoadStatus != before.LoadStatus
+               || after.SaveStatus != before.SaveStatus
+               || after.Session.Records.Count != before.Session.Records.Count
+               || after.Session.PersistenceActivitySequence != before.Session.PersistenceActivitySequence
+               || after.UpdatedAt.Date != before.UpdatedAt.Date
+               || after.HasSequenceGap != before.HasSequenceGap
+               || !string.Equals(after.ErrorMessage, before.ErrorMessage, StringComparison.Ordinal);
     }
 
     private async Task RefreshFallbackLoopAsync(CancellationToken cancellationToken)
