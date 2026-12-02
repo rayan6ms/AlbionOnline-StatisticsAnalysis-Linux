@@ -156,7 +156,7 @@ internal sealed record FooterVersionInfo(
         {
             return new FooterVersionInfo(
                 parsed.BaseVersion,
-                $"v{LinuxReleaseVersion.FormatBaseVersion(parsed.BaseVersion)}",
+                parsed.DisplayTag,
                 parsed.LinuxRevision);
         }
 

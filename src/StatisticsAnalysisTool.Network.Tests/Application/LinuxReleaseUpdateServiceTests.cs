@@ -105,8 +105,9 @@ public sealed class LinuxReleaseUpdateServiceTests
     [TestCase("9.3.11", "v9.3.11")]
     [TestCase("9.3.11+02e6801b", "v9.3.11")]
     [TestCase("v10.0.1", "v10.0.1")]
-    [TestCase("10.0.6-linux.4", "v10.0.6")]
-    public void FooterVersion_Parse_UsesWindowsDisplayShape(
+    [TestCase("10.0.6-linux.4", "v10.0.6-linux.4")]
+    [TestCase("10.0.6-linux.10+abcdef", "v10.0.6-linux.10")]
+    public void FooterVersion_Parse_IncludesLinuxRevisionWhenPresent(
         string informationalVersion,
         string expected)
     {
@@ -122,6 +123,7 @@ public sealed class LinuxReleaseUpdateServiceTests
 
         version.Version.Should().Be(new Version(10, 0, 6));
         version.LinuxRevision.Should().Be(4);
+        version.DisplayText.Should().Be("v10.0.6-linux.4");
         version.FullDisplayTag.Should().Be("v10.0.6-linux.4");
     }
 
