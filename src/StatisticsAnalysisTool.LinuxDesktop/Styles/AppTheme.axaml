@@ -93,6 +93,7 @@
     <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.3" Color="#FFFA494C" />
     <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.4" Color="#FFD03639" />
     <SolidColorBrush x:Key="SolidColorBrush.Accent.Red.5" Color="#FFA12427" />
+    <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.0" Color="#FFF6C96A" />
     <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.1" Color="#FFF2B83B" />
     <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.2" Color="#FFE0A324" />
     <SolidColorBrush x:Key="SolidColorBrush.Accent.Yellow.3" Color="#FFC68B16" />

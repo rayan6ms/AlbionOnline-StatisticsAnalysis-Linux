@@ -3,177 +3,397 @@
              x:Class="StatisticsAnalysisTool.LinuxDesktop.DungeonControl"
              Background="Transparent">
   <UserControl.Resources>
-    <DataTemplate x:Key="DungeonPoiTemplate">
-      <Grid Width="18" Height="20">
-        <Image Source="{Binding PrimaryIcon}" IsVisible="{Binding PrimaryIcon, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="{Binding BossIcon}" IsVisible="{Binding IsBossChest}" Margin="0,-10,0,0" Opacity="0.85" ToolTip.Tip="{Binding BossToolTip}" Stretch="Uniform" />
-        <Image Source="{Binding BookIcon}" IsVisible="{Binding IsBookChest}" Margin="0,-10,0,0" Opacity="0.85" ToolTip.Tip="{Binding BookToolTip}" Stretch="Uniform" />
-      </Grid>
-    </DataTemplate>
-    <DataTemplate x:Key="DungeonLootItemTemplate">
-      <Grid Width="35" Height="35">
-        <Image Source="{Binding Icon}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stretch="Fill" />
-      </Grid>
-    </DataTemplate>
     <DataTemplate x:Key="DungeonCheckPointTemplate">
       <Grid Width="18" Height="20">
         <Image Source="{Binding CheckpointIcon}" Opacity="{Binding Opacity}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
       </Grid>
     </DataTemplate>
-    <DataTemplate x:Key="DungeonHistoryTemplate">
-      <Border Name="DungeonHistoryRow"
-              BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
-              BorderThickness="0,0,0,1">
-        <Grid RowDefinitions="96,Auto" Background="{Binding ActivityBrush}">
-          <Image Grid.Row="0" Source="{Binding FactionBannerImage}" Width="500" Height="100" HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="{Binding FactionBannerOpacity}" Stretch="UniformToFill" />
-          <Grid Grid.Row="0" ColumnDefinitions="5,40,*">
-            <Border Grid.Column="0" Width="5" Background="{Binding ModeBrush}" ToolTip.Tip="{Binding ModeToolTip}" />
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
-              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/mists_dungeon.png" Width="32" Height="28" Margin="3,0" IsVisible="{Binding HasMistsDungeonImage}" Stretch="Uniform" />
-              <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/abyssal_depths.png" Width="32" Height="28" Margin="3,0" IsVisible="{Binding HasAbyssalDepthsImage}" Stretch="Uniform" />
-              <Grid Width="34" Height="34" IsVisible="{Binding HasMistsRarityImage}">
-                <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_common.png" IsVisible="{Binding IsMistsCommonRarity}" Stretch="Uniform" />
-                <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_uncommon.png" IsVisible="{Binding IsMistsUncommonRarity}" Stretch="Uniform" />
-                <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_rare.png" IsVisible="{Binding IsMistsRareRarity}" Stretch="Uniform" />
-                <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_epic.png" IsVisible="{Binding IsMistsEpicRarity}" Stretch="Uniform" />
-                <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_legendary.png" IsVisible="{Binding IsMistsLegendaryRarity}" Stretch="Uniform" />
-              </Grid>
-              <Image Source="{Binding LevelImage}" Width="38" Height="46" Margin="0,-10" IsVisible="{Binding HasLevelImage}" Stretch="Uniform" />
-              <TextBlock Width="40" Text="{Binding DisplayTierLevel}" IsVisible="{Binding ShowTierLevel}" Foreground="{Binding DisplayTierLevelBrush}" FontWeight="ExtraBold" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+    <DataTemplate x:Key="DungeonRunMetricTemplate">
+      <Grid Height="21" Margin="0,0,0,1" ColumnDefinitions="22,*,62,77">
+        <Image Grid.Column="0"
+               Source="{Binding Icon}"
+               Width="15"
+               Height="15"
+               Margin="0,0,7,0"
+               VerticalAlignment="Center"
+               Stretch="Uniform"
+               IsVisible="{Binding HasIcon}" />
+        <TextBlock Grid.Column="1"
+                   Text="{Binding Label}"
+                   FontSize="12"
+                   VerticalAlignment="Center"
+                   Foreground="{DynamicResource SolidColorBrush.Text.3}"
+                   TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="2"
+                   Text="{Binding ValueText}"
+                   Margin="5,0,0,0"
+                   FontSize="12"
+                   FontWeight="SemiBold"
+                   TextAlignment="Right"
+                   VerticalAlignment="Center"
+                   Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+        <TextBlock Grid.Column="3"
+                   Text="{Binding ValuePerHourText}"
+                   Margin="5,0,0,0"
+                   FontSize="12"
+                   TextAlignment="Right"
+                   VerticalAlignment="Center"
+                   Foreground="{DynamicResource SolidColorBrush.Text.4}"
+                   IsVisible="{Binding ShowValuePerHour}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DungeonRunChestItemTemplate">
+      <Grid Width="44" Height="44" Margin="0" ToolTip.Tip="{Binding Name}">
+        <Image Margin="1" Source="{Binding Icon}" Stretch="Uniform" />
+        <Border HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,4,5"
+                Padding="2,0"
+                Background="{DynamicResource SolidColorBrush.Background.1}"
+                CornerRadius="2">
+          <TextBlock Text="{Binding QuantityText}"
+                     FontSize="12"
+                     Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+        </Border>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DungeonRunChestTemplate">
+      <Border Name="DungeonLootGroupCard"
+              Width="250"
+              MinHeight="100"
+              Margin="0,0,7,7"
+              Padding="8"
+              Background="{DynamicResource SolidColorBrush.Background.3}"
+              BorderBrush="{Binding CardBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="4">
+        <StackPanel>
+          <Grid ColumnDefinitions="42,*">
+            <Image Grid.Column="0"
+                   Source="{Binding LootGroupIcon}"
+                   Width="40"
+                   Height="40"
+                   VerticalAlignment="Top"
+                   Stretch="Uniform"
+                   RenderOptions.BitmapInterpolationMode="None" />
+            <StackPanel Grid.Column="1" Margin="5,0,0,0">
+              <Border Padding="5,2"
+                      HorizontalAlignment="Left"
+                      Background="{DynamicResource SolidColorBrush.Background.1}"
+                      BorderBrush="{Binding BadgeBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="2">
+                <TextBlock Text="{Binding BadgeText}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{Binding BadgeForegroundBrush}" />
+              </Border>
+              <StackPanel Margin="1,4,0,0" Orientation="Horizontal">
+                <TextBlock Text="{Binding TotalValueLabel}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SolidColorBrush.Text.4}" />
+                <TextBlock Margin="5,0,0,0"
+                           Text="{Binding TotalValueText}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+              </StackPanel>
             </StackPanel>
-
-            <Grid Grid.Column="2" Height="96">
-              <ItemsControl Width="210" Height="20" ZIndex="10" HorizontalAlignment="Left" VerticalAlignment="Bottom" ItemsSource="{Binding HistoryPointsOfInterest}" ItemTemplate="{StaticResource DungeonPoiTemplate}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-              <ItemsControl Width="210" Height="22" ZIndex="10" HorizontalAlignment="Left" VerticalAlignment="Bottom" ItemsSource="{Binding CheckPoints}" ItemTemplate="{StaticResource DungeonCheckPointTemplate}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-              <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top">
-                <StackPanel Orientation="Horizontal">
-                  <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowFloorCount}">
-                    <TextBlock Width="18" Height="18" Text="&#xF6D9;" Foreground="#E8EEF5" FontFamily="{DynamicResource FontAwesomeSolid}" FontSize="16" TextAlignment="Center" ToolTip.Tip="{Binding Translations.NumberOfDungeonFloors}" />
-                    <Label Width="22" Padding="8,6,0,0" VerticalAlignment="Center" Content="{Binding NumberOfFloors}" />
-                  </StackPanel>
-                  <TextBlock Width="18" Height="24" Text="&#xF017;" Foreground="#E8EEF5" FontFamily="{DynamicResource FontAwesomeRegular}" FontSize="16" TextAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding Translations.RunTime}" />
-                  <Label Width="60" Height="24" Content="{Binding RunTime}" />
-                </StackPanel>
-                <Grid Width="18" Height="18" Margin="0,0,10,0" HorizontalAlignment="Right">
-                  <CheckBox IsChecked="{Binding IsSelected}" ToolTip.Tip="{Binding Translations.SelectToDelete}" />
-                </Grid>
-              </StackPanel>
-
-              <StackPanel>
-                <StackPanel Orientation="Horizontal" Height="24">
-                  <Label Width="180" Content="{Binding EnteredAt}" Foreground="#E8EEF5" VerticalAlignment="Center" />
-                  <Image Source="{Binding HistoryClusterIconImage}" Width="20" Height="20" VerticalAlignment="Center" ToolTip.Tip="{Binding Translations.ClusterType}" />
-                  <Label Content="{Binding HistoryLocationName}" Foreground="{Binding HistoryLocationBrush}" VerticalAlignment="Center" />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal">
-                  <StackPanel Width="180" Margin="0,2">
-                    <DockPanel Height="16">
-                      <Grid Width="20" Margin="0,0,2,0" ToolTip.Tip="{Binding Translations.Fame}">
-                        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png" />
-                      </Grid>
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Fame}" Foreground="#E8EEF5" />
-                        <TextBlock Text="/" Margin="2,0" Foreground="#3AA6E8" FontWeight="Bold" />
-                        <TextBlock Text="{Binding FamePerHour}" Foreground="#E8EEF5" />
-                      </StackPanel>
-                    </DockPanel>
-                    <DockPanel Height="16">
-                      <Grid Width="20" Margin="0,0,2,0" ToolTip.Tip="{Binding Translations.ReSpec}">
-                        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/respec.png" />
-                      </Grid>
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding ReSpec}" Foreground="#E8EEF5" />
-                        <TextBlock Text="/" Margin="2,0" Foreground="#3AA6E8" FontWeight="Bold" />
-                        <TextBlock Text="{Binding ReSpecPerHour}" Foreground="#E8EEF5" />
-                      </StackPanel>
-                    </DockPanel>
-                    <DockPanel Height="16">
-                      <Grid Width="20" Margin="0,0,2,0" ToolTip.Tip="{Binding Translations.Silver}">
-                        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png" />
-                      </Grid>
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding Silver}" Foreground="#E8EEF5" />
-                        <TextBlock Text="/" Margin="2,0" Foreground="#3AA6E8" FontWeight="Bold" />
-                        <TextBlock Text="{Binding SilverPerHour}" Foreground="#E8EEF5" />
-                      </StackPanel>
-                    </DockPanel>
-                  </StackPanel>
-
-                  <StackPanel Width="{Binding SecondaryMetricsWidth}" Margin="0,2">
-                    <StackPanel IsVisible="{Binding ShowMightFavor}">
-                      <DockPanel Height="16">
-                        <Grid Width="20" Margin="0,0,2,0" ToolTip.Tip="{Binding Translations.Might}">
-                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/might.png" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal">
-                          <TextBlock Text="{Binding Might}" Foreground="#E8EEF5" />
-                          <TextBlock Text="/" Margin="2,0" Foreground="#3AA6E8" FontWeight="Bold" />
-                          <TextBlock Text="{Binding MightPerHour}" Foreground="#E8EEF5" />
-                        </StackPanel>
-                      </DockPanel>
-                      <DockPanel Height="16">
-                        <Grid Width="20" Margin="0,0,2,0" ToolTip.Tip="{Binding Translations.Favor}">
-                          <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/favor.png" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal">
-                          <TextBlock Text="{Binding Favor}" Foreground="#E8EEF5" />
-                          <TextBlock Text="/" Margin="2,0" Foreground="#3AA6E8" FontWeight="Bold" />
-                          <TextBlock Text="{Binding FavorPerHour}" Foreground="#E8EEF5" />
-                        </StackPanel>
-                      </DockPanel>
-                    </StackPanel>
-                    <DockPanel Height="16" IsVisible="{Binding ShowBrecilienStanding}">
-                      <Grid Width="20" Margin="0,0,2,0" ToolTip.Tip="{Binding Translations.Favor}">
-                        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/brecilien_standing_coin.png" />
-                      </Grid>
-                      <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding BrecilienStanding}" Foreground="#E8EEF5" />
-                        <TextBlock Text="/" Margin="2,0" Foreground="#3AA6E8" FontWeight="Bold" />
-                        <TextBlock Text="{Binding BrecilienStandingPerHour}" Foreground="#E8EEF5" />
-                      </StackPanel>
-                    </DockPanel>
-                  </StackPanel>
-
-                  <StackPanel Margin="0,2">
-                    <StackPanel Orientation="Horizontal" Height="20">
-                      <Button Width="20" Height="20" Margin="0,0,2,0" Padding="0" Background="Transparent" BorderThickness="0" Command="{Binding ToggleLootCommand}" ToolTip.Tip="{Binding Translations.TotalLootedValue}">
-                        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/static_chest.png" />
-                      </Button>
-                      <TextBlock Text="{Binding TotalValue}" Foreground="#E8EEF5" TextAlignment="Right" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Height="30" Margin="-6,-2,0,0" IsVisible="{Binding ShowMostValuableLoot}">
-                      <Image Source="{Binding MostValuableLoot.Icon}" Height="34" ToolTip.Tip="{Binding Translations.MostValuableLoot}" />
-                      <StackPanel Width="200" Height="32">
-                        <TextBlock Text="{Binding MostValuableLoot.Name}" Foreground="#E8EEF5" />
-                        <TextBlock Text="{Binding MostValuableLoot.Value}" Foreground="#3AA6E8" />
-                      </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Height="20" IsVisible="{Binding ShowKill}">
-                      <Image Source="{Binding KillIconImage}" Height="18" Margin="0,2,5,0" />
-                      <TextBlock Text="{Binding DiedName}" Foreground="#FC6163" Margin="2,2,2,0" />
-                      <TextBlock Text="{Binding Translations.KilledBy}" Foreground="#E8EEF5" Margin="2,2,2,0" IsVisible="{Binding ShowKilledBy}" />
-                      <TextBlock Text="{Binding KilledBy}" Foreground="#3AA6E8" Margin="2,2,2,0" />
-                    </StackPanel>
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-            </Grid>
           </Grid>
 
-          <StackPanel Name="DungeonLootDrawer" Grid.Row="1" MinHeight="35" Margin="0,1,0,0" HorizontalAlignment="Left" IsVisible="{Binding IsLootVisible}">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding Loot}" ItemTemplate="{StaticResource DungeonLootItemTemplate}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-            </ScrollViewer>
+          <Grid Margin="0,4,0,8"
+                ColumnDefinitions="40,*"
+                IsVisible="{Binding HasMostValuableItem}">
+            <Image Grid.Column="0"
+                   Height="40"
+                   Width="40"
+                   Margin="0"
+                   Source="{Binding MostValuableItem.Icon}"
+                   Stretch="Uniform" />
+            <StackPanel Grid.Column="1" Margin="5,1,0,0">
+              <TextBlock Text="{Binding MostValuableItem.Name}"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                         TextTrimming="CharacterEllipsis" />
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding MostValuableItem.ShortValue}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SolidColorBrush.Text.3}" />
+                <TextBlock Margin="5,0,0,0"
+                           Text="{Binding MostValuableItem.QuantityText}"
+                           FontSize="12"
+                           Foreground="{DynamicResource SolidColorBrush.Text.4}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <ItemsControl Name="DungeonChestAdditionalItems"
+                        ItemsSource="{Binding DisplayedAdditionalItems}"
+                        ItemTemplate="{StaticResource DungeonRunChestItemTemplate}"
+                        IsVisible="{Binding ShowAdditionalItems}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+
+          <Button Name="DungeonChestItemsToggle"
+                  Classes="DungeonRunLinkButton"
+                  Margin="0"
+                  Padding="5,2"
+                  HorizontalAlignment="Left"
+                  Command="{Binding ToggleAdditionalItemsCommand}"
+                  IsVisible="{Binding ShowAdditionalItemsToggle}">
+            <TextBlock Text="{Binding AdditionalItemsToggleText}" FontSize="12" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DungeonRunCombatEventTemplate">
+      <Border MinWidth="100"
+              MinHeight="40"
+              Margin="0,0,5,5"
+              Padding="5"
+              Background="{DynamicResource SolidColorBrush.Background.3}"
+              BorderBrush="{Binding BorderBrush}"
+              BorderThickness="1"
+              CornerRadius="3">
+        <Grid ColumnDefinitions="32,*">
+          <Image Grid.Column="0"
+                 Source="{Binding Icon}"
+                 Width="32"
+                 Height="32"
+                 VerticalAlignment="Top"
+                 Stretch="Uniform" />
+          <StackPanel Grid.Column="1" Margin="4,0,0,0">
+            <TextBlock Text="{Binding DiedName}"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                       TextTrimming="CharacterEllipsis" />
+            <WrapPanel IsVisible="{Binding ShowKilledBy}">
+              <TextBlock Text="{Binding KilledByLabel}"
+                         FontSize="12"
+                         Foreground="{DynamicResource SolidColorBrush.Text.4}" />
+              <TextBlock Margin="5,0,0,0"
+                         Text="{Binding KilledBy}"
+                         FontSize="12"
+                         Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}"
+                         TextTrimming="CharacterEllipsis" />
+            </WrapPanel>
           </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DungeonHistoryTemplate">
+      <Border Name="DungeonHistoryRow"
+              Margin="4,0,4,7"
+              Padding="0"
+              Background="{DynamicResource SolidColorBrush.Background.2}"
+              BorderBrush="{Binding CardBorderBrush}"
+              BorderThickness="{Binding CardBorderThickness}"
+              CornerRadius="4"
+              ClipToBounds="True">
+        <Grid Name="DungeonHistoryCardGrid" MinHeight="100">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" MinWidth="180" />
+            <ColumnDefinition Width="100" />
+          </Grid.ColumnDefinitions>
+
+          <!-- Column 0: Faction Banner (confined strictly to Column 0) + Content Identity -->
+          <Border Name="DungeonFactionBanner"
+                  Grid.Column="0"
+                  IsHitTestVisible="False"
+                  Background="{Binding FactionBannerBrush}" />
+
+          <Grid Grid.Column="0" Margin="10,10" ColumnDefinitions="50,*">
+            <Image Grid.Column="0"
+                   Source="{Binding ContentIconImage}"
+                   Width="48"
+                   Height="48"
+                   VerticalAlignment="Top"
+                   Stretch="Uniform" />
+            <StackPanel Grid.Column="1" Margin="4,0,0,0">
+              <TextBlock Text="{Binding EnteredAtShort}"
+                         FontSize="9.5"
+                         Foreground="{DynamicResource SolidColorBrush.Text.4}" />
+              <TextBlock Margin="0,3,0,0"
+                         Text="{Binding ContentDisplayName}"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                         TextWrapping="Wrap" />
+              <StackPanel Margin="0,3,0,0"
+                          Orientation="Horizontal"
+                          IsVisible="{Binding ShowMapName}">
+                <Image Source="{Binding ModernClusterIconImage}"
+                       Width="20"
+                       Height="20"
+                       VerticalAlignment="Center"
+                       ToolTip.Tip="{Binding Translations.ClusterType}" />
+                <TextBlock Margin="5,1,0,0"
+                           Text="{Binding MapName}"
+                           FontSize="10.5"
+                           Foreground="{DynamicResource SolidColorBrush.Text.3}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+              <WrapPanel>
+                <Border Classes="DungeonRunBadge"
+                        BorderBrush="{Binding TierBadgeBrush}"
+                        IsVisible="{Binding ShowTierBadge}">
+                  <TextBlock Text="{Binding TierDisplayText}"
+                             FontSize="10.5"
+                             FontWeight="SemiBold"
+                             Foreground="{Binding TierBadgeBrush}" />
+                </Border>
+                <Border Classes="DungeonRunBadge"
+                        BorderBrush="{Binding EnchantmentBadgeBrush}"
+                        IsVisible="{Binding ShowEnchantmentBadge}">
+                  <TextBlock Text="{Binding EnchantmentDisplayText}"
+                             FontSize="10.5"
+                             FontWeight="SemiBold"
+                             Foreground="{Binding EnchantmentBadgeBrush}" />
+                </Border>
+                <Border Classes="DungeonRunBadge"
+                        BorderBrush="{DynamicResource SolidColorBrush.Accent.Blue.2}"
+                        IsVisible="{Binding ShowMistsTypeBadge}">
+                  <TextBlock Text="{Binding MistsTypeDisplayText}"
+                             FontSize="10.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
+                </Border>
+              </WrapPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- Column 1: Performance Metrics -->
+          <Border Grid.Column="1" Classes="DungeonRunEntryDivider" Padding="10,8">
+            <ItemsControl ItemsSource="{Binding PerformanceMetrics}"
+                          ItemTemplate="{StaticResource DungeonRunMetricTemplate}" />
+          </Border>
+
+          <!-- Column 2: Loot Chests & Combat Events -->
+          <Border Grid.Column="2" Classes="DungeonRunEntryDivider" Padding="10,10,7,4">
+            <StackPanel>
+              <Grid IsVisible="{Binding ShowLootGroups}">
+                <ItemsControl ItemsSource="{Binding DisplayedLootGroups}"
+                              ItemTemplate="{StaticResource DungeonRunChestTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </Grid>
+              <Button Classes="DungeonRunMoreChestsButton"
+                      Margin="0,0,5,5"
+                      Padding="10,5"
+                      HorizontalAlignment="Left"
+                      Command="{Binding ToggleAdditionalChestsCommand}"
+                      IsVisible="{Binding ShowAdditionalChestsToggle}">
+                <StackPanel Orientation="Horizontal">
+                  <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/static_chest.png"
+                         Width="20"
+                         Height="20"
+                         Margin="5,0,5,0" />
+                  <TextBlock Text="{Binding AdditionalChestsToggleText}"
+                             VerticalAlignment="Center"
+                             Margin="0,0,5,0" />
+                </StackPanel>
+              </Button>
+              <StackPanel IsVisible="{Binding ShowCombatEvents}">
+                <ItemsControl ItemsSource="{Binding DisplayedCombatEvents}"
+                              ItemTemplate="{StaticResource DungeonRunCombatEventTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Button Classes="DungeonRunLinkButton"
+                        Margin="0,0,5,5"
+                        Padding="5,2"
+                        HorizontalAlignment="Left"
+                        Command="{Binding ToggleAdditionalCombatEventsCommand}"
+                        IsVisible="{Binding ShowAdditionalCombatEventsToggle}">
+                  <TextBlock Text="{Binding AdditionalCombatEventsToggleText}" FontSize="12" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Column 3: Selection, Party Size, Run Time, Floors & Checkpoints -->
+          <Border Grid.Column="3" Classes="DungeonRunEntryDivider" Padding="10">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+              <CheckBox Grid.Row="0"
+                        HorizontalAlignment="Right"
+                        IsChecked="{Binding IsSelected}"
+                        ToolTip.Tip="{Binding Translations.SelectToDelete}" />
+              <StackPanel Grid.Row="1" Margin="0,4,0,0" Orientation="Horizontal">
+                <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                           Text="&#xF0C0;"
+                           FontSize="15"
+                           Width="17"
+                           Height="17"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SolidColorBrush.Text.3}" />
+                <TextBlock Margin="7,0,0,0"
+                           Text="{Binding PartySize}"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+                <TextBlock Margin="5,1,0,0"
+                           Text="{Binding Translations.Players}"
+                           FontSize="9.5"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SolidColorBrush.Text.4}" />
+              </StackPanel>
+              <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+                <TextBlock FontFamily="{DynamicResource FontAwesomeRegular}"
+                           Text="&#xF017;"
+                           FontSize="15"
+                           Width="17"
+                           Height="17"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SolidColorBrush.Text.3}"
+                           ToolTip.Tip="{Binding Translations.RunTime}" />
+                <TextBlock Margin="7,0,0,0"
+                           Text="{Binding RunTime}"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SolidColorBrush.Text.1}" />
+              </StackPanel>
+              <WrapPanel Grid.Row="3" Margin="0,7,0,0">
+                <StackPanel Margin="0,0,8,0"
+                            Orientation="Horizontal"
+                            IsVisible="{Binding ShowFloorCount}">
+                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                             Text="&#xF6D9;"
+                             FontSize="15"
+                             Width="16"
+                             Height="16"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource SolidColorBrush.Text.3}"
+                             ToolTip.Tip="{Binding Translations.NumberOfDungeonFloors}" />
+                  <TextBlock Margin="5,0,0,0"
+                             Text="{Binding NumberOfFloors}"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource SolidColorBrush.Text.2}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding CheckPoints}"
+                              ItemTemplate="{StaticResource DungeonCheckPointTemplate}"
+                              IsVisible="{Binding HasCheckPoints}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </WrapPanel>
+            </Grid>
+          </Border>
         </Grid>
       </Border>
     </DataTemplate>
@@ -229,8 +449,48 @@
       <Setter Property="TextBlock.Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
       <Setter Property="TextBlock.FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Border.DungeonRunEntryDivider">
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Border.2}" />
+      <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+    <Style Selector="Border.DungeonRunBadge">
+      <Setter Property="Margin" Value="0,6,5,0" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.1}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <Style Selector="Button.DungeonRunLinkButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.2}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.DungeonRunLinkButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.1}" />
+    </Style>
+    <Style Selector="Button.DungeonRunLinkButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Accent.Blue.3}" />
+    </Style>
+    <Style Selector="Button.DungeonRunMoreChestsButton">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.3}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Border.2}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.2}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.DungeonRunMoreChestsButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Surface.Hover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Border.1}" />
+      <Setter Property="Foreground" Value="{DynamicResource SolidColorBrush.Text.1}" />
+    </Style>
     <Style Selector="ListBox.DungeonHistoryList">
-      <Setter Property="Padding" Value="0" />
+      <Setter Property="Padding" Value="0,7,0,0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
@@ -238,6 +498,9 @@
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="0" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.DungeonHistoryList ListBoxItem:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.DungeonHistoryList ListBoxItem:selected /template/ ContentPresenter">

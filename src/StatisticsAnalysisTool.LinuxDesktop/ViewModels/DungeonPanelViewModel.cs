@@ -221,6 +221,8 @@ internal sealed class DungeonLootItemViewModel : INotifyPropertyChanged
     public ItemCatalogEntry? Item { get; }
     public string Name { get; }
     public string Value { get; }
+    public string ShortValue => DungeonPanelViewModel.FormatMetric(Loot.EstimatedMarketValue);
+    public string QuantityText => $"x{Loot.Quantity}";
     public IImage? Icon
     {
         get => _icon;
@@ -264,12 +266,231 @@ internal sealed class DungeonLootItemViewModel : INotifyPropertyChanged
     }
 }
 
+internal sealed record DungeonRunMetricViewModel(
+    string Label,
+    string? IconUri,
+    string ValueText,
+    string ValuePerHourText,
+    bool ShowValuePerHour)
+{
+    public bool HasIcon => !string.IsNullOrWhiteSpace(IconUri);
+    public IImage? Icon => LinuxAssetBitmapCache.TryGetOrLoad(IconUri, decodeWidth: 32);
+}
+
+internal sealed record DungeonCombatEventViewModel(
+    DungeonSessionKillStatus Status,
+    string DiedName,
+    string KilledBy,
+    string KilledByLabel)
+{
+    private static readonly IBrush OpponentDeadBrush = new SolidColorBrush(Color.Parse("#35DB6C"));
+    private static readonly IBrush LocalPlayerDeadBrush = new SolidColorBrush(Color.Parse("#FA494C"));
+
+    public bool IsOpponentDead => Status == DungeonSessionKillStatus.OpponentDead;
+    public bool ShowKilledBy => !string.IsNullOrEmpty(KilledBy);
+    public string IconUri => IsOpponentDead
+        ? "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/skull_green.png"
+        : "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/skull_red.png";
+    public IImage? Icon => LinuxAssetBitmapCache.TryGetOrLoad(IconUri, decodeWidth: 64);
+    public IBrush BorderBrush => IsOpponentDead ? OpponentDeadBrush : LocalPlayerDeadBrush;
+}
+
+internal sealed class DungeonLootGroupViewModel : INotifyPropertyChanged
+{
+    private static readonly IBrush DefaultBorderBrush = new SolidColorBrush(Color.Parse("#242C33"));
+    private static readonly IBrush CommonBrush = new SolidColorBrush(Color.Parse("#6BFF91"));
+    private static readonly IBrush UncommonBrush = new SolidColorBrush(Color.Parse("#4FF0FD"));
+    private static readonly IBrush RareBrush = new SolidColorBrush(Color.Parse("#B866FE"));
+    private static readonly IBrush LegendaryBrush = new SolidColorBrush(Color.Parse("#F3DC59"));
+    private static readonly IBrush OtherLootBrush = new SolidColorBrush(Color.Parse("#F3F6F8"));
+    private static readonly IBrush UnopenedBadgeTextBrush = new SolidColorBrush(Color.Parse("#C8D1D9"));
+
+    private readonly DashboardTranslations _translations;
+    private readonly Action<bool, long, bool>? _expandedChanged;
+    private bool _isExpanded;
+
+    public DungeonLootGroupViewModel(
+        long sourceObjectId,
+        DungeonSessionTreasureRarity rarity,
+        DungeonSessionPointOfInterestType type,
+        bool isBossChest,
+        IReadOnlyList<DungeonLootItemViewModel> items,
+        DashboardTranslations translations,
+        bool isExpanded,
+        bool isOtherLoot = false,
+        bool isOpened = true,
+        Action<bool, long, bool>? expandedChanged = null)
+    {
+        SourceObjectId = sourceObjectId;
+        Rarity = rarity;
+        Type = type;
+        IsBossChest = isBossChest;
+        IsOtherLoot = isOtherLoot;
+        IsOpened = isOpened;
+        _translations = translations;
+        _expandedChanged = expandedChanged;
+        Items = items;
+        MostValuableItem = items.MaxBy(item => item.Loot.EstimatedMarketValueInternal);
+        AdditionalItems = MostValuableItem is null
+            ? []
+            : items.Where(item => !ReferenceEquals(item, MostValuableItem)).ToArray();
+        var totalValue = items.Sum(item => item.Loot.TotalEstimatedMarketValue);
+        TotalValue = totalValue;
+        TotalValueLabel = translations.TotalValue;
+        TotalValueText = DungeonPanelViewModel.FormatMetric(totalValue);
+        _isExpanded = isExpanded && AdditionalItems.Count > 0;
+        ToggleAdditionalItemsCommand = new DelegateCommand(ToggleAdditionalItems);
+    }
+
+    public static DungeonLootGroupViewModel CreateOtherLoot(
+        IReadOnlyList<DungeonLootItemViewModel> items,
+        DashboardTranslations translations,
+        bool isExpanded,
+        Action<bool, long, bool>? expandedChanged = null)
+    {
+        return new DungeonLootGroupViewModel(
+            0,
+            DungeonSessionTreasureRarity.Unknown,
+            DungeonSessionPointOfInterestType.Unknown,
+            false,
+            items,
+            translations,
+            isExpanded,
+            isOtherLoot: true,
+            isOpened: true,
+            expandedChanged: expandedChanged);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public long SourceObjectId { get; }
+    public DungeonSessionTreasureRarity Rarity { get; }
+    public DungeonSessionPointOfInterestType Type { get; }
+    public bool IsBossChest { get; }
+    public bool IsOtherLoot { get; }
+    public bool IsOpened { get; }
+    public IReadOnlyList<DungeonLootItemViewModel> Items { get; }
+    public DungeonLootItemViewModel? MostValuableItem { get; }
+    public IReadOnlyList<DungeonLootItemViewModel> AdditionalItems { get; }
+    public IReadOnlyList<DungeonLootItemViewModel> DisplayedAdditionalItems =>
+        IsExpanded ? AdditionalItems : [];
+    public double TotalValue { get; }
+    public string TotalValueLabel { get; }
+    public string TotalValueText { get; }
+    public bool HasMostValuableItem => MostValuableItem is not null;
+    public bool ShowAdditionalItems => IsExpanded && AdditionalItems.Count > 0;
+    public bool ShowAdditionalItemsToggle => AdditionalItems.Count > 0;
+    public int HiddenItemCount => AdditionalItems.Count;
+    public ICommand ToggleAdditionalItemsCommand { get; }
+
+    public string BadgeText => IsOtherLoot
+        ? _translations.OtherLoot
+        : IsOpened
+            ? $"{RarityText} · {ChestTypeText}"
+            : ChestTypeText;
+
+    public string AdditionalItemsToggleText => IsExpanded
+        ? _translations.ShowFewerItems
+        : _translations.FormatMoreItems(HiddenItemCount);
+
+    public string LootGroupIconUri => IsOtherLoot
+        ? "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/bag.png"
+        : !IsOpened
+            ? "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/chest_gray.png"
+            : Rarity switch
+            {
+                DungeonSessionTreasureRarity.Common =>
+                    "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/chest_green.png",
+                DungeonSessionTreasureRarity.Uncommon =>
+                    "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/chest_blue.png",
+                DungeonSessionTreasureRarity.Rare =>
+                    "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/chest_purple.png",
+                DungeonSessionTreasureRarity.Legendary =>
+                    "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/chest_gold.png",
+                _ => "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/bag.png"
+            };
+
+    public IImage? LootGroupIcon => LinuxAssetBitmapCache.TryGetOrLoad(LootGroupIconUri, decodeWidth: 80);
+
+    public IBrush CardBorderBrush => Rarity switch
+    {
+        DungeonSessionTreasureRarity.Common => CommonBrush,
+        DungeonSessionTreasureRarity.Uncommon => UncommonBrush,
+        DungeonSessionTreasureRarity.Rare => RareBrush,
+        DungeonSessionTreasureRarity.Legendary => LegendaryBrush,
+        _ => DefaultBorderBrush
+    };
+
+    public IBrush BadgeBorderBrush => IsOtherLoot
+        ? OtherLootBrush
+        : CardBorderBrush;
+
+    public IBrush BadgeForegroundBrush => IsOtherLoot
+        ? OtherLootBrush
+        : Rarity is DungeonSessionTreasureRarity.Common
+            or DungeonSessionTreasureRarity.Uncommon
+            or DungeonSessionTreasureRarity.Rare
+            or DungeonSessionTreasureRarity.Legendary
+            ? CardBorderBrush
+            : UnopenedBadgeTextBrush;
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        private set
+        {
+            if (_isExpanded == value)
+            {
+                return;
+            }
+
+            _isExpanded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayedAdditionalItems)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowAdditionalItems)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AdditionalItemsToggleText)));
+            _expandedChanged?.Invoke(IsOtherLoot, SourceObjectId, value);
+        }
+    }
+
+    private string RarityText => Rarity switch
+    {
+        DungeonSessionTreasureRarity.Common => _translations.Standard,
+        DungeonSessionTreasureRarity.Uncommon => _translations.Uncommon,
+        DungeonSessionTreasureRarity.Rare => _translations.Rare,
+        DungeonSessionTreasureRarity.Legendary => _translations.Legendary,
+        DungeonSessionTreasureRarity.Unknown => _translations.Unknown,
+        _ => _translations.Standard
+    };
+
+    private string ChestTypeText => Type == DungeonSessionPointOfInterestType.BookChest
+        ? _translations.BookChest
+        : IsBossChest
+            ? _translations.BossChest
+            : _translations.NormalChest;
+
+    private void ToggleAdditionalItems()
+    {
+        if (AdditionalItems.Count > 0)
+        {
+            IsExpanded = !IsExpanded;
+        }
+    }
+}
+
 internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
 {
+    private const int AlwaysVisibleLootGroupCount = 3;
+    private const int AlwaysVisibleCombatEventCount = 5;
+    private static readonly ConcurrentDictionary<(string Uri, double Opacity), IBrush?> CachedBannerBrushes = new();
+
     private readonly Action<DungeonRunIdentity, bool> _selectionChanged;
     private readonly Action<DungeonRunIdentity, bool> _lootVisibilityChanged;
+    private readonly Action<DungeonRunIdentity, bool>? _additionalChestsVisibilityChanged;
+    private readonly Action<DungeonRunIdentity, bool>? _additionalCombatEventsVisibilityChanged;
     private bool _isSelected;
     private bool _isLootVisible;
+    private bool _areAdditionalChestsVisible;
+    private bool _areAdditionalCombatEventsVisible;
 
     public DungeonHistoryRunViewModel(
         DungeonSessionRunSnapshot run,
@@ -282,16 +503,27 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
         bool isSelected,
         bool isLootVisible,
         Action<DungeonRunIdentity, bool> selectionChanged,
-        Action<DungeonRunIdentity, bool> lootVisibilityChanged)
+        Action<DungeonRunIdentity, bool> lootVisibilityChanged,
+        CurrentDungeonRunRecord? v10Run = null,
+        bool areAdditionalChestsVisible = false,
+        bool areAdditionalCombatEventsVisible = false,
+        IReadOnlySet<(bool IsOtherLoot, long SourceObjectId)>? expandedLootGroups = null,
+        Action<DungeonRunIdentity, bool>? additionalChestsVisibilityChanged = null,
+        Action<DungeonRunIdentity, bool>? additionalCombatEventsVisibilityChanged = null,
+        Action<DungeonRunIdentity, bool, long, bool>? lootGroupExpandedChanged = null)
     {
         Run = run;
         Translations = translations;
         Identity = DungeonRunIdentity.From(run);
         _selectionChanged = selectionChanged;
         _lootVisibilityChanged = lootVisibilityChanged;
+        _additionalChestsVisibilityChanged = additionalChestsVisibilityChanged;
+        _additionalCombatEventsVisibilityChanged = additionalCombatEventsVisibilityChanged;
         _isSelected = isSelected;
         _isLootVisible = isLootVisible && run.Loot.Count > 0;
         ToggleLootCommand = new DelegateCommand(ToggleLoot);
+        ToggleAdditionalChestsCommand = new DelegateCommand(ToggleAdditionalChests);
+        ToggleAdditionalCombatEventsCommand = new DelegateCommand(ToggleAdditionalCombatEvents);
 
         FactionBannerUri = FactionBanner(run.Faction);
         FactionBannerOpacity = run.Faction == DungeonSessionFaction.Keeper
@@ -311,8 +543,12 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
         TierLevel = $"T{(run.Tier < 0 ? "?" : run.Tier)}{LevelText(run.Level)}";
         TierLevelBrush = GetCachedBrush(LevelColor(run.Level));
         EnteredAt = run.EnteredAt.UtcDateTime.ToString(translations.Culture);
+        EnteredAtShort = run.EnteredAt.UtcDateTime.ToString("g", translations.Culture);
         RunTime = TimeSpan.FromSeconds(Math.Max(0, run.TotalRunTimeInSeconds))
             .ToString(@"hh\:mm\:ss", translations.Culture);
+        PartySize = Math.Max(1, v10Run?.EffectivePartySize ?? 1);
+        MistsPortalType = v10Run?.MistsType ?? CurrentDungeonMistsType.Unknown;
+        DragonAreaPortalSize = v10Run?.DragonAreaPortalSize ?? CurrentDungeonDragonAreaPortalSize.Unknown;
         MapName = mapNameResolver(run.MainMapIndex);
         ClusterIconUri = ClusterIcon(run.ClusterType);
 
@@ -390,6 +626,35 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
             _ => "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/skull.png"
         };
         ShowKilledBy = !string.IsNullOrEmpty(run.KilledBy);
+
+        PerformanceMetrics = BuildPerformanceMetrics(run, v10Run, translations);
+        var (chestGroups, otherLootGroup) = BuildLootGroups(
+            run,
+            v10Run,
+            Loot,
+            translations,
+            itemResolver,
+            fallbackItemImage,
+            imageService,
+            cancellationToken,
+            isLootVisible,
+            expandedLootGroups,
+            lootGroupExpandedChanged is null
+                ? null
+                : (isOther, sourceId, expanded) =>
+                    lootGroupExpandedChanged(Identity, isOther, sourceId, expanded));
+        ChestLootGroups = chestGroups;
+        OtherLootGroup = otherLootGroup;
+        AllLootGroups = otherLootGroup.Items.Count > 0
+            ? chestGroups.Append(otherLootGroup).ToArray()
+            : chestGroups;
+        _areAdditionalChestsVisible =
+            (areAdditionalChestsVisible || isLootVisible)
+            && AllLootGroups.Count > AlwaysVisibleLootGroupCount;
+        CombatEvents = BuildCombatEvents(run, v10Run, translations);
+        _areAdditionalCombatEventsVisible =
+            areAdditionalCombatEventsVisible
+            && CombatEvents.Count > AlwaysVisibleCombatEventCount;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -397,15 +662,133 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
     public DashboardTranslations Translations { get; }
     public DungeonRunIdentity Identity { get; }
     public ICommand ToggleLootCommand { get; }
+    public ICommand ToggleAdditionalChestsCommand { get; }
+    public ICommand ToggleAdditionalCombatEventsCommand { get; }
     public string FactionBannerUri { get; }
     public IImage? FactionBannerImage => LinuxAssetBitmapCache.TryGetOrLoad(FactionBannerUri, decodeWidth: 500);
+    public IBrush? FactionBannerBrush => CachedBannerBrushes.GetOrAdd(
+        (FactionBannerUri, FactionBannerOpacity),
+        static key =>
+        {
+            var image = LinuxAssetBitmapCache.TryGetOrLoad(key.Uri, decodeWidth: 500);
+            return image is IImageBrushSource brushSource
+                ? new ImageBrush
+                {
+                    Source = brushSource,
+                    Stretch = Stretch.UniformToFill,
+                    AlignmentX = AlignmentX.Left,
+                    AlignmentY = AlignmentY.Center,
+                    Opacity = key.Opacity
+                }
+                : null;
+        });
     public IImage? LevelImage => LinuxAssetBitmapCache.TryGetOrLoad(LevelImageUri, decodeWidth: 64);
     public IImage? HistoryClusterIconImage => LinuxAssetBitmapCache.TryGetOrLoad(HistoryClusterIconUri, decodeWidth: 40);
     public IImage? KillIconImage => LinuxAssetBitmapCache.TryGetOrLoad(KillIconUri, decodeWidth: 36);
     public double FactionBannerOpacity { get; }
+    public bool IsActive => Run.Status == DungeonSessionRunStatus.Active;
+    public IBrush CardBorderBrush => IsActive
+        ? GetCachedBrush("#F6C96A")
+        : GetCachedBrush("#242C33");
+    public Thickness CardBorderThickness => IsActive
+        ? new Thickness(2)
+        : new Thickness(1);
     public IBrush ActivityBrush { get; }
     public IBrush ModeBrush { get; }
     public string ModeToolTip { get; }
+    public string ContentDisplayName => Run.Mode switch
+    {
+        DungeonSessionMode.Solo => Translations.SoloDungeon,
+        DungeonSessionMode.Standard => Translations.StandardDungeon,
+        DungeonSessionMode.Avalon => Translations.AvalonianDungeon,
+        DungeonSessionMode.HellGate => Translations.Hellgate,
+        DungeonSessionMode.Corrupted => Translations.CorruptedDungeon,
+        DungeonSessionMode.Expedition => Translations.Expedition,
+        DungeonSessionMode.Mists => Translations.Mists,
+        DungeonSessionMode.MistsDungeon => Translations.MistsDungeon,
+        DungeonSessionMode.AbyssalDepths => Translations.AbyssalDepths,
+        _ => Translations.Unknown
+    };
+    public string ContentIconUri => Run.Mode switch
+    {
+        DungeonSessionMode.Solo =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/MiniMapMarker/solo_dungeon.png",
+        DungeonSessionMode.Standard =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/MiniMapMarker/group_dungeon.png",
+        DungeonSessionMode.Avalon =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/MiniMapMarker/raid_dungeon.png",
+        DungeonSessionMode.Mists => Run.MistsRarity switch
+        {
+            DungeonSessionMistsRarity.Uncommon =>
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_uncommon.png",
+            DungeonSessionMistsRarity.Rare =>
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_rare.png",
+            DungeonSessionMistsRarity.Epic =>
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_epic.png",
+            DungeonSessionMistsRarity.Legendary =>
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_legendary.png",
+            _ => "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_common.png"
+        },
+        DungeonSessionMode.MistsDungeon =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/mists_dungeon.png",
+        DungeonSessionMode.HellGate =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/hellgate.png",
+        DungeonSessionMode.Corrupted =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/corrupted_dungeon.png",
+        DungeonSessionMode.AbyssalDepths =>
+            "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/abyssal_depths.png",
+        _ => "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/dungeon.png"
+    };
+    public IImage? ContentIconImage => LinuxAssetBitmapCache.TryGetOrLoad(ContentIconUri, decodeWidth: 96);
+    public string EnteredAtShort { get; }
+    public int PartySize { get; }
+    public CurrentDungeonMistsType MistsPortalType { get; }
+    public CurrentDungeonDragonAreaPortalSize DragonAreaPortalSize { get; }
+    public bool ShowMapName => !string.IsNullOrWhiteSpace(MapName);
+    public string ModernClusterIconUri => IsAbyssalDepths
+        ? "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/map_orange_icon.png"
+        : ClusterIconUri;
+    public IImage? ModernClusterIconImage => LinuxAssetBitmapCache.TryGetOrLoad(ModernClusterIconUri, decodeWidth: 40);
+    public bool ShowTierBadge => Run.Tier is >= 1 and <= 8;
+    public string TierDisplayText => ShowTierBadge ? $"T{Run.Tier}" : string.Empty;
+    public IBrush TierBadgeBrush => GetCachedBrush(TierColor(Run.Tier));
+    public bool ShowEnchantmentBadge => IsRandomDungeon && Run.Level >= 0;
+    public string EnchantmentDisplayText => ShowEnchantmentBadge ? $".{Run.Level}" : string.Empty;
+    public IBrush EnchantmentBadgeBrush => GetCachedBrush(ModernLevelColor(Run.Level));
+    public bool ShowMistsTypeBadge => IsMists
+        && MistsPortalType is CurrentDungeonMistsType.Solo or CurrentDungeonMistsType.Duo;
+    public string MistsTypeDisplayText => MistsPortalType switch
+    {
+        CurrentDungeonMistsType.Solo => Translations.Solo,
+        CurrentDungeonMistsType.Duo => Translations.Duo,
+        _ => string.Empty
+    };
+    public bool HasCheckPoints => CheckPoints.Count > 0;
+    public IReadOnlyList<DungeonRunMetricViewModel> PerformanceMetrics { get; }
+    public IReadOnlyList<DungeonLootGroupViewModel> ChestLootGroups { get; }
+    public DungeonLootGroupViewModel OtherLootGroup { get; }
+    public IReadOnlyList<DungeonLootGroupViewModel> AllLootGroups { get; }
+    public IReadOnlyList<DungeonLootGroupViewModel> DisplayedLootGroups =>
+        AreAdditionalChestsVisible
+            ? AllLootGroups
+            : AllLootGroups.Take(AlwaysVisibleLootGroupCount).ToArray();
+    public bool ShowLootGroups => AllLootGroups.Count > 0;
+    public int HiddenChestCount => Math.Max(0, AllLootGroups.Count - AlwaysVisibleLootGroupCount);
+    public bool ShowAdditionalChestsToggle => HiddenChestCount > 0;
+    public string AdditionalChestsToggleText => AreAdditionalChestsVisible
+        ? Translations.ShowFewerChests
+        : Translations.FormatMoreChests(HiddenChestCount);
+    public IReadOnlyList<DungeonCombatEventViewModel> CombatEvents { get; }
+    public IReadOnlyList<DungeonCombatEventViewModel> DisplayedCombatEvents =>
+        AreAdditionalCombatEventsVisible
+            ? CombatEvents
+            : CombatEvents.Take(AlwaysVisibleCombatEventCount).ToArray();
+    public bool ShowCombatEvents => CombatEvents.Count > 0;
+    public int HiddenCombatEventCount => Math.Max(0, CombatEvents.Count - AlwaysVisibleCombatEventCount);
+    public bool ShowAdditionalCombatEventsToggle => HiddenCombatEventCount > 0;
+    public string AdditionalCombatEventsToggleText => AreAdditionalCombatEventsVisible
+        ? Translations.ShowFewerCombatEvents
+        : Translations.FormatMoreCombatEvents(HiddenCombatEventCount);
     public bool IsRandomDungeon =>
         Run.MapType == DungeonSessionMapType.RandomDungeon
         && Run.Mode is (DungeonSessionMode.Solo
@@ -551,6 +934,42 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool AreAdditionalChestsVisible
+    {
+        get => _areAdditionalChestsVisible;
+        private set
+        {
+            if (_areAdditionalChestsVisible == value)
+            {
+                return;
+            }
+
+            _areAdditionalChestsVisible = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreAdditionalChestsVisible)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayedLootGroups)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AdditionalChestsToggleText)));
+            _additionalChestsVisibilityChanged?.Invoke(Identity, value);
+        }
+    }
+
+    public bool AreAdditionalCombatEventsVisible
+    {
+        get => _areAdditionalCombatEventsVisible;
+        private set
+        {
+            if (_areAdditionalCombatEventsVisible == value)
+            {
+                return;
+            }
+
+            _areAdditionalCombatEventsVisible = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AreAdditionalCombatEventsVisible)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayedCombatEvents)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AdditionalCombatEventsToggleText)));
+            _additionalCombatEventsVisibilityChanged?.Invoke(Identity, value);
+        }
+    }
+
     private void ToggleLoot()
     {
         if (HasLoot)
@@ -558,6 +977,362 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
             IsLootVisible = !IsLootVisible;
         }
     }
+
+    private void ToggleAdditionalChests()
+    {
+        if (HiddenChestCount > 0)
+        {
+            AreAdditionalChestsVisible = !AreAdditionalChestsVisible;
+        }
+    }
+
+    private void ToggleAdditionalCombatEvents()
+    {
+        if (HiddenCombatEventCount > 0)
+        {
+            AreAdditionalCombatEventsVisible = !AreAdditionalCombatEventsVisible;
+        }
+    }
+
+    private static IReadOnlyList<DungeonRunMetricViewModel> BuildPerformanceMetrics(
+        DungeonSessionRunSnapshot run,
+        CurrentDungeonRunRecord? v10Run,
+        DashboardTranslations translations)
+    {
+        var durationSeconds = Math.Max(0, run.TotalRunTimeInSeconds);
+        var totalValue = run.Values.Silver + run.TotalLootValue;
+        List<DungeonRunMetricViewModel> metrics =
+        [
+            CreateRunMetric(
+                translations.Fame,
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png",
+                run.Values.Fame,
+                durationSeconds,
+                translations.HourAbbreviation),
+            CreateRunMetric(
+                translations.ReSpec,
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Resources/respec.png",
+                run.Values.ReSpec,
+                durationSeconds,
+                translations.HourAbbreviation),
+            CreateRunMetric(
+                translations.Silver,
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png",
+                run.Values.Silver,
+                durationSeconds,
+                translations.HourAbbreviation),
+            CreateRunMetric(
+                translations.TotalValue,
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/static_chest.png",
+                totalValue,
+                durationSeconds,
+                translations.HourAbbreviation)
+        ];
+
+        var isExpedition = run.MapType == DungeonSessionMapType.Expedition
+            || run.Mode == DungeonSessionMode.Expedition;
+        if (!isExpedition)
+        {
+            if (run.Values.Might > 0)
+            {
+                metrics.Add(CreateRunMetric(
+                    translations.Might,
+                    "avares://StatisticsAnalysisTool.LinuxDesktop/Resources/might.png",
+                    run.Values.Might,
+                    durationSeconds,
+                    translations.HourAbbreviation));
+            }
+
+            if (run.Values.Favor > 0)
+            {
+                metrics.Add(CreateRunMetric(
+                    translations.Favor,
+                    "avares://StatisticsAnalysisTool.LinuxDesktop/Resources/favor.png",
+                    run.Values.Favor,
+                    durationSeconds,
+                    translations.HourAbbreviation));
+            }
+        }
+
+        var isMists = run.MapType == DungeonSessionMapType.Mists
+            || run.Mode == DungeonSessionMode.Mists;
+        if (isMists && run.BrecilienStanding > 0)
+        {
+            metrics.Add(CreateRunMetric(
+                translations.BrecilianStanding,
+                "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/brecilien_standing_coin.png",
+                run.BrecilienStanding,
+                durationSeconds,
+                translations.HourAbbreviation));
+        }
+
+        if (v10Run is not null && v10Run.IsRandomDungeon)
+        {
+            if (v10Run.FactionCoins > 0)
+            {
+                metrics.Add(CreateRunMetric(
+                    translations.FactionCoins,
+                    GetFactionIconUri(v10Run.CityFaction, "factioncoin"),
+                    v10Run.FactionCoins,
+                    durationSeconds,
+                    translations.HourAbbreviation));
+            }
+
+            if (v10Run.FactionStanding > 0)
+            {
+                metrics.Add(CreateRunMetric(
+                    translations.FactionStanding,
+                    GetFactionIconUri(v10Run.CityFaction, "factionflag"),
+                    v10Run.FactionStanding,
+                    durationSeconds,
+                    translations.HourAbbreviation));
+            }
+        }
+
+        return metrics;
+    }
+
+    private static DungeonRunMetricViewModel CreateRunMetric(
+        string label,
+        string? iconUri,
+        double value,
+        int durationSeconds,
+        string hourAbbreviation)
+    {
+        var valuePerHour = durationSeconds <= 0 || value <= 0
+            ? 0d
+            : value / durationSeconds * 3600d;
+        var showPerHour = valuePerHour > 0 && double.IsFinite(valuePerHour);
+        return new DungeonRunMetricViewModel(
+            label,
+            iconUri,
+            DungeonPanelViewModel.FormatMetric(value),
+            showPerHour
+                ? $"({DungeonPanelViewModel.FormatMetric(valuePerHour)} /{hourAbbreviation})"
+                : string.Empty,
+            showPerHour);
+    }
+
+    private static string? GetFactionIconUri(
+        CurrentDungeonCityFaction cityFaction,
+        string iconPrefix)
+    {
+        var factionName = cityFaction switch
+        {
+            CurrentDungeonCityFaction.Martlock => "martlock",
+            CurrentDungeonCityFaction.Lymhurst => "lymhurst",
+            CurrentDungeonCityFaction.FortSterling => "fortsterling",
+            CurrentDungeonCityFaction.Bridgewatch => "bridgewatch",
+            CurrentDungeonCityFaction.Thetford => "thetford",
+            CurrentDungeonCityFaction.Caerleon => "caerleon",
+            _ => string.Empty
+        };
+        return string.IsNullOrEmpty(factionName)
+            ? null
+            : $"avares://StatisticsAnalysisTool.LinuxDesktop/Resources/{iconPrefix}_{factionName}.png";
+    }
+
+    private static (IReadOnlyList<DungeonLootGroupViewModel> ChestGroups, DungeonLootGroupViewModel OtherLootGroup)
+        BuildLootGroups(
+            DungeonSessionRunSnapshot run,
+            CurrentDungeonRunRecord? v10Run,
+            IReadOnlyList<DungeonLootItemViewModel> legacyLootItems,
+            DashboardTranslations translations,
+            Func<string, ItemCatalogEntry?> itemResolver,
+            IImage? fallbackItemImage,
+            LinuxItemImageService? imageService,
+            CancellationToken cancellationToken,
+            bool expandOtherByDefault,
+            IReadOnlySet<(bool IsOtherLoot, long SourceObjectId)>? expandedLootGroups,
+            Action<bool, long, bool>? expandedChanged)
+    {
+        var hideClosedChests = run.MapType == DungeonSessionMapType.AbyssalDepths
+            || run.Mode == DungeonSessionMode.AbyssalDepths;
+        var hasV10AttributedChestLoot = v10Run is not null
+            && v10Run.Loot.Any(item => item.SourceType == CurrentDungeonLootSourceType.Chest);
+
+        if (hasV10AttributedChestLoot && v10Run is not null)
+        {
+            var v10LootViewModels = v10Run.Loot
+                .Select((loot, index) => (
+                    Record: loot,
+                    ViewModel: new DungeonLootItemViewModel(
+                        new DungeonSessionLootItem(
+                            loot.SourceObjectId != 0 ? loot.SourceObjectId : index + 1,
+                            0,
+                            loot.UniqueName,
+                            loot.Quantity,
+                            new DateTimeOffset(DateTime.SpecifyKind(loot.UtcDiscoveryTime, DateTimeKind.Utc)),
+                            loot.EstimatedMarketValueInternal),
+                        itemResolver(loot.UniqueName),
+                        translations.CultureName,
+                        fallbackItemImage,
+                        imageService,
+                        cancellationToken)))
+                .ToArray();
+
+            var lootedChestIds = v10LootViewModels
+                .Where(item => item.Record.SourceType == CurrentDungeonLootSourceType.Chest)
+                .Select(item => item.Record.SourceObjectId)
+                .ToHashSet();
+
+            var chestEvents = run.Events
+                .Where(point => point.Type is DungeonSessionPointOfInterestType.Chest
+                    or DungeonSessionPointOfInterestType.BookChest)
+                .Where(point => !hideClosedChests
+                    || point.Status == DungeonSessionPointOfInterestStatus.Open
+                    || lootedChestIds.Contains(point.ObjectId))
+                .ToList();
+
+            var chestGroups = new List<DungeonLootGroupViewModel>();
+            foreach (var chest in chestEvents)
+            {
+                var items = v10LootViewModels
+                    .Where(item => item.Record.SourceType == CurrentDungeonLootSourceType.Chest
+                        && item.Record.SourceObjectId == chest.ObjectId)
+                    .Select(item => item.ViewModel)
+                    .ToArray();
+                var isOpened = chest.Status == DungeonSessionPointOfInterestStatus.Open || items.Length > 0;
+                chestGroups.Add(new DungeonLootGroupViewModel(
+                    chest.ObjectId,
+                    isOpened ? chest.Rarity : DungeonSessionTreasureRarity.Unknown,
+                    chest.Type,
+                    chest.IsBossChest,
+                    items,
+                    translations,
+                    expandedLootGroups?.Contains((false, chest.ObjectId)) == true,
+                    isOtherLoot: false,
+                    isOpened: isOpened,
+                    expandedChanged: expandedChanged));
+            }
+
+            var knownChestIds = chestEvents.Select(chest => chest.ObjectId).ToHashSet();
+            foreach (var unmappedGroup in v10LootViewModels
+                .Where(item => item.Record.SourceType == CurrentDungeonLootSourceType.Chest
+                    && !knownChestIds.Contains(item.Record.SourceObjectId))
+                .GroupBy(item => item.Record.SourceObjectId))
+            {
+                var items = unmappedGroup.Select(item => item.ViewModel).ToArray();
+                chestGroups.Add(new DungeonLootGroupViewModel(
+                    unmappedGroup.Key,
+                    DungeonSessionTreasureRarity.Unknown,
+                    DungeonSessionPointOfInterestType.Chest,
+                    false,
+                    items,
+                    translations,
+                    expandedLootGroups?.Contains((false, unmappedGroup.Key)) == true,
+                    isOtherLoot: false,
+                    isOpened: true,
+                    expandedChanged: expandedChanged));
+            }
+
+            var otherItems = v10LootViewModels
+                .Where(item => item.Record.SourceType != CurrentDungeonLootSourceType.Chest)
+                .Select(item => item.ViewModel)
+                .ToArray();
+            var otherExpanded = expandOtherByDefault
+                || expandedLootGroups?.Contains((true, 0)) == true;
+            return (
+                chestGroups,
+                DungeonLootGroupViewModel.CreateOtherLoot(
+                    otherItems,
+                    translations,
+                    otherExpanded,
+                    expandedChanged));
+        }
+
+        var legacyChestEvents = run.Events
+            .Where(point => point.Type is DungeonSessionPointOfInterestType.Chest
+                or DungeonSessionPointOfInterestType.BookChest)
+            .Where(point => !hideClosedChests
+                || point.Status == DungeonSessionPointOfInterestStatus.Open)
+            .ToArray();
+        var legacyChestGroups = legacyChestEvents
+            .Select(chest =>
+            {
+                var isOpened = chest.Status == DungeonSessionPointOfInterestStatus.Open;
+                return new DungeonLootGroupViewModel(
+                    chest.ObjectId,
+                    isOpened ? chest.Rarity : DungeonSessionTreasureRarity.Unknown,
+                    chest.Type,
+                    chest.IsBossChest,
+                    [],
+                    translations,
+                    expandedLootGroups?.Contains((false, chest.ObjectId)) == true,
+                    isOtherLoot: false,
+                    isOpened: isOpened,
+                    expandedChanged: expandedChanged);
+            })
+            .ToArray();
+        var legacyOtherExpanded = expandOtherByDefault
+            || expandedLootGroups?.Contains((true, 0)) == true;
+        return (
+            legacyChestGroups,
+            DungeonLootGroupViewModel.CreateOtherLoot(
+                legacyLootItems,
+                translations,
+                legacyOtherExpanded,
+                expandedChanged));
+    }
+
+    private static IReadOnlyList<DungeonCombatEventViewModel> BuildCombatEvents(
+        DungeonSessionRunSnapshot run,
+        CurrentDungeonRunRecord? v10Run,
+        DashboardTranslations translations)
+    {
+        if (v10Run?.CombatEvents is { Count: > 0 } v10Events)
+        {
+            return v10Events
+                .Where(ev => ev.Status != CurrentDungeonKillStatus.Unknown)
+                .Select(ev => new DungeonCombatEventViewModel(
+                    ev.Status == CurrentDungeonKillStatus.OpponentDead
+                        ? DungeonSessionKillStatus.OpponentDead
+                        : DungeonSessionKillStatus.LocalPlayerDead,
+                    ev.DiedName,
+                    ev.KilledBy,
+                    translations.KilledBy))
+                .ToArray();
+        }
+
+        if (run.KillStatus == DungeonSessionKillStatus.Unknown
+            || run.MapType == DungeonSessionMapType.Expedition
+            || run.Mode == DungeonSessionMode.Expedition)
+        {
+            return [];
+        }
+
+        return
+        [
+            new DungeonCombatEventViewModel(
+                run.KillStatus,
+                run.DiedName,
+                run.KilledBy,
+                translations.KilledBy)
+        ];
+    }
+
+    private static string TierColor(int tier) => tier switch
+    {
+        1 => "#8A8A8A",
+        2 => "#A87545",
+        3 => "#4CAF50",
+        4 => "#3F7FD8",
+        5 => "#C84040",
+        6 => "#D9822B",
+        7 => "#D8B637",
+        8 => "#E6E6E6",
+        _ => "#242C33"
+    };
+
+    private static string ModernLevelColor(int level) => level switch
+    {
+        0 => "#B1B0AE",
+        1 => "#6BFF91",
+        2 => "#4FF0FD",
+        3 => "#B866FE",
+        4 => "#F3DC59",
+        _ => "#242C33"
+    };
 
     private static string PerHour(
         double value,
@@ -762,6 +1537,9 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
     private readonly LinuxItemImageService? _itemImageService;
     private readonly CancellationToken _cancellationToken;
     private readonly HashSet<DungeonRunIdentity> _expandedLootRuns = [];
+    private readonly HashSet<DungeonRunIdentity> _expandedChestRuns = [];
+    private readonly HashSet<DungeonRunIdentity> _expandedCombatEventRuns = [];
+    private readonly Dictionary<DungeonRunIdentity, HashSet<(bool IsOtherLoot, long SourceObjectId)>> _expandedLootGroups = [];
     private readonly CurrentDungeonSessionHost _v10Host = new();
     private readonly Func<TrackingDashboardDungeonEvent, CurrentDungeonCaptureZoneResolution?> _v10ClusterResolver;
     private readonly Func<int, string> _v10UniqueItemNameResolver;
@@ -1372,6 +2150,9 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             Count("skull_green.png", stats.Kills, Translations.Kills),
             Count("skull_red.png", stats.Deaths, Translations.Deaths)
         ];
+        var v10Runs = _hasV10LiveRuns
+            ? _v10Host.GetRunsSnapshot()
+            : [];
         _historyRuns = _projection.FilteredRuns
             .Where(run =>
                 (run.MapType == DungeonSessionMapType.RandomDungeon
@@ -1390,20 +2171,30 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                 || run.Mode == DungeonSessionMode.MistsDungeon
                 || run.MapType == DungeonSessionMapType.AbyssalDepths
                 || run.Mode == DungeonSessionMode.AbyssalDepths)
-            .Select(run => new DungeonHistoryRunViewModel(
-                run,
-                Translations,
-                _mapNameResolver,
-                _itemResolver,
-                _fallbackItemImage,
-                _itemImageService,
-                _cancellationToken,
-                _projection.SelectedRuns.Contains(
-                    DungeonRunIdentity.From(run)),
-                _expandedLootRuns.Contains(
-                    DungeonRunIdentity.From(run)),
-                SetRunSelected,
-                SetLootVisibility))
+            .Select(run =>
+            {
+                var identity = DungeonRunIdentity.From(run);
+                _expandedLootGroups.TryGetValue(identity, out var expandedGroups);
+                return new DungeonHistoryRunViewModel(
+                    run,
+                    Translations,
+                    _mapNameResolver,
+                    _itemResolver,
+                    _fallbackItemImage,
+                    _itemImageService,
+                    _cancellationToken,
+                    _projection.SelectedRuns.Contains(identity),
+                    _expandedLootRuns.Contains(identity),
+                    SetRunSelected,
+                    SetLootVisibility,
+                    FindMatchingV10Run(run, v10Runs),
+                    _expandedChestRuns.Contains(identity),
+                    _expandedCombatEventRuns.Contains(identity),
+                    expandedGroups,
+                    SetAdditionalChestsVisibility,
+                    SetAdditionalCombatEventsVisibility,
+                    SetLootGroupExpanded);
+            })
             .ToArray();
         _randomDungeonRuns = _historyRuns
             .Where(run => run.IsRandomDungeon)
@@ -1986,6 +2777,86 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         {
             _expandedLootRuns.Remove(identity);
         }
+    }
+
+    private void SetAdditionalChestsVisibility(
+        DungeonRunIdentity identity,
+        bool isVisible)
+    {
+        if (isVisible)
+        {
+            _expandedChestRuns.Add(identity);
+        }
+        else
+        {
+            _expandedChestRuns.Remove(identity);
+        }
+    }
+
+    private void SetAdditionalCombatEventsVisibility(
+        DungeonRunIdentity identity,
+        bool isVisible)
+    {
+        if (isVisible)
+        {
+            _expandedCombatEventRuns.Add(identity);
+        }
+        else
+        {
+            _expandedCombatEventRuns.Remove(identity);
+        }
+    }
+
+    private void SetLootGroupExpanded(
+        DungeonRunIdentity identity,
+        bool isOtherLoot,
+        long sourceObjectId,
+        bool isExpanded)
+    {
+        if (isExpanded)
+        {
+            if (!_expandedLootGroups.TryGetValue(identity, out var set))
+            {
+                set = [];
+                _expandedLootGroups[identity] = set;
+            }
+
+            set.Add((isOtherLoot, sourceObjectId));
+        }
+        else if (_expandedLootGroups.TryGetValue(identity, out var set))
+        {
+            set.Remove((isOtherLoot, sourceObjectId));
+            if (set.Count == 0)
+            {
+                _expandedLootGroups.Remove(identity);
+            }
+        }
+    }
+
+    private static CurrentDungeonRunRecord? FindMatchingV10Run(
+        DungeonSessionRunSnapshot run,
+        IReadOnlyList<CurrentDungeonRunRecord> v10Runs)
+    {
+        if (v10Runs.Count == 0)
+        {
+            return null;
+        }
+
+        if (run.MapGuids.Count > 0)
+        {
+            foreach (var candidate in v10Runs)
+            {
+                if (candidate.GuidList.Any(guid => run.MapGuids.Contains(guid)))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        var enteredUtc = run.EnteredAt.UtcDateTime;
+        return v10Runs.FirstOrDefault(candidate =>
+            Math.Abs((candidate.EnterDungeonFirstTimeUtc - enteredUtc).TotalSeconds) <= 2
+            && string.Equals(candidate.MainMapIndex, run.MainMapIndex, StringComparison.Ordinal));
     }
 
     private void OnPropertyChanged(

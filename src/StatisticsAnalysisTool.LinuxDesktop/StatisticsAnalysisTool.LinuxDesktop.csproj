@@ -76,8 +76,9 @@
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\map_*_icon.png" Link="Assets\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\seal_*.png" Link="Assets\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\hellgate.png" Link="Assets\hellgate.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\corrupted_dungeon.png" Link="Assets\corrupted_dungeon.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\currupted_dungeon.png" Link="Assets\currupted_dungeon.png" />
-    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ancient_lands_portal_small.png" Link="Assets\ancient_lands_portal_small.png" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\ancient_lands_portal_*.png" Link="Assets\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\MiniMapMarker\*.png" Link="Assets\MiniMapMarker\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\skull*.png" Link="Assets\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\loggingcomparator_description01.jpg" Link="Assets\loggingcomparator_description01.jpg" />
@@ -98,7 +99,7 @@
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\respec.png" Link="Resources\respec.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\might.png" Link="Resources\might.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\favor.png" Link="Resources\favor.png" />
-    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\*_banner.png" Exclude="..\StatisticsAnalysisTool\Resources\dragon_area_banner.png;..\StatisticsAnalysisTool\Resources\dungeon_dtragon_banner.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\*_banner.png" Exclude="..\StatisticsAnalysisTool\Resources\dungeon_dtragon_banner.png" Link="Resources\%(Filename)%(Extension)" />
     <AvaloniaResource Include="Compatibility\Resources\chest_close_*.png" Link="Resources\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\shrine_*.png" Link="Resources\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\boss.png" Link="Resources\boss.png" />

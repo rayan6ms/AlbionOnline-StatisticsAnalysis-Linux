@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using NUnit.Framework;
 using StatisticsAnalysisTool.ApplicationCore.Dungeons;
@@ -52,6 +55,103 @@ public class DungeonV10HeadlessTests
             panel.IsDungeonTrackingActive.Should().BeFalse();
 
             window.Close();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void ModernRunCard_ConfinesBannerToFirstColumn_AndRendersChestsMetricsAndCombatEvents()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var panel = CreatePanel(directory, "random-poi");
+            var control = new DungeonControl { DataContext = panel };
+            var window = new Window
+            {
+                Width = 1180,
+                Height = 860,
+                Content = control
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var row = panel.RandomDungeonRuns.Should().ContainSingle().Subject;
+                row.ContentDisplayName.Should().Be(panel.Translations.SoloDungeon);
+                row.ContentIconUri.Should().EndWith("MiniMapMarker/solo_dungeon.png");
+                row.ShowTierBadge.Should().BeTrue();
+                row.TierDisplayText.Should().Be("T6");
+                row.ShowEnchantmentBadge.Should().BeTrue();
+                row.EnchantmentDisplayText.Should().Be(".4");
+                row.PartySize.Should().Be(1);
+
+                row.PerformanceMetrics.Select(metric => metric.Label).Should().ContainInOrder(
+                    panel.Translations.Fame,
+                    panel.Translations.ReSpec,
+                    panel.Translations.Silver,
+                    panel.Translations.TotalValue,
+                    panel.Translations.Might,
+                    panel.Translations.Favor);
+
+                // random-poi has 3 chests + 1 Other Loot group = 4 groups total -> 3 displayed initially + toggle
+                row.ChestLootGroups.Should().HaveCount(3);
+                row.AllLootGroups.Should().HaveCount(4);
+                row.DisplayedLootGroups.Should().HaveCount(3);
+                row.ShowAdditionalChestsToggle.Should().BeTrue();
+                row.HiddenChestCount.Should().Be(1);
+                row.ToggleAdditionalChestsCommand.Execute(null);
+                row.DisplayedLootGroups.Should().HaveCount(4);
+
+                row.CombatEvents.Should().ContainSingle();
+                row.CombatEvents[0].DiedName.Should().Be("Fixture Invader");
+                row.CombatEvents[0].KilledBy.Should().Be("Fixture Player");
+                row.CombatEvents[0].IsOpponentDead.Should().BeTrue();
+
+                var banner = control.GetVisualDescendants()
+                    .OfType<Border>()
+                    .Single(candidate => candidate.Name == "DungeonFactionBanner"
+                        && ReferenceEquals(candidate.DataContext, row));
+                Grid.GetColumn(banner).Should().Be(0);
+                banner.Bounds.Width.Should().Be(220);
+                banner.Background.Should().BeOfType<ImageBrush>()
+                    .Which.Stretch.Should().Be(Stretch.UniformToFill);
+
+                // Expansion state survives refresh
+                row.OtherLootGroup.ToggleAdditionalItemsCommand.Execute(null);
+                row.OtherLootGroup.IsExpanded.Should().BeTrue();
+                panel.Refresh();
+                var refreshed = panel.RandomDungeonRuns.Should().ContainSingle().Subject;
+                refreshed.AreAdditionalChestsVisible.Should().BeTrue();
+                refreshed.OtherLootGroup.IsExpanded.Should().BeTrue();
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void ModernRunCard_ActiveRun_UsesYellowBorderHighlight()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var panel = CreatePanel(directory, "active");
+            var row = panel.RandomDungeonRuns.Should().ContainSingle().Subject;
+
+            row.IsActive.Should().BeTrue();
+            row.CardBorderThickness.Should().Be(new Thickness(2));
+            row.CardBorderBrush.Should().BeOfType<SolidColorBrush>()
+                .Which.Color.Should().Be(Color.Parse("#F6C96A"));
         }
         finally
         {

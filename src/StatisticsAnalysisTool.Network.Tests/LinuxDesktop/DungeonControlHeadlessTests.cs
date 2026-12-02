@@ -129,22 +129,37 @@ public class DungeonControlHeadlessTests
                     .OfType<Control>()
                     .Where(candidate => ReferenceEquals(candidate.DataContext, row))
                     .ToArray();
-                var lootButton = rowControls.OfType<Button>()
-                    .Single(button => ReferenceEquals(
-                        button.Command,
-                        row.ToggleLootCommand));
-                ToolTip.GetTip(lootButton).Should().NotBeNull();
-                PressSpace(window, lootButton);
-
-                row.IsLootVisible.Should().BeTrue();
-                var drawer = rowControls.OfType<StackPanel>()
-                    .Single(candidate => candidate.Name == "DungeonLootDrawer");
-                drawer.IsVisible.Should().BeTrue();
-                drawer.Bounds.Height.Should().Be(35);
                 var rowBorder = rowControls.OfType<Border>()
                     .Single(candidate => candidate.Name == "DungeonHistoryRow");
-                var rowGrid = rowBorder.Child.Should().BeOfType<Grid>().Subject;
-                rowGrid.RowDefinitions[0].ActualHeight.Should().Be(96);
+                var cardGrid = rowBorder.Child.Should().BeOfType<Grid>().Subject;
+                cardGrid.ColumnDefinitions.Should().HaveCount(4);
+                cardGrid.ColumnDefinitions[0].Width.Should().Be(new GridLength(220));
+                cardGrid.ColumnDefinitions[1].Width.Should().Be(new GridLength(250));
+                cardGrid.ColumnDefinitions[3].Width.Should().Be(new GridLength(100));
+                cardGrid.MinHeight.Should().Be(100);
+
+                var banner = rowControls.OfType<Border>()
+                    .Single(candidate => candidate.Name == "DungeonFactionBanner");
+                Grid.GetColumn(banner).Should().Be(0);
+                banner.Bounds.Width.Should().Be(220);
+
+                var lootGroup = row.DisplayedLootGroups.Should().ContainSingle().Subject;
+                lootGroup.IsOtherLoot.Should().BeTrue();
+                lootGroup.IsExpanded.Should().BeFalse();
+
+                var toggleButton = control.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Single(candidate => candidate.Name == "DungeonChestItemsToggle"
+                        && ReferenceEquals(candidate.DataContext, lootGroup));
+                PressSpace(window, toggleButton);
+
+                lootGroup.IsExpanded.Should().BeTrue();
+                var additionalItems = control.GetVisualDescendants()
+                    .OfType<ItemsControl>()
+                    .Single(candidate => candidate.Name == "DungeonChestAdditionalItems"
+                        && ReferenceEquals(candidate.DataContext, lootGroup));
+                additionalItems.IsVisible.Should().BeTrue();
+                additionalItems.Items.Count.Should().Be(1);
 
                 var selection = rowControls.OfType<CheckBox>().Single();
                 PressSpace(window, selection);
