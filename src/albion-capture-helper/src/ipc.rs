@@ -1,4 +1,6 @@
-use crate::capture::{is_permission_error, spawn_capture, CaptureCounters, CaptureHandle};
+use crate::capture::{
+    capture_device_label, is_permission_error, spawn_capture, CaptureCounters, CaptureHandle,
+};
 use crate::protocol::{
     encode_command_result, encode_status, read_command, write_all_frame, CommandKind,
     CommandStatus, SessionStatus, MAGIC,
@@ -142,6 +144,16 @@ pub fn run_ipc_server(config: IpcServerConfig, shutdown: Arc<AtomicBool>) -> io:
         config.socket_path.display()
     );
 
+    // Match the previous LinuxProbe IPC daemon lifecycle: begin packet capture
+    // automatically on service startup so the desktop client receives live Albion
+    // traffic as soon as it connects.
+    let (init_status, init_msg) = start_capture(&state, &device, attach_filter);
+    if init_status == CommandStatus::Succeeded {
+        println!("{init_msg}");
+    } else {
+        eprintln!("{init_msg}");
+    }
+
     while !shutdown.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, _)) => {
@@ -266,6 +278,77 @@ fn handle_client(
         .ok();
 }
 
+fn start_capture(
+    state: &Arc<Mutex<SharedState>>,
+    device: &Option<String>,
+    attach_filter: bool,
+) -> (CommandStatus, String) {
+    let stale_handle = {
+        let mut guard = state.lock().unwrap();
+        if guard.capture.as_ref().is_some_and(|h| h.is_finished()) {
+            guard.capture.take()
+        } else {
+            None
+        }
+    };
+    drop(stale_handle);
+
+    let mut guard = state.lock().unwrap();
+    if guard.capture.is_some() {
+        return (
+            CommandStatus::Rejected,
+            "Capture is already running.".to_string(),
+        );
+    }
+
+    let counters = Arc::new(CaptureCounters::new());
+    guard.counters = Arc::clone(&counters);
+    guard.set_status(SessionStatus::Connecting, "Capture is starting.".to_string());
+
+    let state_for_frames = Arc::clone(state);
+    let state_for_status = Arc::clone(state);
+    match spawn_capture(
+        device.clone(),
+        attach_filter,
+        counters,
+        move |frame| {
+            if let Ok(mut g) = state_for_frames.lock() {
+                g.broadcast(frame);
+            }
+        },
+        move |status, msg| {
+            if let Ok(mut g) = state_for_status.lock() {
+                g.set_status(status, msg);
+            }
+        },
+    ) {
+        Ok(handle) => {
+            let label = capture_device_label(device.as_deref());
+            guard.capture = Some(handle);
+            guard.set_status(
+                SessionStatus::Capturing,
+                format!("Capturing on device '{label}' (AF_PACKET)."),
+            );
+            (CommandStatus::Succeeded, "Capture started.".to_string())
+        }
+        Err(err) => {
+            let status = if is_permission_error(&err) {
+                SessionStatus::PermissionDenied
+            } else {
+                SessionStatus::Faulted
+            };
+            let msg = if status == SessionStatus::PermissionDenied {
+                "Capture permission denied. Ensure CAP_NET_RAW is granted on the capture helper."
+                    .to_string()
+            } else {
+                format!("Could not start capture: {err}")
+            };
+            guard.set_status(status, msg.clone());
+            (CommandStatus::Failed, msg)
+        }
+    }
+}
+
 fn execute_command(
     state: &Arc<Mutex<SharedState>>,
     command_id: [u8; 16],
@@ -282,58 +365,10 @@ fn execute_command(
 
     match kind {
         CommandKind::StartCapture => {
+            let res = start_capture(state, device, attach_filter);
             let mut guard = state.lock().unwrap();
-            if guard.capture.is_some() {
-                let res = (CommandStatus::Rejected, "Capture is already running.".to_string());
-                guard.cache_command_result(command_id, res.0, res.1.clone());
-                return res;
-            }
-
-            let counters = Arc::new(CaptureCounters::new());
-            guard.counters = Arc::clone(&counters);
-            guard.set_status(SessionStatus::Connecting, "Capture is starting.".to_string());
-
-            let state_for_frames = Arc::clone(state);
-            let state_for_status = Arc::clone(state);
-            match spawn_capture(
-                device.clone(),
-                attach_filter,
-                counters,
-                move |frame| {
-                    if let Ok(mut g) = state_for_frames.lock() {
-                        g.broadcast(frame);
-                    }
-                },
-                move |status, msg| {
-                    if let Ok(mut g) = state_for_status.lock() {
-                        g.set_status(status, msg);
-                    }
-                },
-            ) {
-                Ok(handle) => {
-                    guard.capture = Some(handle);
-                    let res = (CommandStatus::Succeeded, "Capture started.".to_string());
-                    guard.cache_command_result(command_id, res.0, res.1.clone());
-                    res
-                }
-                Err(err) => {
-                    let status = if is_permission_error(&err) {
-                        SessionStatus::PermissionDenied
-                    } else {
-                        SessionStatus::Faulted
-                    };
-                    let msg = if status == SessionStatus::PermissionDenied {
-                        "Capture permission denied. Ensure CAP_NET_RAW is granted on the capture helper."
-                            .to_string()
-                    } else {
-                        format!("Could not start capture: {err}")
-                    };
-                    guard.set_status(status, msg.clone());
-                    let res = (CommandStatus::Failed, msg);
-                    guard.cache_command_result(command_id, res.0, res.1.clone());
-                    res
-                }
-            }
+            guard.cache_command_result(command_id, res.0, res.1.clone());
+            res
         }
         CommandKind::StopCapture => {
             let handle = {
@@ -355,5 +390,73 @@ fn execute_command(
             guard.cache_command_result(command_id, res.0, res.1.clone());
             res
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::MSG_STATUS;
+    use std::io::Read;
+
+    #[test]
+    fn ipc_server_auto_starts_capture_on_launch() {
+        let dir = std::env::temp_dir().join(format!(
+            "sat-ipc-autostart-{}",
+            crate::sys::now_unix_ms()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        let sock_path = dir.join("capture-v2.sock");
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let shutdown_server = Arc::clone(&shutdown);
+        let sock_for_server = sock_path.clone();
+
+        let handle = thread::spawn(move || {
+            let _ = run_ipc_server(
+                IpcServerConfig {
+                    socket_path: sock_for_server,
+                    device: Some("any".to_string()),
+                    attach_filter: true,
+                    authorized_uid: None,
+                },
+                shutdown_server,
+            );
+        });
+
+        for _ in 0..80 {
+            if sock_path.exists() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        assert!(sock_path.exists(), "IPC socket should be created");
+
+        let mut client = UnixStream::connect(&sock_path).unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+
+        let mut magic = [0u8; 4];
+        client.read_exact(&mut magic).unwrap();
+        assert_eq!(&magic, MAGIC);
+
+        let mut hdr = [0u8; 5];
+        client.read_exact(&mut hdr).unwrap();
+        assert_eq!(hdr[0], MSG_STATUS);
+        let len = u32::from_le_bytes([hdr[1], hdr[2], hdr[3], hdr[4]]) as usize;
+        let mut payload = vec![0u8; len];
+        client.read_exact(&mut payload).unwrap();
+
+        let initial_status = payload[0];
+        assert!(
+            initial_status == SessionStatus::Capturing as u8
+                || initial_status == SessionStatus::PermissionDenied as u8,
+            "expected helper to auto-start capture (Capturing or PermissionDenied), got status byte {initial_status}"
+        );
+
+        shutdown.store(true, Ordering::SeqCst);
+        let _ = handle.join();
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -34,6 +34,7 @@ internal sealed class BinaryCaptureSessionDecoder
     private long _udpPackets;
     private long _photonCandidates;
     private long _parserErrors;
+    private long _stateVersion;
 
     public BinaryCaptureSessionDecoder()
     {
@@ -46,7 +47,7 @@ internal sealed class BinaryCaptureSessionDecoder
         {
             lock (_sync)
             {
-                return _accumulator.LatestCaptureSequence;
+                return _stateVersion + _accumulator.LatestCaptureSequence;
             }
         }
     }
@@ -152,6 +153,7 @@ internal sealed class BinaryCaptureSessionDecoder
             _packets++;
             _udpPackets++;
             _photonCandidates++;
+            _stateVersion++;
 
             if (ipVer == 4)
             {
@@ -196,9 +198,26 @@ internal sealed class BinaryCaptureSessionDecoder
 
         lock (_sync)
         {
-            if (packets > _packets) _packets = packets;
-            if (udpPackets > _udpPackets) _udpPackets = udpPackets;
-            if (photonCandidates > _photonCandidates) _photonCandidates = photonCandidates;
+            var changed = false;
+            if (packets > _packets)
+            {
+                _packets = packets;
+                changed = true;
+            }
+            if (udpPackets > _udpPackets)
+            {
+                _udpPackets = udpPackets;
+                changed = true;
+            }
+            if (photonCandidates > _photonCandidates)
+            {
+                _photonCandidates = photonCandidates;
+                changed = true;
+            }
+            if (changed)
+            {
+                _stateVersion++;
+            }
         }
     }
 
@@ -315,7 +334,7 @@ internal sealed class BinaryCaptureSessionDecoder
                 _accumulator.AdvanceCharacterLifecycle(DateTimeOffset.UtcNow);
             }
 
-            var seq = _accumulator.LatestCaptureSequence;
+            var seq = _stateVersion + _accumulator.LatestCaptureSequence;
             if (seq == lastEmittedSequence)
             {
                 update = null;

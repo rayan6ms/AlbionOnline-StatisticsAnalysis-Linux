@@ -48,14 +48,24 @@ pub struct CaptureHandle {
 }
 
 impl CaptureHandle {
+    pub fn is_finished(&self) -> bool {
+        self.thread
+            .as_ref()
+            .map(|handle| handle.is_finished())
+            .unwrap_or(true)
+    }
+
     pub fn stop(mut self) {
         self.stop_flag.store(true, Ordering::SeqCst);
         signal_eventfd(self.wakeup_fd);
         if let Some(handle) = self.thread.take() {
             let _ = handle.join();
         }
-        unsafe {
-            close(self.wakeup_fd);
+        if self.wakeup_fd >= 0 {
+            unsafe {
+                close(self.wakeup_fd);
+            }
+            self.wakeup_fd = -1;
         }
     }
 }
@@ -137,6 +147,13 @@ pub fn is_permission_error(err: &io::Error) -> bool {
     matches!(err.raw_os_error(), Some(1 | 13)) || err.kind() == io::ErrorKind::PermissionDenied
 }
 
+pub fn capture_device_label(device: Option<&str>) -> String {
+    device
+        .filter(|s| !s.is_empty())
+        .unwrap_or("any")
+        .to_string()
+}
+
 pub fn spawn_capture<F, S>(
     device: Option<String>,
     attach_filter: bool,
@@ -161,24 +178,15 @@ where
 
     let stop_flag = Arc::new(AtomicBool::new(false));
     let stop_clone = Arc::clone(&stop_flag);
-    let label = device
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .unwrap_or("any")
-        .to_string();
 
     let thread = thread::Builder::new()
         .name("albion-capture".to_string())
         .spawn(move || {
-            on_status(
-                SessionStatus::Capturing,
-                format!("Capturing on device '{label}' (AF_PACKET)."),
-            );
-
             let mut buf = vec![0u8; 65_536];
             let mut defrag = Ipv4Defragmenter::new();
             let mut last_stats_emit = Instant::now();
             let mut last_emitted_counts = (0u64, 0u64, 0u64);
+            let mut faulted = false;
 
             let mut poll_fds = [
                 PollFd {
@@ -203,6 +211,7 @@ where
                     if err.kind() == io::ErrorKind::Interrupted {
                         continue;
                     }
+                    faulted = true;
                     on_status(SessionStatus::Faulted, format!("Capture poll failed: {err}"));
                     break;
                 }
@@ -244,6 +253,7 @@ where
                             if err.kind() == io::ErrorKind::Interrupted {
                                 continue;
                             }
+                            faulted = true;
                             on_status(SessionStatus::Faulted, format!("Capture recv failed: {err}"));
                             stop_clone.store(true, Ordering::SeqCst);
                             break;
@@ -280,7 +290,9 @@ where
             unsafe {
                 close(sock_fd);
             }
-            on_status(SessionStatus::Stopped, "Capture stopped.".to_string());
+            if !faulted {
+                on_status(SessionStatus::Stopped, "Capture stopped.".to_string());
+            }
         })?;
 
     Ok(CaptureHandle {

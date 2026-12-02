@@ -189,22 +189,25 @@ public sealed class BinaryCaptureIpcTests
             File.Exists(socketPath).Should().BeTrue("Rust helper should bind Unix socket");
 
             var client = new CaptureIpcClient(socketPath, reconnectDelay: TimeSpan.FromMilliseconds(50));
-            var readyTcs = new TaskCompletionSource<TrackingSessionUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var initialStatusTcs = new TaskCompletionSource<TrackingSessionUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             var readTask = Task.Run(async () =>
             {
                 await foreach (var update in client.ReadAllAsync(cts.Token))
                 {
-                    if (update.Status == TrackingSessionStatus.Ready)
+                    if (update.Status is TrackingSessionStatus.Capturing or TrackingSessionStatus.PermissionDenied)
                     {
-                        readyTcs.TrySetResult(update);
+                        initialStatusTcs.TrySetResult(update);
                     }
                 }
             }, cts.Token);
 
-            var readyUpdate = await readyTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            readyUpdate.SupportsLifecycleCommands.Should().BeTrue();
-            readyUpdate.SupportsDamageMeterRecoveryCommands.Should().BeTrue();
+            var initialUpdate = await initialStatusTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            initialUpdate.Status.Should().BeOneOf(
+                TrackingSessionStatus.Capturing,
+                TrackingSessionStatus.PermissionDenied);
+            initialUpdate.SupportsLifecycleCommands.Should().BeTrue();
+            initialUpdate.SupportsDamageMeterRecoveryCommands.Should().BeTrue();
 
             var stopResult = await client.SendAsync(CaptureSessionCommandKind.StopCapture, cts.Token);
             stopResult.Succeeded.Should().BeTrue();
