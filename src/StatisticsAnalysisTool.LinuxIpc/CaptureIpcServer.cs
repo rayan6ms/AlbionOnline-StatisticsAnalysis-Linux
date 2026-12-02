@@ -9,6 +9,7 @@ public sealed class CaptureIpcServer : IAsyncDisposable
 {
     private const int CommandCacheLimit = 256;
 
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private readonly uint _authorizedClientUserId;
     private readonly ConcurrentDictionary<int, ClientConnection> _clients = new();
     private readonly Dictionary<Guid, Task<CaptureSessionCommandResult>> _commandResults = new();
@@ -16,11 +17,13 @@ public sealed class CaptureIpcServer : IAsyncDisposable
     private readonly object _commandSync = new();
     private readonly Func<CaptureSessionCommand, CancellationToken, Task<CaptureSessionCommandResult>>? _handleCommand;
     private readonly Func<TrackingSessionUpdate> _getCurrentUpdate;
+    private readonly Func<long>? _getChangeVersion;
     private readonly Socket _listener;
     private readonly TimeSpan _publishInterval;
     private readonly string _socketPath;
     private int _clientId;
     private long _sequence;
+    private long _lastPeriodicVersion = long.MinValue;
     private bool _disposed;
 
     private CaptureIpcServer(
@@ -29,7 +32,8 @@ public sealed class CaptureIpcServer : IAsyncDisposable
         TimeSpan publishInterval,
         Socket listener,
         uint authorizedClientUserId,
-        Func<CaptureSessionCommand, CancellationToken, Task<CaptureSessionCommandResult>>? handleCommand)
+        Func<CaptureSessionCommand, CancellationToken, Task<CaptureSessionCommandResult>>? handleCommand,
+        Func<long>? getChangeVersion)
     {
         _socketPath = socketPath;
         _getCurrentUpdate = getCurrentUpdate;
@@ -37,6 +41,7 @@ public sealed class CaptureIpcServer : IAsyncDisposable
         _listener = listener;
         _authorizedClientUserId = authorizedClientUserId;
         _handleCommand = handleCommand;
+        _getChangeVersion = getChangeVersion;
     }
 
     public string SocketPath => _socketPath;
@@ -46,7 +51,8 @@ public sealed class CaptureIpcServer : IAsyncDisposable
         Func<TrackingSessionUpdate> getCurrentUpdate,
         TimeSpan? publishInterval = null,
         Func<CaptureSessionCommand, CancellationToken, Task<CaptureSessionCommandResult>>? handleCommand = null,
-        uint? authorizedClientUserId = null)
+        uint? authorizedClientUserId = null,
+        Func<long>? getChangeVersion = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(socketPath);
         ArgumentNullException.ThrowIfNull(getCurrentUpdate);
@@ -131,7 +137,8 @@ public sealed class CaptureIpcServer : IAsyncDisposable
                 : TimeSpan.FromSeconds(1),
             listener,
             authorizedClientUserId ?? UnixPeerCredentials.GetAuthorizedDesktopUserId(),
-            handleCommand);
+            handleCommand,
+            getChangeVersion);
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -268,6 +275,22 @@ public sealed class CaptureIpcServer : IAsyncDisposable
         using var timer = new PeriodicTimer(_publishInterval);
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
+            if (_clients.IsEmpty)
+            {
+                continue;
+            }
+
+            if (_getChangeVersion is not null)
+            {
+                var version = _getChangeVersion();
+                if (version == Interlocked.Read(ref _lastPeriodicVersion))
+                {
+                    continue;
+                }
+
+                Interlocked.Exchange(ref _lastPeriodicVersion, version);
+            }
+
             await PublishCurrentAsync(cancellationToken).ConfigureAwait(false);
         }
     }
@@ -424,12 +447,12 @@ public sealed class CaptureIpcServer : IAsyncDisposable
             _stream = new NetworkStream(socket, ownsSocket: true);
             _reader = new StreamReader(
                 _stream,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                Utf8NoBom,
                 detectEncodingFromByteOrderMarks: false,
                 leaveOpen: true);
             _writer = new StreamWriter(
                 _stream,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                Utf8NoBom,
                 leaveOpen: true)
             {
                 AutoFlush = true

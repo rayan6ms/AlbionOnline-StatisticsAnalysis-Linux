@@ -353,12 +353,21 @@ internal sealed class TradeFeatureAdapter
                 requestCancellation);
             var now = observedAt ?? DateTimeOffset.UtcNow;
             var session = _host.Session.Current;
-            var candidate = BuildProjection(
+            var candidate = CanReuseProjectionForSelectionOnly(
                 session,
                 _metadataResolver,
                 options,
-                now.UtcDateTime,
-                requestCancellation.Token);
+                now.UtcDateTime)
+                ? _queryService.WithSelection(
+                    _projection,
+                    options.SelectedRecordIds,
+                    now.UtcDateTime)
+                : BuildProjection(
+                    session,
+                    _metadataResolver,
+                    options,
+                    now.UtcDateTime,
+                    requestCancellation.Token);
             EnsureCurrentProjectionRequest(
                 requestSequence,
                 requestCancellation);
@@ -1074,15 +1083,95 @@ internal sealed class TradeFeatureAdapter
         CancellationToken cancellationToken)
     {
         var session = _host.Session.Current;
-        _projection = BuildProjection(
+        _projection = CanReuseProjectionForSelectionOnly(
             session,
             _metadataResolver,
             options,
-            utcNow,
-            cancellationToken);
+            utcNow)
+            ? _queryService.WithSelection(
+                _projection,
+                options.SelectedRecordIds,
+                utcNow)
+            : BuildProjection(
+                session,
+                _metadataResolver,
+                options,
+                utcNow,
+                cancellationToken);
         _queryOptions = _projection.Options;
         _queryRevision++;
         _projectionCacheKey = CreateProjectionCacheKey(session, utcNow);
+    }
+
+    private bool CanReuseProjectionForSelectionOnly(
+        TradeSessionSnapshot session,
+        TradeQueryMetadataResolver resolver,
+        TradeQueryOptions options,
+        DateTime utcNow)
+    {
+        if (_projectionCacheKey is not { } cachedKey
+            || cachedKey != CreateProjectionCacheKey(session, utcNow))
+        {
+            return false;
+        }
+
+        CultureInfo culture;
+        try
+        {
+            culture = CultureInfo.GetCultureInfo(resolver.CultureName);
+        }
+        catch (CultureNotFoundException)
+        {
+            culture = CultureInfo.InvariantCulture;
+        }
+
+        return string.Equals(_projection.CultureName, culture.Name, StringComparison.Ordinal)
+               && AreNonSelectionOptionsEqual(_projection.Options, options);
+    }
+
+    private static bool AreNonSelectionOptionsEqual(
+        TradeQueryOptions current,
+        TradeQueryOptions candidate)
+    {
+        return current.From == candidate.From
+               && current.To == candidate.To
+               && string.Equals(
+                   current.SearchText ?? string.Empty,
+                   candidate.SearchText ?? string.Empty,
+                   StringComparison.Ordinal)
+               && current.Tier == candidate.Tier
+               && current.EnchantmentLevel == candidate.EnchantmentLevel
+               && current.Location == candidate.Location
+               && current.ProfitTimeAggregation == candidate.ProfitTimeAggregation
+               && current.RankingLimit == candidate.RankingLimit
+               && SetsEqual(current.SelectedTiers, candidate.SelectedTiers)
+               && SetsEqual(current.SelectedEnchantmentLevels, candidate.SelectedEnchantmentLevels)
+               && SetsEqual(current.SelectedLocations, candidate.SelectedLocations);
+    }
+
+    private static bool SetsEqual<T>(IReadOnlySet<T>? left, IReadOnlySet<T>? right)
+    {
+        var leftCount = left?.Count ?? 0;
+        var rightCount = right?.Count ?? 0;
+        if (leftCount != rightCount)
+        {
+            return false;
+        }
+
+        if (leftCount == 0)
+        {
+            return true;
+        }
+
+        foreach (var item in left!)
+        {
+            if (!right!.Contains(item))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private CultureInfo GetProjectionCulture()

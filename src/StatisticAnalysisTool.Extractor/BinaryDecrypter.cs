@@ -10,51 +10,36 @@ internal static class BinaryDecrypter
 
     public static async Task DecryptBinaryFileAsync(string inputPath, Stream outputStream)
     {
-        await using var inputFile = File.OpenRead(inputPath);
-        var fileBuffer = new byte[inputFile.Length];
-        _ = await inputFile.ReadAsync(fileBuffer, 0, fileBuffer.Length);
-
+        await using var inputFile = new FileStream(
+            inputPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            65_536,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
         using var tDes = DES.Create();
         tDes.IV = Iv;
         tDes.Mode = CipherMode.CBC;
         tDes.Key = Key;
-        var outBuffer = tDes.CreateDecryptor().TransformFinalBlock(fileBuffer, 0, fileBuffer.Length);
-
-        const int size = 4096;
-        var buffer = new byte[size];
-        int bytesRead;
-
-        await using GZipStream decompression = new GZipStream(new MemoryStream(outBuffer), CompressionMode.Decompress);
-        while ((bytesRead = decompression.Read(buffer, 0, buffer.Length)) > 0)
-        {
-            await outputStream.WriteAsync(buffer, 0, bytesRead);
-        }
+        using var decryptor = tDes.CreateDecryptor();
+        await using var cryptoStream = new CryptoStream(inputFile, decryptor, CryptoStreamMode.Read);
+        await using var decompression = new GZipStream(cryptoStream, CompressionMode.Decompress);
+        await decompression.CopyToAsync(outputStream, 65_536).ConfigureAwait(false);
     }
 
     public static async Task<MemoryStream> DecryptAndDecompressAsync(string inputPath)
     {
-        await using var inputFile = File.OpenRead(inputPath);
-        var fileBuffer = new byte[inputFile.Length];
-        int bytesRead = await inputFile.ReadAsync(fileBuffer, 0, fileBuffer.Length);
-
-        using var tDes = DES.Create();
-        tDes.IV = Iv;
-        tDes.Mode = CipherMode.CBC;
-        tDes.Key = Key;
-        var outBuffer = tDes.CreateDecryptor().TransformFinalBlock(fileBuffer, 0, bytesRead);
-
-        const int size = 4096;
-        var buffer = new byte[size];
-        int decompressedBytesRead;
-
-        await using GZipStream decompression = new GZipStream(new MemoryStream(outBuffer), CompressionMode.Decompress);
-        await using MemoryStream outputMemoryStream = new MemoryStream();
-
-        while ((decompressedBytesRead = await decompression.ReadAsync(buffer, 0, buffer.Length)) > 0)
+        var outputMemoryStream = new MemoryStream();
+        try
         {
-            await outputMemoryStream.WriteAsync(buffer, 0, decompressedBytesRead);
+            await DecryptBinaryFileAsync(inputPath, outputMemoryStream).ConfigureAwait(false);
+            outputMemoryStream.Position = 0;
+            return outputMemoryStream;
         }
-
-        return outputMemoryStream;
+        catch
+        {
+            await outputMemoryStream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 }

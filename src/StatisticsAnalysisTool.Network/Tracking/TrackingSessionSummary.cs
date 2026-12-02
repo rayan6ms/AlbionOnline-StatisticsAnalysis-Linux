@@ -22,48 +22,83 @@ public sealed record TrackingSessionSummary(
 
     public static TrackingSessionSummary FromObservations(IEnumerable<TrackingObservationSummary> observations)
     {
-        var summaries = observations.ToArray();
+        double fameGained = 0;
+        double silverGained = 0;
+        double silverLooted = 0;
+        double itemsLooted = 0;
+        double lootObjectsSeen = 0;
+        double harvestedResources = 0;
+        double harvestedStandard = 0;
+        double harvestedBonus = 0;
+        double harvestedPremium = 0;
+        double harvestFinishedActions = 0;
+        double harvestStartedActions = 0;
+        double reSpecGained = 0;
+        double mightGained = 0;
+        double favorGained = 0;
+        double paidSilverForReSpec = 0;
+        double factionFameGained = 0;
+        double factionPointsGained = 0;
+
+        foreach (var item in observations)
+        {
+            switch (item.Kind)
+            {
+                case TrackingObservationKind.Fame:
+                    if (item.Name == "fame_gained") fameGained += item.Total;
+                    break;
+                case TrackingObservationKind.Silver:
+                    if (item.Name == "silver_gained") silverGained += item.Total;
+                    break;
+                case TrackingObservationKind.Loot:
+                    if (item.Name == "silver_looted") silverLooted += item.Total;
+                    else if (item.Name == "item_looted") itemsLooted += item.Total;
+                    else if (item.Name == "loot_seen") lootObjectsSeen += item.Count;
+                    break;
+                case TrackingObservationKind.Harvesting:
+                    if (item.Name == "harvest_finished")
+                    {
+                        harvestedResources += item.Total;
+                        harvestFinishedActions += item.Count;
+                    }
+                    else if (item.Name == "harvest_standard_amount") harvestedStandard += item.Total;
+                    else if (item.Name == "harvest_collector_bonus") harvestedBonus += item.Total;
+                    else if (item.Name == "harvest_premium_bonus") harvestedPremium += item.Total;
+                    else if (item.Name == "harvest_started" || item.Name == "harvest_start_request")
+                    {
+                        harvestStartedActions += item.Count;
+                    }
+                    break;
+                case TrackingObservationKind.Progression:
+                    if (item.Name == "respec_gained") reSpecGained += item.Total;
+                    else if (item.Name == "might_gained") mightGained += item.Total;
+                    else if (item.Name == "favor_gained") favorGained += item.Total;
+                    else if (item.Name == "respec_silver_paid") paidSilverForReSpec += item.Total;
+                    else if (item.Name == "faction_fame_gained") factionFameGained += item.Total;
+                    else if (item.Name == "faction_points_gained") factionPointsGained += item.Total;
+                    break;
+            }
+        }
 
         return new TrackingSessionSummary(
-            Total(summaries, TrackingObservationKind.Fame, "fame_gained"),
-            Total(summaries, TrackingObservationKind.Silver, "silver_gained"),
-            Total(summaries, TrackingObservationKind.Loot, "silver_looted"),
-            Total(summaries, TrackingObservationKind.Loot, "item_looted"),
-            Count(summaries, TrackingObservationKind.Loot, "loot_seen"),
-            Total(summaries, TrackingObservationKind.Harvesting, "harvest_finished"),
-            Total(summaries, TrackingObservationKind.Harvesting, "harvest_standard_amount"),
-            Total(summaries, TrackingObservationKind.Harvesting, "harvest_collector_bonus"),
-            Total(summaries, TrackingObservationKind.Harvesting, "harvest_premium_bonus"),
-            Count(summaries, TrackingObservationKind.Harvesting, "harvest_finished"),
-            Count(summaries, TrackingObservationKind.Harvesting, "harvest_started")
-            + Count(summaries, TrackingObservationKind.Harvesting, "harvest_start_request"))
+            fameGained,
+            silverGained,
+            silverLooted,
+            itemsLooted,
+            lootObjectsSeen,
+            harvestedResources,
+            harvestedStandard,
+            harvestedBonus,
+            harvestedPremium,
+            harvestFinishedActions,
+            harvestStartedActions)
         {
-            ReSpecGained = Total(summaries, TrackingObservationKind.Progression, "respec_gained"),
-            MightGained = Total(summaries, TrackingObservationKind.Progression, "might_gained"),
-            FavorGained = Total(summaries, TrackingObservationKind.Progression, "favor_gained"),
-            PaidSilverForReSpec = Total(summaries, TrackingObservationKind.Progression, "respec_silver_paid"),
-            FactionFameGained = Total(summaries, TrackingObservationKind.Progression, "faction_fame_gained"),
-            FactionPointsGained = Total(summaries, TrackingObservationKind.Progression, "faction_points_gained")
+            ReSpecGained = reSpecGained,
+            MightGained = mightGained,
+            FavorGained = favorGained,
+            PaidSilverForReSpec = paidSilverForReSpec,
+            FactionFameGained = factionFameGained,
+            FactionPointsGained = factionPointsGained
         };
-    }
-
-    private static double Total(
-        IReadOnlyList<TrackingObservationSummary> observations,
-        TrackingObservationKind kind,
-        string name)
-    {
-        return observations
-            .Where(x => x.Kind == kind && x.Name == name)
-            .Sum(x => x.Total);
-    }
-
-    private static double Count(
-        IReadOnlyList<TrackingObservationSummary> observations,
-        TrackingObservationKind kind,
-        string name)
-    {
-        return observations
-            .Where(x => x.Kind == kind && x.Name == name)
-            .Sum(x => x.Count);
     }
 }

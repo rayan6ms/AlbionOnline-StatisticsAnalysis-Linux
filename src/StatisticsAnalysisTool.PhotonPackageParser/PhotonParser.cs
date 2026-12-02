@@ -60,9 +60,16 @@ public abstract class PhotonParser : IPhotonReceiver
         }
 
         var len = checked((int) payload.Length);
-        var tmp = new byte[len];
-        payload.CopyTo(tmp);
-        ReceivePacket(tmp);
+        var tmp = ArrayPool<byte>.Shared.Rent(len);
+        try
+        {
+            payload.CopyTo(tmp);
+            ReceivePacket(tmp.AsSpan(0, len));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(tmp);
+        }
     }
 
     protected abstract void OnRequest(byte operationCode, Dictionary<byte, object> parameters);
@@ -298,6 +305,7 @@ public abstract class PhotonParser : IPhotonReceiver
         ReadOnlySpan<byte> fragmentPayload)
     {
         byte[]? finishedPayload = null;
+        int finishedLength = 0;
         int discardedAssemblies = 0;
         int missingFragments = 0;
         long timestamp = Environment.TickCount64;
@@ -329,8 +337,9 @@ public abstract class PhotonParser : IPhotonReceiver
             }
             else if (assembly.IsComplete)
             {
+                finishedPayload = assembly.DetachPayload();
+                finishedLength = assembly.TotalLength;
                 RemoveFragmentAssembly(key, assembly);
-                finishedPayload = assembly.TotalPayload;
             }
         }
 
@@ -341,11 +350,18 @@ public abstract class PhotonParser : IPhotonReceiver
 
         if (finishedPayload is not null)
         {
-            HandleFinishedFragmentedPackage(finishedPayload);
+            try
+            {
+                HandleFinishedFragmentedPackage(finishedPayload.AsSpan(0, finishedLength));
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(finishedPayload);
+            }
         }
     }
 
-    private void HandleFinishedFragmentedPackage(byte[] totalPayload)
+    private void HandleFinishedFragmentedPackage(ReadOnlySpan<byte> totalPayload)
     {
         int offset = 0;
         HandleSendReliable(totalPayload, ref offset, totalPayload.Length);
@@ -396,6 +412,7 @@ public abstract class PhotonParser : IPhotonReceiver
                     if (_pendingFragments.Remove(key, out PhotonFragmentAssembly? assembly))
                     {
                         _pendingFragmentBytes -= assembly.TotalLength;
+                        assembly.Dispose();
                     }
                 }
             }
@@ -445,6 +462,8 @@ public abstract class PhotonParser : IPhotonReceiver
         {
             _pendingFragmentBytes -= assembly.TotalLength;
         }
+
+        assembly.Dispose();
     }
 
     private static void ReportMalformedPhotonPayload(int packetOffset, int remainingLength)

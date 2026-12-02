@@ -977,6 +977,66 @@ public sealed class TradeControlHeadlessTests
         asyncVm.Icon.Should().BeSameAs(cachedIcon);
     }
 
+    [AvaloniaTest]
+    public void TradeItemImageViewModel_DeferredMode_OnlyLoadsWhenActivated_AndReleasesOnDeactivate()
+    {
+        var fallback = new Avalonia.Media.DrawingImage();
+        var loadedIcon = new Avalonia.Media.DrawingImage();
+        var item = FixtureCatalog.Entries[0];
+        var resolveCalls = 0;
+
+        var deferredVm = new TradeItemImageViewModel(
+            item,
+            fallback,
+            (_, _) =>
+            {
+                resolveCalls++;
+                return Task.FromResult<Avalonia.Media.IImage?>(loadedIcon);
+            },
+            CancellationToken.None,
+            deferLoad: true);
+
+        resolveCalls.Should().Be(0);
+        deferredVm.Icon.Should().BeSameAs(fallback);
+
+        deferredVm.Activate();
+        resolveCalls.Should().Be(1);
+        deferredVm.Icon.Should().BeSameAs(loadedIcon);
+
+        deferredVm.Deactivate();
+        deferredVm.Icon.Should().BeSameAs(fallback);
+    }
+
+    [AvaloniaTest]
+    public void TradePanelViewModel_SplitterDrag_CoalescesIntermediateUpdatesUntilDragEnds()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            "sat-trade-splitter-drag-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var savedPositions = new List<double>();
+            var panel = CreatePanel(
+                directory,
+                "populated",
+                position => savedPositions.Add(position));
+
+            panel.BeginSplitterDrag();
+            panel.SplitterPosition = 140;
+            panel.SplitterPosition = 155;
+            panel.SplitterPosition = 170;
+            savedPositions.Should().BeEmpty();
+
+            panel.EndSplitterDrag();
+            savedPositions.Should().Equal(170);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static TradePanelViewModel CreatePanel(
         string directory,
         string mode,

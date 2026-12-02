@@ -196,7 +196,13 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
         }
     }
 
-    public ObservableCollection<ItemSearchRowViewModel> Rows { get; } = [];
+    private IReadOnlyList<ItemSearchRowViewModel> _rows = Array.Empty<ItemSearchRowViewModel>();
+
+    public IReadOnlyList<ItemSearchRowViewModel> Rows
+    {
+        get => _rows;
+        private set => SetField(ref _rows, value);
+    }
     public IReadOnlyList<ItemSearchFilterOption<string?>> CategoryOptions
         { get; private set; }
     public IReadOnlyList<ItemSearchFilterOption<string?>> SubCategory1Options
@@ -444,7 +450,7 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
     {
         _catalog = ItemCatalog.Empty;
         _selectedRow = null;
-        Rows.Clear();
+        Rows = Array.Empty<ItemSearchRowViewModel>();
         ItemDetails.ReleaseTransientCatalogForMemory();
         OnPropertyChanged(nameof(SelectedRow));
         OnPropertyChanged(nameof(IsItemDetailsSelected));
@@ -553,7 +559,7 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
     {
         if (!IsFixture && _catalog.Count == 0)
         {
-            Rows.Clear();
+            Rows = Array.Empty<ItemSearchRowViewModel>();
             CounterText = "0/0";
             LocalImageCounterText = _getCachedImageCount().ToString("N0");
             OnPropertyChanged(nameof(CounterText));
@@ -579,10 +585,11 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                 ShowOnlyFavorites),
             _translations.CultureName,
             _states);
-        Rows.Clear();
-        foreach (var result in snapshot.Items)
+        var nextRows = new ItemSearchRowViewModel[snapshot.Items.Count];
+        for (var i = 0; i < snapshot.Items.Count; i++)
         {
-            Rows.Add(new ItemSearchRowViewModel(
+            var result = snapshot.Items[i];
+            nextRows[i] = new ItemSearchRowViewModel(
                 result,
                 _fallbackImage,
                 result.EstimatedMarketValue <= 0
@@ -594,8 +601,10 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                     result.EstimatedMarketValueUpdatedAt),
                 $"{AlertText}: {result.DisplayName}",
                 $"{ThresholdText}: {result.DisplayName}",
-                $"{FavoriteText}: {result.DisplayName}"));
+                $"{FavoriteText}: {result.DisplayName}");
         }
+
+        Rows = nextRows;
 
         CounterText = $"{snapshot.FilteredCount:N0}/{snapshot.TotalCount:N0}";
         LocalImageCounterText = _getCachedImageCount().ToString("N0");
@@ -604,10 +613,10 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(ItemCounterAutomationText));
         OnPropertyChanged(nameof(ImageCounterAutomationText));
         var revision = ++_imageLoadRevision;
-        var initialBatchCount = Math.Min(Rows.Count, MaxInitialImageLoads);
+        var initialBatchCount = Math.Min(nextRows.Length, MaxInitialImageLoads);
         if (initialBatchCount > 0)
         {
-            _ = LoadImagesAsync(Rows.Take(initialBatchCount).ToArray(), revision);
+            _ = LoadImagesAsync(nextRows.Take(initialBatchCount).ToArray(), revision);
         }
     }
 

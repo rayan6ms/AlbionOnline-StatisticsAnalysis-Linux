@@ -115,6 +115,18 @@ public sealed class GatheringSessionHost
         try
         {
             RequireLoaded();
+            if (!_state.NeedsReplayBaseline
+                && _state.ResumeAfterRecovery is null
+                && snapshot.CaptureStartedAt is not null
+                && snapshot.CaptureStartedAt == _state.Replay.CaptureStartedAt
+                && snapshot.LatestCaptureSequence == _state.Replay.LastCaptureSequence
+                && (snapshot.LatestGatheringEventSequence ?? 0) <= _state.Replay.LastGatheringSequence
+                && (snapshot.LatestFishingCompletionSequence ?? 0) <= _state.Replay.LastFishingCompletionSequence
+                && (snapshot.LatestCharacterLifecycleSequence ?? 0) <= _state.Replay.LastLifecycleSequence)
+            {
+                return Current;
+            }
+
             var replay = new GatheringSessionReplayService(_store.Server); replay.Restore(_replay.CreateCheckpoint());
             var rows = _rows.Select(x => new GatheringOwnedRow(GatheringSessionRecordCodec.Clone(x.Row), x.Proof)).ToList();
             var state = _state;
@@ -212,7 +224,7 @@ public sealed class GatheringSessionHost
             if (replay.ActiveSession is not null || after.LastLifecycleWasLogout || after.CaptureStartedAt != before.CaptureStartedAt)
                 state = state with { ResumeAfterRecovery = null };
             state = state with { Replay = after };
-            if (Unchanged(rows, state)) return Current;
+            if (Unchanged(rows, state, attributed.Count == 0 && changes.Count == 0)) return Current;
             await Commit(rows, state, cancellationToken, changes.ToArray(), requiresRebuild: false).ConfigureAwait(false);
             return Current;
         }
@@ -378,9 +390,29 @@ public sealed class GatheringSessionHost
         }
         finally { _gate.Release(); }
     }
-    private bool Unchanged(List<GatheringOwnedRow> rows, GatheringReplayStorageState state)
-        => JsonSerializer.Serialize(rows, GatheringSessionRecordCodec.JsonOptions) == JsonSerializer.Serialize(_rows, GatheringSessionRecordCodec.JsonOptions)
-            && JsonSerializer.Serialize(state, GatheringSessionRecordCodec.JsonOptions) == JsonSerializer.Serialize(_state, GatheringSessionRecordCodec.JsonOptions);
+    private bool Unchanged(List<GatheringOwnedRow> rows, GatheringReplayStorageState state, bool rowsUntouched)
+    {
+        if (!rowsUntouched
+            && JsonSerializer.Serialize(rows, GatheringSessionRecordCodec.JsonOptions)
+               != JsonSerializer.Serialize(_rows, GatheringSessionRecordCodec.JsonOptions))
+        {
+            return false;
+        }
+
+        if (rowsUntouched && rows.Count == _rows.Count)
+        {
+            for (var i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Proof != _rows[i].Proof)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return JsonSerializer.Serialize(state, GatheringSessionRecordCodec.JsonOptions)
+               == JsonSerializer.Serialize(_state, GatheringSessionRecordCodec.JsonOptions);
+    }
     private async Task<bool> Commit(List<GatheringOwnedRow> rows, GatheringReplayStorageState state, CancellationToken cancellationToken,
         IReadOnlyList<Guid>? changedRows = null, bool requiresRebuild = true)
     {

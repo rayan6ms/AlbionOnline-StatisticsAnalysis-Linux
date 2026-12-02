@@ -65,14 +65,15 @@ internal sealed class LinuxGameProcessWatcherService : IDisposable
         }
 
         var options = _optionsProvider();
+        if (!options.AnyEnabled)
+        {
+            _lastRunningState = null;
+            return;
+        }
+
         var isRunning = _isGameRunningProbe();
         var previous = _lastRunningState;
         _lastRunningState = isRunning;
-
-        if (!options.AnyEnabled)
-        {
-            return;
-        }
 
         if (isRunning && previous != true)
         {
@@ -180,22 +181,13 @@ internal sealed class LinuxGameProcessWatcherService : IDisposable
                 string? cmdline = null;
                 try
                 {
-                    var commPath = Path.Combine(dir, "comm");
-                    if (File.Exists(commPath))
-                    {
-                        comm = File.ReadAllText(commPath);
-                    }
-
+                    comm = File.ReadAllText(Path.Combine(dir, "comm"));
                     if (MatchesProcessToken(comm))
                     {
                         return true;
                     }
 
-                    var cmdlinePath = Path.Combine(dir, "cmdline");
-                    if (File.Exists(cmdlinePath))
-                    {
-                        cmdline = File.ReadAllText(cmdlinePath);
-                    }
+                    cmdline = File.ReadAllText(Path.Combine(dir, "cmdline"));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

@@ -134,16 +134,21 @@ fi
 
 [[ -d "$src_capture" && -f "$src_unit" ]] || { echo "Missing capture helper payload." >&2; exit 1; }
 
-system_libpcap="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
-if [[ -z "$system_libpcap" ]]; then
-  for candidate in /usr/lib64/libpcap.so.1 /lib64/libpcap.so.1 /usr/lib/x86_64-linux-gnu/libpcap.so.0.8; do
-    if [[ -e "$candidate" ]]; then
-      system_libpcap="$candidate"
-      break
-    fi
-  done
+helper_needs_libpcap=false
+system_libpcap=""
+if [[ -f "$src_capture/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+  helper_needs_libpcap=true
+  system_libpcap="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
+  if [[ -z "$system_libpcap" ]]; then
+    for candidate in /usr/lib64/libpcap.so.1 /lib64/libpcap.so.1 /usr/lib/x86_64-linux-gnu/libpcap.so.0.8; do
+      if [[ -e "$candidate" ]]; then
+        system_libpcap="$candidate"
+        break
+      fi
+    done
+  fi
+  [[ -n "$system_libpcap" ]] || { echo "libpcap was not found on this system." >&2; exit 1; }
 fi
-[[ -n "$system_libpcap" ]] || { echo "libpcap was not found on this system." >&2; exit 1; }
 
 tmp_dir="/usr/local/libexec/.albion-capture-install.$$"
 rm -rf -- "$tmp_dir"
@@ -152,9 +157,11 @@ cp -a "$src_capture/." "$tmp_dir/"
 find "$tmp_dir" -type d -exec chmod 0755 {} +
 find "$tmp_dir" -type f -exec chmod 0644 {} +
 chmod 0755 "$tmp_dir/StatisticsAnalysisTool.LinuxProbe"
-install -d -m 0755 "$tmp_dir/runtimes/linux-x64/lib/net7.0"
-ln -sf "$system_libpcap" "$tmp_dir/libpcap.so"
-ln -sf "$system_libpcap" "$tmp_dir/runtimes/linux-x64/lib/net7.0/libpcap.so"
+if [[ "$helper_needs_libpcap" == true ]]; then
+  install -d -m 0755 "$tmp_dir/runtimes/linux-x64/lib/net7.0"
+  ln -sf "$system_libpcap" "$tmp_dir/libpcap.so"
+  ln -sf "$system_libpcap" "$tmp_dir/runtimes/linux-x64/lib/net7.0/libpcap.so"
+fi
 chown -R root:root "$tmp_dir"
 setcap cap_net_raw,cap_net_admin=ep "$tmp_dir/StatisticsAnalysisTool.LinuxProbe"
 
@@ -189,10 +196,17 @@ run_privileged() {
 
 has_ready_capture_helper() {
   local probe
+  local bundled_is_native=false
+  if [[ ! -f "$SRC_CAPTURE/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+    bundled_is_native=true
+  fi
   for probe in \
     /usr/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe \
     /usr/local/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe; do
     if [[ -x "$probe" ]] && command -v getcap >/dev/null 2>&1; then
+      if [[ "$bundled_is_native" == true && -f "$(dirname "$probe")/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+        continue
+      fi
       local caps
       caps="$(getcap "$probe" 2>/dev/null || true)"
       if [[ "$caps" == *"cap_net_raw"* && "$caps" == *"cap_net_admin"* ]]; then

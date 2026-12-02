@@ -115,6 +115,17 @@ public sealed class DamageMeterSessionService
     public DamageMeterSessionSnapshot Current { get; private set; } =
         DamageMeterSessionSnapshot.Empty;
 
+    internal bool HasSequenceGap
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _hasSequenceGap;
+            }
+        }
+    }
+
     public bool IsTrackingActive { get; set; } = true;
     public bool OnlyDamageToPlayersCounts { get; set; }
     public bool IsDamageMeterResetByMapChangeActive { get; set; }
@@ -127,6 +138,23 @@ public sealed class DamageMeterSessionService
 
         lock (_sync)
         {
+            ApplyCoreLocked(snapshot);
+            return UpdateCurrent();
+        }
+    }
+
+    internal void ApplyForRecovery(TrackingPacketSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        lock (_sync)
+        {
+            ApplyCoreLocked(snapshot);
+        }
+    }
+
+    private void ApplyCoreLocked(TrackingPacketSnapshot snapshot)
+    {
             if (_captureStartedAt is { } previousCapture
                 && snapshot.CaptureStartedAt is { } currentCapture
                 && previousCapture != currentCapture)
@@ -140,53 +168,65 @@ public sealed class DamageMeterSessionService
             }
 
             _captureStartedAt = snapshot.CaptureStartedAt ?? _captureStartedAt;
-            var healthEvents = (snapshot.CombatHealthEvents ?? [])
-                .Where(x => x.Sequence > (_latestSequence ?? 0))
-                .OrderBy(x => x.Sequence)
-                .ToArray();
-            var healthIndex = 0;
-            foreach (var lifecycleEvent in
-                     (snapshot.CombatLifecycleEvents ?? [])
-                     .Where(x =>
-                         x.Sequence > (_latestLifecycleSequence ?? 0))
-                     .OrderBy(x => x.Sequence))
+            var hasNewHealth = snapshot.LatestCombatHealthEventSequence is { } latestH
+                && latestH > (_latestSequence ?? 0);
+            var hasNewLifecycle = snapshot.LatestCombatLifecycleEventSequence is { } latestL
+                && latestL > (_latestLifecycleSequence ?? 0);
+            if (hasNewHealth || hasNewLifecycle)
             {
-                while (healthIndex < healthEvents.Length
-                       && healthEvents[healthIndex].Sequence
-                       <= lifecycleEvent.AfterCombatHealthEventSequence)
+                var healthEvents = hasNewHealth
+                    ? (snapshot.CombatHealthEvents ?? [])
+                        .Where(x => x.Sequence > (_latestSequence ?? 0))
+                        .OrderBy(x => x.Sequence)
+                        .ToArray()
+                    : [];
+                var healthIndex = 0;
+                if (hasNewLifecycle)
+                {
+                    foreach (var lifecycleEvent in
+                             (snapshot.CombatLifecycleEvents ?? [])
+                             .Where(x =>
+                                 x.Sequence > (_latestLifecycleSequence ?? 0))
+                             .OrderBy(x => x.Sequence))
+                    {
+                        while (healthIndex < healthEvents.Length
+                               && healthEvents[healthIndex].Sequence
+                               <= lifecycleEvent.AfterCombatHealthEventSequence)
+                        {
+                            ApplySequenced(healthEvents[healthIndex++]);
+                        }
+
+                        if (lifecycleEvent.AfterCombatHealthEventSequence
+                            > (_latestSequence ?? 0))
+                        {
+                            _hasSequenceGap = true;
+                            _latestSequence =
+                                lifecycleEvent.AfterCombatHealthEventSequence;
+                        }
+
+                        ApplyLifecycleSequenced(lifecycleEvent);
+                    }
+                }
+
+                while (healthIndex < healthEvents.Length)
                 {
                     ApplySequenced(healthEvents[healthIndex++]);
                 }
 
-                if (lifecycleEvent.AfterCombatHealthEventSequence
-                    > (_latestSequence ?? 0))
+                if (snapshot.LatestCombatHealthEventSequence is { } latest
+                    && latest > (_latestSequence ?? 0))
                 {
                     _hasSequenceGap = true;
-                    _latestSequence =
-                        lifecycleEvent.AfterCombatHealthEventSequence;
+                    _latestSequence = latest;
                 }
 
-                ApplyLifecycleSequenced(lifecycleEvent);
-            }
-
-            while (healthIndex < healthEvents.Length)
-            {
-                ApplySequenced(healthEvents[healthIndex++]);
-            }
-
-            if (snapshot.LatestCombatHealthEventSequence is { } latest
-                && latest > (_latestSequence ?? 0))
-            {
-                _hasSequenceGap = true;
-                _latestSequence = latest;
-            }
-
-            if (snapshot.LatestCombatLifecycleEventSequence is
-                    { } latestLifecycle
-                && latestLifecycle > (_latestLifecycleSequence ?? 0))
-            {
-                _hasSequenceGap = true;
-                _latestLifecycleSequence = latestLifecycle;
+                if (snapshot.LatestCombatLifecycleEventSequence is
+                        { } latestLifecycle
+                    && latestLifecycle > (_latestLifecycleSequence ?? 0))
+                {
+                    _hasSequenceGap = true;
+                    _latestLifecycleSequence = latestLifecycle;
+                }
             }
 
             if (_hasSequenceGap)
@@ -197,8 +237,6 @@ public sealed class DamageMeterSessionService
 
             ObserveLocalPlayer(snapshot.CurrentPlayer);
             AdvanceSnapshotTime(snapshot.CreatedAt);
-            return UpdateCurrent();
-        }
     }
 
     public DamageMeterSessionSnapshot Record(
@@ -213,6 +251,17 @@ public sealed class DamageMeterSessionService
         }
     }
 
+    internal void RecordForRecovery(
+        TrackingCombatHealthEvent combatEvent)
+    {
+        ArgumentNullException.ThrowIfNull(combatEvent);
+
+        lock (_sync)
+        {
+            ApplySequenced(combatEvent);
+        }
+    }
+
     public DamageMeterSessionSnapshot Record(
         TrackingCombatLifecycleEvent lifecycleEvent)
     {
@@ -222,6 +271,17 @@ public sealed class DamageMeterSessionService
         {
             ApplyLifecycleSequenced(lifecycleEvent);
             return UpdateCurrent();
+        }
+    }
+
+    internal void RecordForRecovery(
+        TrackingCombatLifecycleEvent lifecycleEvent)
+    {
+        ArgumentNullException.ThrowIfNull(lifecycleEvent);
+
+        lock (_sync)
+        {
+            ApplyLifecycleSequenced(lifecycleEvent);
         }
     }
 
@@ -261,6 +321,16 @@ public sealed class DamageMeterSessionService
             _hasSequenceGap = false;
             _stateRevision++;
             return UpdateCurrent();
+        }
+    }
+
+    internal void ResetForRecovery()
+    {
+        lock (_sync)
+        {
+            ClearSessionValues();
+            _hasSequenceGap = false;
+            _stateRevision++;
         }
     }
 
@@ -475,6 +545,11 @@ public sealed class DamageMeterSessionService
                     TopStatistics = CreateTopStatistics(),
                     YourStats = CreateYourStats()
                 });
+                const int maxAutomaticSnapshots = 64;
+                if (_automaticSnapshots.Count > maxAutomaticSnapshots)
+                {
+                    _automaticSnapshots.RemoveRange(0, _automaticSnapshots.Count - maxAutomaticSnapshots);
+                }
             }
         }
 
@@ -1422,7 +1497,10 @@ public sealed class DamageMeterSessionService
         public List<DamageMeterCombatInterval> CombatIntervals { get; } = [];
         public HashSet<long> LastHitTargetObjectIds { get; } = [];
         public HashSet<long> AttackedTargetObjectIds { get; } = [];
-        public List<DamageMeterBurstEvent> RecentDamageEvents { get; } = [];
+        private readonly Queue<(DateTimeOffset Timestamp, long Value)> _burst5s = new();
+        private readonly Queue<(DateTimeOffset Timestamp, long Value)> _burst10s = new();
+        private long _burst5sSum;
+        private long _burst10sSum;
         public TrackingCombatEquipment? Equipment { get; private set; }
 
         public void UpdateCombatTime(
@@ -1523,23 +1601,26 @@ public sealed class DamageMeterSessionService
                 }
             }
 
-            RecentDamageEvents.Add(new DamageMeterBurstEvent(
-                occurredAt,
-                value));
-            RecentDamageEvents.RemoveAll(x =>
-                occurredAt - x.Timestamp > TenSecondBurstWindow);
-            var tenSecondDamage =
-                RecentDamageEvents.Sum(x => x.Value);
-            var fiveSecondDamage = RecentDamageEvents
-                .Where(x =>
-                    occurredAt - x.Timestamp <= FiveSecondBurstWindow)
-                .Sum(x => x.Value);
+            _burst5s.Enqueue((occurredAt, value));
+            _burst5sSum += value;
+            while (_burst5s.Count > 0 && occurredAt - _burst5s.Peek().Timestamp > FiveSecondBurstWindow)
+            {
+                _burst5sSum -= _burst5s.Dequeue().Value;
+            }
+
+            _burst10s.Enqueue((occurredAt, value));
+            _burst10sSum += value;
+            while (_burst10s.Count > 0 && occurredAt - _burst10s.Peek().Timestamp > TenSecondBurstWindow)
+            {
+                _burst10sSum -= _burst10s.Dequeue().Value;
+            }
+
             HighestBurstDamageFiveSeconds = Math.Max(
                 HighestBurstDamageFiveSeconds,
-                fiveSecondDamage);
+                _burst5sSum);
             HighestBurstDamageTenSeconds = Math.Max(
                 HighestBurstDamageTenSeconds,
-                tenSecondDamage);
+                _burst10sSum);
         }
 
         public DamageMeterPlayerSnapshot ToSnapshot()
@@ -1613,7 +1694,7 @@ public sealed class DamageMeterSessionService
                     HighestBurstDamageFiveSeconds,
                 HighestBurstDamageTenSeconds =
                     HighestBurstDamageTenSeconds,
-                RecentDamageEvents = RecentDamageEvents
+                RecentDamageEvents = _burst10s
                     .Select(x =>
                         new TrackingDamageMeterRecoveryBurstEvent(
                             x.Timestamp,
@@ -1647,11 +1728,13 @@ public sealed class DamageMeterSessionService
                 recovered.LastHitTargetObjectIds ?? []);
             player.AttackedTargetObjectIds.UnionWith(
                 recovered.AttackedTargetObjectIds ?? []);
-            player.RecentDamageEvents.AddRange(
-                (recovered.RecentDamageEvents ?? []).Select(x =>
-                    new DamageMeterBurstEvent(
-                        x.Timestamp,
-                        x.Value)));
+            foreach (var burstEvent in recovered.RecentDamageEvents ?? [])
+            {
+                player._burst5s.Enqueue((burstEvent.Timestamp, burstEvent.Value));
+                player._burst5sSum += burstEvent.Value;
+                player._burst10s.Enqueue((burstEvent.Timestamp, burstEvent.Value));
+                player._burst10sSum += burstEvent.Value;
+            }
             player.CombatIntervals.AddRange(
                 (recovered.CombatIntervals ?? []).Select(x =>
                     new DamageMeterCombatInterval(
@@ -1698,7 +1781,12 @@ public sealed class DamageMeterSessionService
         public long PeakDamageThreeSeconds { get; set; }
         public long PeakDamageFiveSeconds { get; set; }
         public long PeakDamageTenSeconds { get; set; }
-        public List<DamageMeterBurstEvent> RecentDamageEvents { get; } = [];
+        private readonly Queue<(DateTimeOffset Timestamp, long Value)> _burst3s = new();
+        private readonly Queue<(DateTimeOffset Timestamp, long Value)> _burst5s = new();
+        private readonly Queue<(DateTimeOffset Timestamp, long Value)> _burst10s = new();
+        private long _burst3sSum;
+        private long _burst5sSum;
+        private long _burst10sSum;
         public Dictionary<long, HealingTargetState> HealingTargets { get; } =
             [];
         public Dictionary<int, long> TakenDamageBySpell { get; } = [];
@@ -1718,28 +1806,30 @@ public sealed class DamageMeterSessionService
                 PveDamage += value;
             }
 
-            RecentDamageEvents.Add(new DamageMeterBurstEvent(
-                occurredAt,
-                value));
-            RecentDamageEvents.RemoveAll(x =>
-                occurredAt - x.Timestamp > TenSecondBurstWindow);
-            PeakDamageThreeSeconds = Math.Max(
-                PeakDamageThreeSeconds,
-                RecentDamageEvents
-                    .Where(x =>
-                        occurredAt - x.Timestamp
-                        <= ThreeSecondBurstWindow)
-                    .Sum(x => x.Value));
-            PeakDamageFiveSeconds = Math.Max(
-                PeakDamageFiveSeconds,
-                RecentDamageEvents
-                    .Where(x =>
-                        occurredAt - x.Timestamp
-                        <= FiveSecondBurstWindow)
-                    .Sum(x => x.Value));
-            PeakDamageTenSeconds = Math.Max(
-                PeakDamageTenSeconds,
-                RecentDamageEvents.Sum(x => x.Value));
+            _burst3s.Enqueue((occurredAt, value));
+            _burst3sSum += value;
+            while (_burst3s.Count > 0 && occurredAt - _burst3s.Peek().Timestamp > ThreeSecondBurstWindow)
+            {
+                _burst3sSum -= _burst3s.Dequeue().Value;
+            }
+
+            _burst5s.Enqueue((occurredAt, value));
+            _burst5sSum += value;
+            while (_burst5s.Count > 0 && occurredAt - _burst5s.Peek().Timestamp > FiveSecondBurstWindow)
+            {
+                _burst5sSum -= _burst5s.Dequeue().Value;
+            }
+
+            _burst10s.Enqueue((occurredAt, value));
+            _burst10sSum += value;
+            while (_burst10s.Count > 0 && occurredAt - _burst10s.Peek().Timestamp > TenSecondBurstWindow)
+            {
+                _burst10sSum -= _burst10s.Dequeue().Value;
+            }
+
+            PeakDamageThreeSeconds = Math.Max(PeakDamageThreeSeconds, _burst3sSum);
+            PeakDamageFiveSeconds = Math.Max(PeakDamageFiveSeconds, _burst5sSum);
+            PeakDamageTenSeconds = Math.Max(PeakDamageTenSeconds, _burst10sSum);
         }
 
         public void RecordHeal(
@@ -1774,7 +1864,7 @@ public sealed class DamageMeterSessionService
                 PeakDamageThreeSeconds,
                 PeakDamageFiveSeconds,
                 PeakDamageTenSeconds,
-                RecentDamageEvents
+                _burst10s
                     .Select(x =>
                         new TrackingDamageMeterRecoveryBurstEvent(
                             x.Timestamp,
@@ -1811,9 +1901,15 @@ public sealed class DamageMeterSessionService
                 PeakDamageTenSeconds =
                     recovered.PeakDamageTenSeconds
             };
-            state.RecentDamageEvents.AddRange(
-                (recovered.RecentDamageEvents ?? []).Select(x =>
-                    new DamageMeterBurstEvent(x.Timestamp, x.Value)));
+            foreach (var burstEvent in recovered.RecentDamageEvents ?? [])
+            {
+                state._burst3s.Enqueue((burstEvent.Timestamp, burstEvent.Value));
+                state._burst3sSum += burstEvent.Value;
+                state._burst5s.Enqueue((burstEvent.Timestamp, burstEvent.Value));
+                state._burst5sSum += burstEvent.Value;
+                state._burst10s.Enqueue((burstEvent.Timestamp, burstEvent.Value));
+                state._burst10sSum += burstEvent.Value;
+            }
             foreach (var target in recovered.HealingTargets ?? [])
             {
                 state.HealingTargets[target.Participant.ObjectId] =

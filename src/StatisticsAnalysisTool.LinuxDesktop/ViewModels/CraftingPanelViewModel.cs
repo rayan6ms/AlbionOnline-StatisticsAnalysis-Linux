@@ -638,7 +638,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
     private readonly Dictionary<(string ItemUniqueName, int QualityLevel), BlackMarketItemRowViewModel> _rowsByKey = new();
     private readonly HashSet<string> _hydratedUniqueNames = new(StringComparer.Ordinal);
     private readonly List<BlackMarketItemRowViewModel> _allRows = [];
-    private readonly ObservableCollection<BlackMarketItemRowViewModel> _filteredItems = [];
+    private IReadOnlyList<BlackMarketItemRowViewModel> _filteredItems = Array.Empty<BlackMarketItemRowViewModel>();
     private bool _rowsDirty;
     private ItemCatalog _itemCatalog = ItemCatalog.Empty;
     private CurrentBlackMarketHistoryStore? _store;
@@ -708,13 +708,14 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public DashboardTranslations Translations => _translations;
     public CurrentBlackMarketHistoryService Service => _service;
-    public ObservableCollection<BlackMarketItemRowViewModel> FilteredItems
+    public IReadOnlyList<BlackMarketItemRowViewModel> FilteredItems
     {
         get
         {
             EnsureRowsInitialized();
             return _filteredItems;
         }
+        private set => SetField(ref _filteredItems, value);
     }
     public ObservableCollection<CraftingCategoryOption> ItemShopCategories { get; } = [];
     public ObservableCollection<CraftingCategoryOption> ItemSubCategories1 { get; } = [];
@@ -921,7 +922,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         _allRows.Clear();
         _rowsByKey.Clear();
         _hydratedUniqueNames.Clear();
-        _filteredItems.Clear();
+        FilteredItems = Array.Empty<BlackMarketItemRowViewModel>();
         _selectedItem = null;
         _rowsDirty = true;
         RebuildCategories();
@@ -939,7 +940,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         _rowsByKey.TrimExcess();
         _hydratedUniqueNames.Clear();
         _hydratedUniqueNames.TrimExcess();
-        _filteredItems.Clear();
+        FilteredItems = Array.Empty<BlackMarketItemRowViewModel>();
         _selectedItem = null;
         _rowsDirty = true;
         _chartSeries = [];
@@ -1151,19 +1152,21 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             EnchantmentLevel: _selectedLevel.Key >= 0 ? _selectedLevel.Key : null,
             QualityLevel: _selectedQuality.Key);
 
-        _filteredItems.Clear();
+        var nextFiltered = new List<BlackMarketItemRowViewModel>();
         foreach (var row in _allRows)
         {
             if (CurrentBlackMarketHistoryService.MatchesFilter(row.ToDescriptor(), filter))
             {
-                _filteredItems.Add(row);
+                nextFiltered.Add(row);
             }
         }
 
-        ItemCounterText = $"{_filteredItems.Count:N0}/{_allRows.Count:N0}";
-        if (_selectedItem is not null && !_filteredItems.Contains(_selectedItem))
+        FilteredItems = nextFiltered;
+
+        ItemCounterText = $"{nextFiltered.Count:N0}/{_allRows.Count:N0}";
+        if (_selectedItem is not null && !nextFiltered.Contains(_selectedItem))
         {
-            SelectedItem = _filteredItems.FirstOrDefault();
+            SelectedItem = nextFiltered.FirstOrDefault();
         }
 
         HydrateVisibleRowIcons();

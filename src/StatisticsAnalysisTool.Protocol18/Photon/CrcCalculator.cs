@@ -12,6 +12,26 @@ public static class CrcCalculator
         return Calculate(bytes, bytes.Length, 0);
     }
 
+    private static readonly uint[] CrcTable = CreateTable();
+
+    private static uint[] CreateTable()
+    {
+        const uint polynomial = 0xEDB88320u;
+        var table = new uint[256];
+        for (uint i = 0; i < 256; i++)
+        {
+            uint crc = i;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1u) != 0u ? (crc >> 1) ^ polynomial : crc >> 1;
+            }
+
+            table[i] = crc;
+        }
+
+        return table;
+    }
+
     public static uint Calculate(ReadOnlySpan<byte> bytes, int zeroedOffset, int zeroedLength)
     {
         if (zeroedOffset < 0 || zeroedLength < 0 || zeroedOffset > bytes.Length - zeroedLength)
@@ -19,26 +39,23 @@ public static class CrcCalculator
             throw new ArgumentOutOfRangeException(nameof(zeroedOffset));
         }
 
-        int zeroedEnd = zeroedOffset + zeroedLength;
+        uint[] table = CrcTable;
         uint result = uint.MaxValue;
-        const uint key = 3988292384u;
+        int zeroedEnd = zeroedOffset + zeroedLength;
 
-        for (int i = 0; i < bytes.Length; i++)
+        for (int i = 0; i < zeroedOffset; i++)
         {
-            byte value = i >= zeroedOffset && i < zeroedEnd ? (byte) 0 : bytes[i];
-            result ^= value;
+            result = (result >> 8) ^ table[(byte) (result ^ bytes[i])];
+        }
 
-            for (int j = 0; j < 8; j++)
-            {
-                if ((result & 1u) > 0u)
-                {
-                    result = result >> 1 ^ key;
-                }
-                else
-                {
-                    result >>= 1;
-                }
-            }
+        for (int i = 0; i < zeroedLength; i++)
+        {
+            result = (result >> 8) ^ table[(byte) result];
+        }
+
+        for (int i = zeroedEnd; i < bytes.Length; i++)
+        {
+            result = (result >> 8) ^ table[(byte) (result ^ bytes[i])];
         }
 
         return result;

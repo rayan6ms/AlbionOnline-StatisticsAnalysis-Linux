@@ -42,6 +42,22 @@ public static class CurrentLossExplorerApiParser
     public static IReadOnlyList<CurrentLossExplorerEvent> ParseEventsJson(string json)
     {
         var responses = JsonSerializer.Deserialize<List<LossEventResponse>>(json, JsonOptions);
+        return MapResponses(responses);
+    }
+
+    public static async Task<IReadOnlyList<CurrentLossExplorerEvent>> ParseEventsJsonAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        var responses = await JsonSerializer.DeserializeAsync<List<LossEventResponse>>(
+            stream,
+            JsonOptions,
+            cancellationToken).ConfigureAwait(false);
+        return MapResponses(responses);
+    }
+
+    private static IReadOnlyList<CurrentLossExplorerEvent> MapResponses(List<LossEventResponse>? responses)
+    {
         if (responses is null)
         {
             return [];
@@ -192,9 +208,13 @@ public sealed class CurrentLossExplorerService
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheFilePath);
+        var prepareUtc = _utcNow();
+        var preparedEarliestDay = CurrentLossExplorerHistoryController.GetEarliestRetainedDay(
+            prepareUtc,
+            _localTimeZone);
         cache = CurrentLossExplorerHistoryController.PrepareCache(
             cache,
-            _utcNow(),
+            prepareUtc,
             _localTimeZone);
 
         var newEvents = await LoadNewEventsAsync(
@@ -203,11 +223,18 @@ public sealed class CurrentLossExplorerService
                 cancellationToken)
             .ConfigureAwait(false);
         var syncUtc = _utcNow();
-        CurrentLossExplorerHistoryController.ApplyEvents(
-            cache,
-            newEvents,
+        var syncEarliestDay = CurrentLossExplorerHistoryController.GetEarliestRetainedDay(
             syncUtc,
             _localTimeZone);
+        if (newEvents.Count > 0 || syncEarliestDay != preparedEarliestDay)
+        {
+            CurrentLossExplorerHistoryController.ApplyEvents(
+                cache,
+                newEvents,
+                syncUtc,
+                _localTimeZone);
+        }
+
         cache.LastSuccessfulSyncUtc = syncUtc;
         await SaveCacheAsync(cache, cacheFilePath, cancellationToken)
             .ConfigureAwait(false);
@@ -369,12 +396,27 @@ public sealed class CurrentLossExplorerService
             cache.Items.ForEach(x => x.HasPrice = false);
         }
 
-        var missingItemNames = cache.Items
-            .Where(x => !x.HasPrice)
-            .Select(x => x.ItemUniqueName)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(x => x, StringComparer.Ordinal)
-            .ToList();
+        var itemsByUniqueName = new Dictionary<string, List<CurrentLossExplorerCachedItem>>(
+            StringComparer.Ordinal);
+        var missingItemNames = new List<string>();
+        foreach (var item in cache.Items)
+        {
+            if (item.HasPrice)
+            {
+                continue;
+            }
+
+            if (!itemsByUniqueName.TryGetValue(item.ItemUniqueName, out var bucket))
+            {
+                bucket = [];
+                itemsByUniqueName[item.ItemUniqueName] = bucket;
+                missingItemNames.Add(item.ItemUniqueName);
+            }
+
+            bucket.Add(item);
+        }
+
+        missingItemNames.Sort(StringComparer.Ordinal);
 
         var batches = CreatePriceBatches(missingItemNames);
         for (var i = 0; i < batches.Count; i++)
@@ -389,7 +431,7 @@ public sealed class CurrentLossExplorerService
                     "Albion Data Project prices could not be loaded.");
             }
 
-            ApplyPrices(cache.Items, batch, prices);
+            ApplyPrices(itemsByUniqueName, batch, prices);
             priceBatchLoaded?.Invoke(i + 1, batches.Count);
             await SaveCacheAsync(cache, cacheFilePath, cancellationToken)
                 .ConfigureAwait(false);
@@ -404,29 +446,50 @@ public sealed class CurrentLossExplorerService
     }
 
     private static void ApplyPrices(
-        IEnumerable<CurrentLossExplorerCachedItem> cachedItems,
-        IReadOnlyCollection<string> requestedItemNames,
+        IReadOnlyDictionary<string, List<CurrentLossExplorerCachedItem>> itemsByUniqueName,
+        IReadOnlyList<string> requestedItemNames,
         IReadOnlyList<CurrentLossExplorerMarketPrice> prices)
     {
-        var requested = requestedItemNames.ToHashSet(StringComparer.Ordinal);
-        var pricesByKey = prices
-            .Where(x => x is not null && !string.IsNullOrWhiteSpace(x.ItemTypeId))
-            .GroupBy(
-                x => CurrentLossExplorerHistoryController.CreateItemKey(
-                    x.ItemTypeId,
-                    x.QualityLevel),
-                StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-
-        foreach (var item in cachedItems.Where(x => requested.Contains(x.ItemUniqueName)))
+        var pricesByKey = new Dictionary<string, List<CurrentLossExplorerMarketPrice>>(
+            StringComparer.Ordinal);
+        for (var i = 0; i < prices.Count; i++)
         {
+            var price = prices[i];
+            if (price is null || string.IsNullOrWhiteSpace(price.ItemTypeId))
+            {
+                continue;
+            }
+
             var key = CurrentLossExplorerHistoryController.CreateItemKey(
-                item.ItemUniqueName,
-                item.QualityLevel);
-            item.UnitValue = pricesByKey.TryGetValue(key, out var itemPrices)
-                ? GetMedianMarketValue(itemPrices)
-                : 0;
-            item.HasPrice = true;
+                price.ItemTypeId,
+                price.QualityLevel);
+            if (!pricesByKey.TryGetValue(key, out var priceList))
+            {
+                priceList = [];
+                pricesByKey[key] = priceList;
+            }
+
+            priceList.Add(price);
+        }
+
+        for (var i = 0; i < requestedItemNames.Count; i++)
+        {
+            if (!itemsByUniqueName.TryGetValue(requestedItemNames[i], out var matchingItems))
+            {
+                continue;
+            }
+
+            for (var j = 0; j < matchingItems.Count; j++)
+            {
+                var item = matchingItems[j];
+                var key = CurrentLossExplorerHistoryController.CreateItemKey(
+                    item.ItemUniqueName,
+                    item.QualityLevel);
+                item.UnitValue = pricesByKey.TryGetValue(key, out var itemPrices)
+                    ? GetMedianMarketValue(itemPrices)
+                    : 0;
+                item.HasPrice = true;
+            }
         }
     }
 
@@ -460,7 +523,6 @@ public sealed class CurrentLossExplorerService
                 Directory.CreateDirectory(directory);
             }
 
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(cache, JsonOptions);
             await using (var stream = new FileStream(
                              tempPath,
                              FileMode.CreateNew,
@@ -469,7 +531,12 @@ public sealed class CurrentLossExplorerService
                              65_536,
                              FileOptions.Asynchronous))
             {
-                await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(
+                        stream,
+                        cache,
+                        JsonOptions,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
                 stream.Flush(flushToDisk: true);
             }

@@ -8,24 +8,49 @@ internal class ItemData : IDisposable
     public static async Task CreateItemDataAsync(string mainGameFolder, LocalizationData localizationData, string outputFolderPath, string outputFileNameWithExtension = "indexedItems.json")
     {
         var itemBinPath = Path.Combine(ExtractorUtilities.GetBinFilePath(mainGameFolder), "items.bin");
-        var itemDataByteArray = await BinaryDecrypter.DecryptAndDecompressAsync(itemBinPath);
+        await using var itemDataStream = await BinaryDecrypter.DecryptAndDecompressAsync(itemBinPath);
+        await using var exportStream = GetExportStream(outputFolderPath, outputFileNameWithExtension);
 
-        ExtractFromByteArray(itemDataByteArray.ToArray(), GetExportStream(outputFolderPath, outputFileNameWithExtension), localizationData);
+        ExtractFromStream(itemDataStream, exportStream, localizationData);
     }
 
     private static Stream GetExportStream(string outputFolderPath, string outputFileNameWithExtension)
     {
-        var stream = File.Create(Path.Combine(outputFolderPath, outputFileNameWithExtension));
+        var stream = new FileStream(
+            Path.Combine(outputFolderPath, outputFileNameWithExtension),
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None,
+            65_536);
         ExtractorUtilities.WriteString(stream, "[" + Environment.NewLine);
         return stream;
     }
 
+    private static void ExtractFromStream(MemoryStream itemDataStream, Stream outputStream, LocalizationData localizationData)
+    {
+        var buffer = itemDataStream.GetBuffer();
+        var length = checked((int)itemDataStream.Length);
+        ExtractFromSpan(buffer.AsSpan(0, length), outputStream, localizationData);
+    }
+
     private static void ExtractFromByteArray(byte[] itemDataByteArray, Stream outputStream, LocalizationData localizationData)
+    {
+        ExtractFromSpan(itemDataByteArray.AsSpan(), outputStream, localizationData);
+    }
+
+    private static void ExtractFromSpan(ReadOnlySpan<byte> itemDataBytes, Stream outputStream, LocalizationData localizationData)
     {
         var journals = new List<IdContainer>();
 
         var xmlDoc = new XmlDocument();
-        xmlDoc.LoadXml(RemoveNonPrintableCharacters(Encoding.UTF8.GetString(RemoveBom(itemDataByteArray))));
+        var offset = itemDataBytes.Length >= 3
+                     && itemDataBytes[0] == 0xEF
+                     && itemDataBytes[1] == 0xBB
+                     && itemDataBytes[2] == 0xBF
+            ? 3
+            : 0;
+        var xmlText = Encoding.UTF8.GetString(itemDataBytes[offset..]);
+        xmlDoc.LoadXml(RemoveNonPrintableCharacters(xmlText));
 
         using var childNodes = xmlDoc.LastChild?.ChildNodes;
 
@@ -233,19 +258,33 @@ internal class ItemData : IDisposable
 
     private static string RemoveNonPrintableCharacters(string input)
     {
-        return new string(input.Where(c => !char.IsControl(c) || char.IsWhiteSpace(c)).ToArray());
-    }
-
-    private static byte[] RemoveBom(byte[] byteArray)
-    {
-        byte[] utf8Bom = [0xEF, 0xBB, 0xBF];
-
-        if (byteArray.Length >= utf8Bom.Length && byteArray[0] == utf8Bom[0] && byteArray[1] == utf8Bom[1] && byteArray[2] == utf8Bom[2])
+        var hasControl = false;
+        for (var i = 0; i < input.Length; i++)
         {
-            return byteArray.Skip(utf8Bom.Length).ToArray();
+            var c = input[i];
+            if (char.IsControl(c) && !char.IsWhiteSpace(c))
+            {
+                hasControl = true;
+                break;
+            }
         }
 
-        return byteArray;
+        if (!hasControl)
+        {
+            return input;
+        }
+
+        var sb = new StringBuilder(input.Length);
+        for (var i = 0; i < input.Length; i++)
+        {
+            var c = input[i];
+            if (!char.IsControl(c) || char.IsWhiteSpace(c))
+            {
+                sb.Append(c);
+            }
+        }
+
+        return sb.ToString();
     }
 
     public void Dispose()

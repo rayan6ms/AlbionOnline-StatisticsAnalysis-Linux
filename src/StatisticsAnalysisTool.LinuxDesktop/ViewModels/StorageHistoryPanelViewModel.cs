@@ -370,13 +370,43 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool _isHostVisible = true;
+    private bool _refreshPending;
+
+    internal bool IsHostVisible
+    {
+        get => _isHostVisible;
+        set
+        {
+            if (_isHostVisible == value)
+            {
+                return;
+            }
+
+            _isHostVisible = value;
+            if (value && _refreshPending)
+            {
+                _refreshPending = false;
+                Refresh();
+            }
+        }
+    }
+
     public CurrentStorageHistoryCaptureReplayResult ApplyCaptureSnapshot(
         TrackingPacketSnapshot? snapshot)
     {
         var result = _captureAdapter.Apply(snapshot);
         if (result.ProcessedEventCount > 0)
         {
-            Refresh();
+            if (_isHostVisible)
+            {
+                _refreshPending = false;
+                Refresh();
+            }
+            else
+            {
+                _refreshPending = true;
+            }
         }
 
         return result;
@@ -412,27 +442,48 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
         return removed;
     }
 
+    private long _lastSavedRevision = -1;
+    private string? _lastSavedStorePath;
+
     public async Task LoadFromStoreAsync(CancellationToken cancellationToken = default)
     {
-        if (_store is null)
+        var store = _store;
+        if (store is null)
         {
             return;
         }
 
-        var dtos = await _store.LoadAsync(cancellationToken);
+        var dtos = await store.LoadAsync(cancellationToken);
         _service.LoadFromDtos(dtos);
+        _lastSavedRevision = _service.PersistenceRevision;
+        _lastSavedStorePath = store.FilePath;
         Refresh();
     }
 
     public async Task<bool> SaveToStoreAsync(CancellationToken cancellationToken = default)
     {
-        if (_store is null)
+        var store = _store;
+        if (store is null)
         {
             return false;
         }
 
-        return await _store.SaveAsync(_service.ToDtos(), cancellationToken)
+        var revision = _service.PersistenceRevision;
+        if (_lastSavedRevision == revision
+            && string.Equals(_lastSavedStorePath, store.FilePath, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var saved = await store.SaveAsync(_service.ToDtos(), cancellationToken)
             .ConfigureAwait(false);
+        if (saved)
+        {
+            _lastSavedRevision = revision;
+            _lastSavedStorePath = store.FilePath;
+        }
+
+        return saved;
     }
 
     public void SwitchStore(string? storeFilePath)
@@ -440,6 +491,8 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
         _store = string.IsNullOrWhiteSpace(storeFilePath)
             ? null
             : new CurrentStorageHistoryStore(storeFilePath);
+        _lastSavedRevision = -1;
+        _lastSavedStorePath = null;
         _captureAdapter.Reset();
     }
 

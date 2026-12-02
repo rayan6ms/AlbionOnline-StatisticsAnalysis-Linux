@@ -467,6 +467,12 @@ public sealed class ItemWindowLocalMarketService
             }
 
             var latest = snapshot.LatestMarketEventSequence;
+            if (!latest.HasValue
+                || (_latestEventSequence.HasValue && latest.Value <= _latestEventSequence.Value))
+            {
+                return Current;
+            }
+
             var events = (snapshot.MarketEvents ?? [])
                 .Where(marketEvent =>
                     !_latestEventSequence.HasValue

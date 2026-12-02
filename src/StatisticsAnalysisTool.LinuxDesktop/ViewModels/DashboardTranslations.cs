@@ -822,7 +822,7 @@ internal sealed class DashboardTranslations
         string? requestedCultureName)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var catalog = LocalizationCatalog.Load(stream);
+        var catalog = LocalizationCatalog.LoadForCulture(stream, requestedCultureName);
         var cultureName = catalog.SupportsCulture(requestedCultureName)
             ? requestedCultureName!
             : LocalizationCatalog.DefaultCultureName;

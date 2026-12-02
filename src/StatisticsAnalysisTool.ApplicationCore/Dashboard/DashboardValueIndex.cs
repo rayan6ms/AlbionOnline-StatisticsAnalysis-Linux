@@ -18,13 +18,29 @@ public sealed class DashboardValueIndex(Func<DateTime, DateTime> toLocalTime)
         var key = new Key(type, entry.SessionId, entry.MapType, entry.DungeonMode, entry.ClusterMode, entry.CityFaction);
         lock (_sync)
         {
-            foreach (var unit in new[] { DashboardChartRangeUnit.Minute, DashboardChartRangeUnit.Hour, DashboardChartRangeUnit.Day })
-            {
-                var index = Index(unit); var bucket = DashboardTimeBuckets.Align(local, unit);
-                if (!index.TryGetValue(bucket, out var values)) index.Add(bucket, values = []);
-                values[key] = values.GetValueOrDefault(key) + entry.Value;
-            }
+            AddToUnit(_minutes, DashboardTimeBuckets.Align(local, DashboardChartRangeUnit.Minute), key, entry.Value);
+            AddToUnit(_hours, DashboardTimeBuckets.Align(local, DashboardChartRangeUnit.Hour), key, entry.Value);
+            AddToUnit(_days, DashboardTimeBuckets.Align(local, DashboardChartRangeUnit.Day), key, entry.Value);
         }
+    }
+
+    internal void AddForUnit(DashboardStatisticEntry entry, DashboardChartRangeUnit unit, bool historical = false)
+    {
+        if (entry.OccurredAtUtc == default) return;
+        var local = toLocalTime(entry.OccurredAtUtc);
+        var type = historical && entry.MapType == 7 ? entry.ValueType switch { 18 => 21, 19 => 22, _ => entry.ValueType } : entry.ValueType;
+        var key = new Key(type, entry.SessionId, entry.MapType, entry.DungeonMode, entry.ClusterMode, entry.CityFaction);
+        AddToUnit(Index(unit), DashboardTimeBuckets.Align(local, unit), key, entry.Value);
+    }
+
+    private static void AddToUnit(
+        Dictionary<DateTime, Dictionary<Key, double>> index,
+        DateTime bucket,
+        Key key,
+        double value)
+    {
+        if (!index.TryGetValue(bucket, out var values)) index.Add(bucket, values = []);
+        values[key] = values.GetValueOrDefault(key) + value;
     }
     public Dictionary<int, Dictionary<DateTime, double>> Aggregate(IReadOnlyCollection<DateTime>? buckets, DashboardChartRangeUnit unit,
         Guid? sessionId = null, DashboardContentType? content = null, int? faction = null)

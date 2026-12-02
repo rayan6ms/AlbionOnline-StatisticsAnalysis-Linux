@@ -319,14 +319,34 @@ internal sealed record TradeRowLayoutViewModel(
 
 internal sealed class TradeItemImageViewModel : INotifyPropertyChanged
 {
+    private readonly ItemCatalogEntry? _item;
+    private readonly IImage? _fallbackIcon;
+    private readonly Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? _resolver;
+    private readonly CancellationToken _parentCancellationToken;
+    private CancellationTokenSource? _activationCts;
+    private bool _isActive;
     private IImage? _icon;
 
     public TradeItemImageViewModel(
         ItemCatalogEntry? item,
         IImage? fallbackIcon,
         Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? resolver,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool deferLoad = false,
+        IImage? initialIcon = null)
     {
+        _item = item;
+        _fallbackIcon = fallbackIcon;
+        _resolver = resolver;
+        _parentCancellationToken = cancellationToken;
+
+        if (deferLoad)
+        {
+            _icon = initialIcon ?? fallbackIcon;
+            return;
+        }
+
+        _isActive = true;
         if (item is not null && resolver is not null)
         {
             var loadTask = resolver(item, cancellationToken);
@@ -337,7 +357,7 @@ internal sealed class TradeItemImageViewModel : INotifyPropertyChanged
             }
 
             _icon = fallbackIcon;
-            _ = AwaitLoadAsync(loadTask, cancellationToken);
+            _ = AwaitLoadAsync(loadTask, cancellationToken, generationCts: null);
             return;
         }
 
@@ -345,6 +365,9 @@ internal sealed class TradeItemImageViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal bool HasLoadedIcon =>
+        _icon is not null && !ReferenceEquals(_icon, _fallbackIcon);
 
     public IImage? Icon
     {
@@ -363,22 +386,69 @@ internal sealed class TradeItemImageViewModel : INotifyPropertyChanged
         }
     }
 
+    internal void Activate()
+    {
+        _isActive = true;
+        if (_item is null || _resolver is null || HasLoadedIcon)
+        {
+            return;
+        }
+
+        _activationCts?.Cancel();
+        _activationCts?.Dispose();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            _parentCancellationToken);
+        _activationCts = cts;
+
+        var loadTask = _resolver(_item, cts.Token);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            Icon = loadTask.Result ?? _fallbackIcon;
+            return;
+        }
+
+        _ = AwaitLoadAsync(loadTask, cts.Token, cts);
+    }
+
+    internal void Deactivate()
+    {
+        _isActive = false;
+        _activationCts?.Cancel();
+        _activationCts?.Dispose();
+        _activationCts = null;
+        Icon = _fallbackIcon;
+    }
+
     private async Task AwaitLoadAsync(
         Task<IImage?> loadTask,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationTokenSource? generationCts)
     {
         try
         {
             var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !cancellationToken.IsCancellationRequested)
             {
+                void Apply()
+                {
+                    if (!_isActive
+                        || cancellationToken.IsCancellationRequested
+                        || (generationCts is not null
+                            && !ReferenceEquals(_activationCts, generationCts)))
+                    {
+                        return;
+                    }
+
+                    Icon = image;
+                }
+
                 if (Dispatcher.UIThread.CheckAccess())
                 {
-                    Icon = image;
+                    Apply();
                 }
                 else
                 {
-                    Dispatcher.UIThread.Post(() => Icon = image);
+                    Dispatcher.UIThread.Post(Apply);
                 }
             }
         }
@@ -720,6 +790,11 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
     public Axis[] ProfitByTimeOfDayXAxes => _profitByTimeOfDayXAxes;
     public Axis[] ProfitByTimeOfDayYAxes => _profitByTimeOfDayYAxes;
 
+    private readonly object _splitterSaveLock = new();
+    private Timer? _splitterSaveDebounceTimer;
+    private bool _isSplitterDragging;
+    private bool _hasPendingSplitterSave;
+
     public double SplitterPosition
     {
         get => _splitterPosition;
@@ -733,9 +808,99 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
             }
 
             _splitterPosition = value;
-            _saveSplitterPosition?.Invoke(value);
+            lock (_splitterSaveLock)
+            {
+                _hasPendingSplitterSave = true;
+                if (!_isSplitterDragging && _saveSplitterPosition is not null)
+                {
+                    ScheduleSplitterSaveLocked();
+                }
+            }
+
             OnPropertyChanged();
             OnPropertyChanged(nameof(SplitterGridLength));
+        }
+    }
+
+    internal void BeginSplitterDrag()
+    {
+        lock (_splitterSaveLock)
+        {
+            _isSplitterDragging = true;
+            _splitterSaveDebounceTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        }
+    }
+
+    internal void EndSplitterDrag()
+    {
+        double? positionToSave = null;
+        lock (_splitterSaveLock)
+        {
+            _isSplitterDragging = false;
+            if (_hasPendingSplitterSave)
+            {
+                _hasPendingSplitterSave = false;
+                positionToSave = _splitterPosition;
+            }
+
+            _splitterSaveDebounceTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+        }
+
+        if (positionToSave is { } position)
+        {
+            _saveSplitterPosition?.Invoke(position);
+        }
+    }
+
+    internal void FlushPendingSplitterSave()
+    {
+        double? positionToSave = null;
+        lock (_splitterSaveLock)
+        {
+            _isSplitterDragging = false;
+            if (_hasPendingSplitterSave)
+            {
+                _hasPendingSplitterSave = false;
+                positionToSave = _splitterPosition;
+            }
+
+            _splitterSaveDebounceTimer?.Dispose();
+            _splitterSaveDebounceTimer = null;
+        }
+
+        if (positionToSave is { } position)
+        {
+            _saveSplitterPosition?.Invoke(position);
+        }
+    }
+
+    private void ScheduleSplitterSaveLocked()
+    {
+        _splitterSaveDebounceTimer ??= new Timer(
+            static state => ((TradePanelViewModel)state!).OnSplitterSaveDebounceTick(),
+            this,
+            Timeout.Infinite,
+            Timeout.Infinite);
+        _splitterSaveDebounceTimer.Change(250, Timeout.Infinite);
+    }
+
+    private void OnSplitterSaveDebounceTick()
+    {
+        double? positionToSave = null;
+        lock (_splitterSaveLock)
+        {
+            if (_isSplitterDragging || !_hasPendingSplitterSave)
+            {
+                return;
+            }
+
+            _hasPendingSplitterSave = false;
+            positionToSave = _splitterPosition;
+        }
+
+        if (positionToSave is { } position)
+        {
+            _saveSplitterPosition?.Invoke(position);
         }
     }
 
@@ -751,8 +916,37 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool _isHostVisible = true;
+    private bool _refreshPending;
+
+    internal bool IsHostVisible
+    {
+        get => _isHostVisible;
+        set
+        {
+            if (_isHostVisible == value)
+            {
+                return;
+            }
+
+            _isHostVisible = value;
+            if (value && _refreshPending)
+            {
+                _refreshPending = false;
+                Current = CreatePresentation(_feature.Current);
+            }
+        }
+    }
+
     public void Refresh()
     {
+        if (!_isHostVisible)
+        {
+            _refreshPending = true;
+            return;
+        }
+
+        _refreshPending = false;
         Current = CreatePresentation(_feature.Current);
     }
 
@@ -1155,8 +1349,23 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
     {
         var culture = ResolveCulture(snapshot.Projection.CultureName);
         var text = CreateText();
+        Dictionary<long, IImage>? visibleIcons = null;
+        var existingRows = Current?.Rows;
+        if (existingRows is { Count: > 0 })
+        {
+            for (var i = 0; i < existingRows.Count; i++)
+            {
+                var existing = existingRows[i];
+                if (existing.Image.HasLoadedIcon && existing.Image.Icon is { } icon)
+                {
+                    visibleIcons ??= [];
+                    visibleIcons[existing.Id] = icon;
+                }
+            }
+        }
+
         var rows = snapshot.Projection.Rows
-            .Select(row => CreateRow(row, culture))
+            .Select(row => CreateRow(row, culture, visibleIcons))
             .ToArray();
         var periods = OverviewOrder.Select(period =>
         {
@@ -1239,7 +1448,8 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
 
     private TradeRowViewModel CreateRow(
         TradeQueryRow row,
-        CultureInfo culture)
+        CultureInfo culture,
+        IReadOnlyDictionary<long, IImage>? visibleIcons = null)
     {
         var record = row.Record;
         var mail = record.MailContent;
@@ -1344,7 +1554,12 @@ internal sealed class TradePanelViewModel : INotifyPropertyChanged
                 item,
                 _fallbackItemImage,
                 _itemImageResolver,
-                _cancellationToken),
+                _cancellationToken,
+                deferLoad: true,
+                initialIcon: visibleIcons is not null
+                             && visibleIcons.TryGetValue(record.Id, out var reusedIcon)
+                    ? reusedIcon
+                    : null),
             CreateRowLayout(
                 kind,
                 typeDescription,

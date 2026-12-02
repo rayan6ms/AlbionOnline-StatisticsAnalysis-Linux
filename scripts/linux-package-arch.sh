@@ -52,17 +52,29 @@ archive_sha256="$(sha256sum "$archive_path" | awk '{print $1}')"
 arch_out="$output_dir/arch"
 mkdir -p "$arch_out"
 
+arch_depends="('icu' 'libcap' 'systemd')"
+arch_libpcap_dir_line=""
+if tar -tzf "$archive_path" | grep -q '/payload/capture/StatisticsAnalysisTool\.LinuxProbe\.dll$'; then
+  arch_depends="('libpcap' 'icu' 'libcap' 'systemd')"
+  arch_libpcap_dir_line=$'  install -d -m 0755 "${pkgdir}/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0"\n'
+fi
+
 cat > "$arch_out/albion-statistics-analysis.install" <<'EOF'
 post_install() {
   local probe_dir="/usr/libexec/albion-statistics-analysis"
   local probe_bin="${probe_dir}/StatisticsAnalysisTool.LinuxProbe"
   local system_libpcap=""
 
-  system_libpcap="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
-  if [[ -n "${system_libpcap}" ]]; then
-    mkdir -p "${probe_dir}/runtimes/linux-x64/lib/net7.0"
-    ln -sf "${system_libpcap}" "${probe_dir}/libpcap.so"
-    ln -sf "${system_libpcap}" "${probe_dir}/runtimes/linux-x64/lib/net7.0/libpcap.so"
+  if [[ -f "${probe_dir}/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+    system_libpcap="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
+    if [[ -n "${system_libpcap}" ]]; then
+      mkdir -p "${probe_dir}/runtimes/linux-x64/lib/net7.0"
+      ln -sf "${system_libpcap}" "${probe_dir}/libpcap.so"
+      ln -sf "${system_libpcap}" "${probe_dir}/runtimes/linux-x64/lib/net7.0/libpcap.so"
+    fi
+  else
+    rm -f "${probe_dir}/libpcap.so" "${probe_dir}/runtimes/linux-x64/lib/net7.0/libpcap.so"
+    rmdir -p "${probe_dir}/runtimes/linux-x64/lib/net7.0" 2>/dev/null || true
   fi
 
   if command -v setcap >/dev/null 2>&1 && [[ -x "${probe_bin}" ]]; then
@@ -89,7 +101,7 @@ pkgdesc="Statistics and session analysis tool for Albion Online (unofficial Linu
 arch=('x86_64')
 url="https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux"
 license=('GPL-3.0-only')
-depends=('libpcap' 'icu' 'libcap' 'systemd')
+depends=${arch_depends}
 provides=('albion-statistics-analysis')
 conflicts=('albion-statistics-analysis')
 options=('!strip' '!debug')
@@ -102,13 +114,14 @@ package() {
 
   install -d -m 0755 \
     "\${pkgdir}/usr/lib/albion-statistics-analysis/desktop" \
-    "\${pkgdir}/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0" \
+    "\${pkgdir}/usr/libexec/albion-statistics-analysis" \
     "\${pkgdir}/usr/bin" \
     "\${pkgdir}/usr/lib/systemd/user" \
     "\${pkgdir}/usr/share/applications" \
     "\${pkgdir}/usr/share/icons/hicolor/128x128/apps" \
     "\${pkgdir}/usr/share/pixmaps" \
     "\${pkgdir}/usr/share/licenses/\${pkgname}"
+${arch_libpcap_dir_line}
 
   cp -a "\${src}/payload/desktop/." "\${pkgdir}/usr/lib/albion-statistics-analysis/desktop/"
   cp -a "\${src}/payload/capture/." "\${pkgdir}/usr/libexec/albion-statistics-analysis/"

@@ -46,23 +46,39 @@ internal sealed class HandlersCollection
         }
     }
 
+    public Task HandleAsync(EventPacket eventPacket)
+    {
+        return HandleAsync(_eventHandlers, _eventObservers, eventPacket.EventCode, eventPacket);
+    }
+
+    public Task HandleAsync(RequestPacket requestPacket)
+    {
+        return HandleAsync(_requestHandlers, _requestObservers, requestPacket.OperationCode, requestPacket);
+    }
+
+    public Task HandleAsync(ResponsePacket responsePacket)
+    {
+        return HandleAsync(_responseHandlers, _responseObservers, responsePacket.OperationCode, responsePacket);
+    }
+
     public Task HandleAsync(object request)
     {
         return request switch
         {
-            EventPacket eventPacket => HandleAsync(_eventHandlers, _eventObservers, eventPacket.EventCode, eventPacket),
-            RequestPacket requestPacket => HandleAsync(_requestHandlers, _requestObservers, requestPacket.OperationCode, requestPacket),
-            ResponsePacket responsePacket => HandleAsync(_responseHandlers, _responseObservers, responsePacket.OperationCode, responsePacket),
+            EventPacket eventPacket => HandleAsync(eventPacket),
+            RequestPacket requestPacket => HandleAsync(requestPacket),
+            ResponsePacket responsePacket => HandleAsync(responsePacket),
             _ => Task.CompletedTask
         };
     }
 
-    private static Task HandleAsync<TPacket>(IReadOnlyDictionary<int, IPacketHandler<TPacket>> handlers, IReadOnlyList<Action<TPacket>> observers, int code, TPacket packet)
+    private static Task HandleAsync<TPacket>(Dictionary<int, IPacketHandler<TPacket>> handlers, List<Action<TPacket>> observers, int code, TPacket packet)
     {
-        foreach (var observer in observers)
+        for (int i = 0; i < observers.Count; i++)
         {
-            observer(packet);
+            observers[i](packet);
         }
+
         return handlers.TryGetValue(code, out IPacketHandler<TPacket> handler) ? handler.HandleAsync(packet) : Task.CompletedTask;
     }
 }

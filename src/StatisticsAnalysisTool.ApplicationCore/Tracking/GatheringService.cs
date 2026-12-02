@@ -52,6 +52,9 @@ public sealed class GatheringService
         _seenEventIds = _recordIds.ToHashSet();
     }
 
+    private GatheringSnapshot? _cachedSnapshot;
+    private (Guid? CharacterGuid, AlbionServerLocation Server)? _cachedSnapshotKey;
+
     public GatheringSnapshot Apply(
         TrackingPacketSnapshot snapshot,
         DateTimeOffset? now = null,
@@ -64,6 +67,35 @@ public sealed class GatheringService
         var captureStartedAt = snapshot.CaptureStartedAt;
         var player = snapshot.CurrentPlayer;
         var currentTime = now ?? DateTimeOffset.UtcNow;
+
+        var hasNewCandidate = false;
+        if (captureStartedAt is not null && snapshot.GatheringEvents is { Count: > 0 } gatheringEvents)
+        {
+            for (var i = 0; i < gatheringEvents.Count; i++)
+            {
+                var ge = gatheringEvents[i];
+                var id = new GatheringRecordId(captureStartedAt.Value, ge.Sequence);
+                if (!_seenEventIds.Contains(id))
+                {
+                    hasNewCandidate = true;
+                    break;
+                }
+            }
+        }
+
+        if (!hasNewCandidate)
+        {
+            var cacheKey = (player?.CharacterGuid, player?.Server ?? AlbionServerLocation.Unknown);
+            if (_cachedSnapshot is not null && _cachedSnapshotKey == cacheKey)
+            {
+                return _cachedSnapshot;
+            }
+
+            _cachedSnapshot = CreateSnapshot(player);
+            _cachedSnapshotKey = cacheKey;
+            return _cachedSnapshot;
+        }
+
         var next = _records.ToList();
         var nextIds = _recordIds.ToHashSet();
         var pendingEventIds = new HashSet<GatheringRecordId>();
@@ -139,9 +171,13 @@ public sealed class GatheringService
             _records = next;
             _recordIds = nextIds.Intersect(next.Select(x => x.Id)).ToHashSet();
             _seenEventIds.UnionWith(pendingEventIds);
+            _cachedSnapshot = null;
         }
 
-        return CreateSnapshot(player);
+        var result = CreateSnapshot(player);
+        _cachedSnapshot = result;
+        _cachedSnapshotKey = (player?.CharacterGuid, player?.Server ?? AlbionServerLocation.Unknown);
+        return result;
     }
 
     private static bool ContainsResourceObject(
@@ -254,6 +290,7 @@ public sealed class GatheringService
 
         _records = next;
         _recordIds = next.Select(x => x.Id).ToHashSet();
+        _cachedSnapshot = null;
         return true;
     }
 }

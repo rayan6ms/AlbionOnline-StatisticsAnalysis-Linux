@@ -36,28 +36,110 @@ public static class TrackingDashboardMobs
                 return !includeNonNegative && change >= 0 ? null : new(packet.EventCode, Array.AsReadOnly(new[]
                     { new TrackingDashboardMobObservation(affected, causer, change, p.ContainsKey(3)) }));
             }
-            Dictionary<int, T> Values<T>(byte key, Func<object, T> convert)
-            {
-                var result = new Dictionary<int, T>();
-                if (p.GetValueOrDefault(key) is not Array array) return result;
-                if (array.Length > MaximumObservations || array.Rank != 1) throw new InvalidDataException();
-                for (var i = 0; i < array.Length; i++) if (array.GetValue(i) is { } value) result.Add(i, convert(value));
-                return result;
-            }
-            var changes = Values(2, Double); var health = Values(3, Double);
-            var effects = Values(4, _ => 0); var origins = Values(5, _ => 0);
-            var causers = Values(6, x => Long(x) ?? throw new InvalidDataException()); var spells = Values(7, _ => 0);
-            // WPF loops to maximum converted dictionary COUNT, not raw array length/highest index.
-            var count = new[] { changes.Count, health.Count, effects.Count, origins.Count, causers.Count, spells.Count }.Max();
-            var rows = new List<TrackingDashboardMobObservation>();
+            var changesArr = ValidateArray(p.GetValueOrDefault((byte)2));
+            var healthArr = ValidateArray(p.GetValueOrDefault((byte)3));
+            var effectsArr = ValidateArray(p.GetValueOrDefault((byte)4));
+            var originsArr = ValidateArray(p.GetValueOrDefault((byte)5));
+            var causersArr = ValidateArray(p.GetValueOrDefault((byte)6));
+            var spellsArr = ValidateArray(p.GetValueOrDefault((byte)7));
+
+            // Validate every non-null element of causers (preserving strict InvalidDataException check)
+            var causersCount = CountNonNullAndValidateCausers(causersArr);
+            var changesCount = CountNonNull(changesArr);
+            var healthCount = CountNonNull(healthArr);
+            var count = Math.Max(
+                Math.Max(Math.Max(changesCount, healthCount), CountNonNull(effectsArr)),
+                Math.Max(Math.Max(CountNonNull(originsArr), causersCount), CountNonNull(spellsArr)));
+            if (count == 0) return null;
+
+            var rows = new List<TrackingDashboardMobObservation>(count);
             for (var i = 0; i < count; i++)
             {
-                var change = changes.GetValueOrDefault(i); if (!double.IsFinite(change)) return Missing();
-                if (includeNonNegative || change < 0) rows.Add(new(affected, causers.GetValueOrDefault(i), change, health.ContainsKey(i)));
+                var change = ReadDoubleAt(changesArr, i);
+                if (!double.IsFinite(change)) return Missing();
+                if (includeNonNegative || change < 0)
+                {
+                    rows.Add(new(affected, ReadLongAt(causersArr, i), change, HasNonNullAt(healthArr, i)));
+                }
             }
             return rows.Count == 0 ? null : new(packet.EventCode, rows.AsReadOnly());
         }
         catch (InvalidDataException) { return Missing(); }
+    }
+
+    private static Array ValidateArray(object value)
+    {
+        if (value is not Array array) return null;
+        if (array.Length > MaximumObservations || array.Rank != 1) throw new InvalidDataException();
+        return array;
+    }
+
+    private static int CountNonNull(Array array)
+    {
+        if (array is null) return 0;
+        if (array is float[] or double[] or int[] or long[] or short[] or byte[] or ushort[] or uint[])
+            return array.Length;
+        var count = 0;
+        for (var i = 0; i < array.Length; i++)
+            if (array.GetValue(i) is not null) count++;
+        return count;
+    }
+
+    private static int CountNonNullAndValidateCausers(Array array)
+    {
+        if (array is null) return 0;
+        if (array is long[] or int[] or short[] or byte[] or ushort[] or uint[])
+            return array.Length;
+        var count = 0;
+        for (var i = 0; i < array.Length; i++)
+        {
+            if (array.GetValue(i) is { } value)
+            {
+                if (Long(value) is null) throw new InvalidDataException();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static bool HasNonNullAt(Array array, int index)
+    {
+        if (array is null || index >= array.Length) return false;
+        if (array is float[] or double[] or int[] or long[] or short[] or byte[] or ushort[] or uint[])
+            return true;
+        return array.GetValue(index) is not null;
+    }
+
+    private static double ReadDoubleAt(Array array, int index)
+    {
+        if (array is null || index >= array.Length) return 0;
+        return array switch
+        {
+            float[] a => a[index],
+            double[] a => a[index],
+            int[] a => a[index],
+            long[] a => a[index],
+            short[] a => a[index],
+            byte[] a => a[index],
+            ushort[] a => a[index],
+            uint[] a => a[index],
+            _ => array.GetValue(index) is { } v ? Double(v) : 0
+        };
+    }
+
+    private static long ReadLongAt(Array array, int index)
+    {
+        if (array is null || index >= array.Length) return 0;
+        return array switch
+        {
+            long[] a => a[index],
+            int[] a => a[index],
+            short[] a => a[index],
+            byte[] a => a[index],
+            ushort[] a => a[index],
+            uint[] a => a[index],
+            _ => array.GetValue(index) is { } v ? Long(v) ?? throw new InvalidDataException() : 0
+        };
     }
     private static long? Long(object value) => value switch
     { byte x => x, short x => x, ushort x => x, int x => x, uint x => x, long x => x, _ => null };

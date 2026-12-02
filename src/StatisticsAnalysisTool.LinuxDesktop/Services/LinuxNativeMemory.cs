@@ -25,6 +25,20 @@ internal static class LinuxNativeMemory
         }
     }
 
+    public static void TrimLight()
+    {
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: false);
+        }
+        catch
+        {
+            // Best-effort memory trim.
+        }
+
+        TryTrimNativeHeap();
+    }
+
     public static void CompactManagedAndTrimNative()
     {
         try

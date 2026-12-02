@@ -1308,10 +1308,15 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
         _ => new SKColor(0xCB, 0xD4, 0xDC)
     };
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<ItemWindowMarketLocation, IBrush> CityBrushCache = new();
+
     private static IBrush ResolveCityBrush(ItemWindowMarketLocation location)
     {
-        var c = ResolveCitySkColor(location);
-        return new SolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue));
+        return CityBrushCache.GetOrAdd(location, static loc =>
+        {
+            var c = ResolveCitySkColor(loc);
+            return new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromRgb(c.Red, c.Green, c.Blue));
+        });
     }
 
     private static async Task RunOnUiAsync(Action action)

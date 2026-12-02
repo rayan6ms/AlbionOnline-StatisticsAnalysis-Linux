@@ -99,7 +99,7 @@ internal sealed class LinuxItemImageService(
         }
     }
 
-    private bool TryGetCached(string key, out IImage? image)
+    internal bool TryGetCached(string key, out IImage? image)
     {
         lock (_cacheLock)
         {

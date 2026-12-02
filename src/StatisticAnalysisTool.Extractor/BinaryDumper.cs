@@ -65,10 +65,26 @@ internal class BinaryDumper
         {
             IgnoreComments = true
         };
-        var xmlReader = XmlReader.Create(memoryStream, xmlReaderSettings);
-        xmlDocument.Load(xmlReader);
+        using (var xmlReader = XmlReader.Create(memoryStream, xmlReaderSettings))
+        {
+            xmlDocument.Load(xmlReader);
+        }
 
-        await File.WriteAllTextAsync(finalJsonPath, JsonConvert.SerializeXmlNode(xmlDocument, Formatting.Indented, false));
+        await using var fileStream = new FileStream(
+            finalJsonPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None,
+            65_536);
+        await using var streamWriter = new StreamWriter(fileStream, new System.Text.UTF8Encoding(false), 65_536);
+        using var jsonWriter = new JsonTextWriter(streamWriter)
+        {
+            Formatting = Formatting.Indented
+        };
+        var serializer = new JsonSerializer { Formatting = Formatting.Indented };
+        serializer.Converters.Add(new Newtonsoft.Json.Converters.XmlNodeConverter());
+        serializer.Serialize(jsonWriter, xmlDocument);
+        await jsonWriter.FlushAsync().ConfigureAwait(false);
     }
 
     private static async Task DecryptBinFileAsXmlAsync(string outputFolderPath, string binFilePath)

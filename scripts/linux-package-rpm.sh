@@ -59,6 +59,13 @@ trap 'rm -rf -- "$work_dir"' EXIT
 
 mkdir -p "$work_dir"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
+rpm_libpcap_requires=""
+rpm_libpcap_install_dir=""
+if [[ -f "$bundle_dir/payload/capture/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+  rpm_libpcap_requires=$'Requires:       libpcap\n'
+  rpm_libpcap_install_dir=$'mkdir -p %{buildroot}/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0\n'
+fi
+
 spec_file="$work_dir/SPECS/albion-statistics-analysis.spec"
 cat > "$spec_file" <<EOF
 %global debug_package %{nil}
@@ -74,8 +81,7 @@ Summary:        Statistics and session analysis tool for Albion Online (Linux)
 License:        GPL-3.0-only
 URL:            https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 AutoReqProv:    no
-Requires:       libpcap
-Requires:       libicu
+${rpm_libpcap_requires}Requires:       libicu
 Requires:       libcap
 Requires:       systemd
 
@@ -87,8 +93,8 @@ least-privilege systemd user packet capture helper.
 
 %install
 mkdir -p %{buildroot}/usr/lib/albion-statistics-analysis/desktop
-mkdir -p %{buildroot}/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0
-mkdir -p %{buildroot}/usr/bin
+mkdir -p %{buildroot}/usr/libexec/albion-statistics-analysis
+${rpm_libpcap_install_dir}mkdir -p %{buildroot}/usr/bin
 mkdir -p %{buildroot}/usr/lib/systemd/user
 mkdir -p %{buildroot}/usr/share/applications
 mkdir -p %{buildroot}/usr/share/icons/hicolor/128x128/apps
@@ -125,22 +131,6 @@ install -m 0644 "${bundle_dir}/LICENSE" %{buildroot}/usr/share/licenses/albion-s
 PROBE_DIR="/usr/libexec/albion-statistics-analysis"
 PROBE_BIN="\$PROBE_DIR/StatisticsAnalysisTool.LinuxProbe"
 
-SYSTEM_LIBPCAP="\$(ldconfig -p 2>/dev/null | awk '\$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = \$NF } END { if (found) print found }')"
-if [ -z "\$SYSTEM_LIBPCAP" ]; then
-  for candidate in /usr/lib64/libpcap.so.1 /lib64/libpcap.so.1 /usr/lib/x86_64-linux-gnu/libpcap.so.0.8; do
-    if [ -e "\$candidate" ]; then
-      SYSTEM_LIBPCAP="\$candidate"
-      break
-    fi
-  done
-fi
-
-if [ -n "\$SYSTEM_LIBPCAP" ]; then
-  mkdir -p "\$PROBE_DIR/runtimes/linux-x64/lib/net7.0"
-  ln -sf "\$SYSTEM_LIBPCAP" "\$PROBE_DIR/libpcap.so"
-  ln -sf "\$SYSTEM_LIBPCAP" "\$PROBE_DIR/runtimes/linux-x64/lib/net7.0/libpcap.so"
-fi
-
 if command -v setcap >/dev/null 2>&1 && [ -x "\$PROBE_BIN" ]; then
   setcap cap_net_raw,cap_net_admin=ep "\$PROBE_BIN" || true
 fi
@@ -150,6 +140,29 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+
+%posttrans
+PROBE_DIR="/usr/libexec/albion-statistics-analysis"
+if [ -f "\$PROBE_DIR/StatisticsAnalysisTool.LinuxProbe.dll" ]; then
+  SYSTEM_LIBPCAP="\$(ldconfig -p 2>/dev/null | awk '\$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = \$NF } END { if (found) print found }')"
+  if [ -z "\$SYSTEM_LIBPCAP" ]; then
+    for candidate in /usr/lib64/libpcap.so.1 /lib64/libpcap.so.1 /usr/lib/x86_64-linux-gnu/libpcap.so.0.8; do
+      if [ -e "\$candidate" ]; then
+        SYSTEM_LIBPCAP="\$candidate"
+        break
+      fi
+    done
+  fi
+
+  if [ -n "\$SYSTEM_LIBPCAP" ]; then
+    mkdir -p "\$PROBE_DIR/runtimes/linux-x64/lib/net7.0"
+    ln -sf "\$SYSTEM_LIBPCAP" "\$PROBE_DIR/libpcap.so"
+    ln -sf "\$SYSTEM_LIBPCAP" "\$PROBE_DIR/runtimes/linux-x64/lib/net7.0/libpcap.so"
+  fi
+else
+  rm -f "\$PROBE_DIR/libpcap.so" "\$PROBE_DIR/runtimes/linux-x64/lib/net7.0/libpcap.so"
+  rmdir -p "\$PROBE_DIR/runtimes/linux-x64/lib/net7.0" 2>/dev/null || true
 fi
 
 %preun

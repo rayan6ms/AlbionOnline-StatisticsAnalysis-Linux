@@ -173,6 +173,8 @@ public sealed class EstimatedMarketValueService
         _values = ToDictionary(_store.Load());
     }
 
+    public long Version { get; private set; }
+
     public IReadOnlyList<EstimatedMarketValueEntry> Entries =>
         ToEntries(_values);
 
@@ -196,12 +198,38 @@ public sealed class EstimatedMarketValueService
             return true;
         }
 
+        var events = snapshot.EstimatedMarketValueEvents;
+        if (events is null || events.Count == 0)
+        {
+            return true;
+        }
+
+        var hasCandidate = false;
+        for (var i = 0; i < events.Count; i++)
+        {
+            var marketEvent = events[i];
+            if (requiredServer is { } server && marketEvent.Server != server)
+            {
+                continue;
+            }
+
+            if (!_seenEventIds.Contains((captureStartedAt, marketEvent.Sequence)))
+            {
+                hasCandidate = true;
+                break;
+            }
+        }
+
+        if (!hasCandidate)
+        {
+            return true;
+        }
+
         var next = Clone(_values);
         var pendingIds =
             new HashSet<(DateTimeOffset CaptureStartedAt, long Sequence)>();
         var changed = false;
-        foreach (var marketEvent in
-                 snapshot.EstimatedMarketValueEvents ?? [])
+        foreach (var marketEvent in events)
         {
             if (requiredServer is { } server
                 && marketEvent.Server != server)
@@ -247,6 +275,11 @@ public sealed class EstimatedMarketValueService
 
         _values = next;
         _seenEventIds.UnionWith(pendingIds);
+        if (changed)
+        {
+            Version++;
+        }
+
         return true;
     }
 

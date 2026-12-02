@@ -36,6 +36,8 @@ public sealed class LootComparatorService
     private readonly List<MutableLootItem> _lootLogItems = [];
     private readonly List<MutableLootItem> _comparedChestItems = [];
     private readonly List<LootComparatorChestLogEntry> _chestLogItems = [];
+    private readonly HashSet<LootComparatorChestLogEntry> _chestLogItemSet =
+        new(ChestLogItemEqualityComparer.Instance);
     private readonly Dictionary<string, bool> _guildSelections =
         new(StringComparer.OrdinalIgnoreCase);
     private ItemCatalog _itemCatalog = ItemCatalog.Empty;
@@ -174,11 +176,9 @@ public sealed class LootComparatorService
                 }
 
                 var sourceAddedItems = 0;
-                foreach (var item in parsedItems.Where(item =>
-                             item.Quantity > 0))
+                foreach (var item in parsedItems)
                 {
-                    if (_chestLogItems.Any(existing =>
-                            IsSameChestLogItem(existing, item)))
+                    if (item.Quantity <= 0 || !_chestLogItemSet.Add(item))
                     {
                         continue;
                     }
@@ -337,6 +337,7 @@ public sealed class LootComparatorService
         lock (_sync)
         {
             _chestLogItems.Clear();
+            _chestLogItemSet.Clear();
             _comparedChestItems.Clear();
             _chestLogSourceCount = 0;
             foreach (var item in _lootLogItems)
@@ -401,12 +402,12 @@ public sealed class LootComparatorService
             }
 
             _chestLogItems.Clear();
+            _chestLogItemSet.Clear();
             _lootLogItems.Clear();
             _comparedChestItems.Clear();
-            foreach (var item in chestItems.Where(item => item.Quantity > 0))
+            foreach (var item in chestItems)
             {
-                if (!_chestLogItems.Any(existing =>
-                        IsSameChestLogItem(existing, item)))
+                if (item.Quantity > 0 && _chestLogItemSet.Add(item))
                 {
                     _chestLogItems.Add(item);
                 }
@@ -454,10 +455,18 @@ public sealed class LootComparatorService
                 item.LootedByName,
                 playerName,
                 StringComparison.OrdinalIgnoreCase));
-            _chestLogItems.RemoveAll(item => string.Equals(
+            var removedChest = _chestLogItems.RemoveAll(item => string.Equals(
                 item.PlayerName,
                 playerName,
                 StringComparison.OrdinalIgnoreCase));
+            if (removedChest > 0)
+            {
+                _chestLogItemSet.Clear();
+                foreach (var remaining in _chestLogItems)
+                {
+                    _chestLogItemSet.Add(remaining);
+                }
+            }
             return UpdateCurrent(observedAt ?? DateTimeOffset.UtcNow);
         }
     }
@@ -1100,6 +1109,41 @@ public sealed class LootComparatorService
             Merge(first.Quantity, second.Quantity));
     }
 
+    private sealed class ChestLogItemEqualityComparer
+        : IEqualityComparer<LootComparatorChestLogEntry>
+    {
+        public static ChestLogItemEqualityComparer Instance { get; } = new();
+
+        public bool Equals(
+            LootComparatorChestLogEntry? x,
+            LootComparatorChestLogEntry? y)
+        {
+            if (ReferenceEquals(x, y))
+            {
+                return true;
+            }
+
+            if (x is null || y is null)
+            {
+                return false;
+            }
+
+            return IsSameChestLogItem(x, y);
+        }
+
+        public int GetHashCode(LootComparatorChestLogEntry obj)
+        {
+            var hash = new HashCode();
+            hash.Add(obj.Timestamp);
+            hash.Add(obj.PlayerName, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.LocalizedName, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.Enchantment);
+            hash.Add(obj.Quality);
+            hash.Add(obj.Quantity);
+            return hash.ToHashCode();
+        }
+    }
+
     private static bool IsSameChestLogItem(
         LootComparatorChestLogEntry first,
         LootComparatorChestLogEntry second)
@@ -1230,16 +1274,60 @@ public sealed class LootComparatorService
             return TimeSpan.Zero;
         }
 
-        var dominant = candidates
-            .Select(offset => candidates.Where(candidate =>
-                    Math.Abs(candidate - offset)
-                    <= LootLogOffsetGroupingToleranceSeconds)
-                .ToList())
-            .OrderByDescending(offsets => offsets.Count)
-            .ThenBy(offsets => offsets.Max() - offsets.Min())
-            .First();
-        var seconds = GetMedian(dominant);
-        if (dominant.Count == 1
+        var count = candidates.Count;
+        var sortedValues = new double[count];
+        var originalIndices = new int[count];
+        for (var i = 0; i < count; i++)
+        {
+            sortedValues[i] = candidates[i];
+            originalIndices[i] = i;
+        }
+
+        Array.Sort(sortedValues, originalIndices);
+
+        var bestLeft = 0;
+        var bestCount = 0;
+        var bestSpan = double.PositiveInfinity;
+        var bestOriginalIndex = int.MaxValue;
+        var left = 0;
+        var right = 0;
+
+        for (var i = 0; i < count; i++)
+        {
+            var center = sortedValues[i];
+            var minAllowed = center - LootLogOffsetGroupingToleranceSeconds;
+            var maxAllowed = center + LootLogOffsetGroupingToleranceSeconds;
+            while (left < count && sortedValues[left] < minAllowed)
+            {
+                left++;
+            }
+
+            while (right + 1 < count && sortedValues[right + 1] <= maxAllowed)
+            {
+                right++;
+            }
+
+            var windowCount = right - left + 1;
+            var span = sortedValues[right] - sortedValues[left];
+            var originalIndex = originalIndices[i];
+            if (windowCount > bestCount
+                || (windowCount == bestCount && span < bestSpan)
+                || (windowCount == bestCount
+                    && span == bestSpan
+                    && originalIndex < bestOriginalIndex))
+            {
+                bestLeft = left;
+                bestCount = windowCount;
+                bestSpan = span;
+                bestOriginalIndex = originalIndex;
+            }
+        }
+
+        var middle = bestLeft + (bestCount / 2);
+        var seconds = bestCount % 2 == 0
+            ? (sortedValues[middle - 1] + sortedValues[middle]) / 2.0
+            : sortedValues[middle];
+        if (bestCount == 1
             && Math.Abs(seconds) > LootLogSingleMatchOffsetLimitSeconds)
         {
             return TimeSpan.Zero;
@@ -1259,15 +1347,6 @@ public sealed class LootComparatorService
         {
             candidates.Add(seconds);
         }
-    }
-
-    private static double GetMedian(IReadOnlyCollection<double> values)
-    {
-        var ordered = values.Order().ToArray();
-        var middle = ordered.Length / 2;
-        return ordered.Length % 2 == 0
-            ? (ordered[middle - 1] + ordered[middle]) / 2
-            : ordered[middle];
     }
 
     private static bool TryFindDuplicateLootLogItem(

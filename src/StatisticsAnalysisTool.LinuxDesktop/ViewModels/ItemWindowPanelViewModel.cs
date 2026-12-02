@@ -235,11 +235,15 @@ internal sealed class ItemWindowPanelViewModel : INotifyPropertyChanged
         DateTimeOffset observedAt,
         CancellationToken cancellationToken = default)
     {
+        var previous = _session.Runtime.Current;
         await _session.Runtime.RefreshIfDueAsync(
             _session.Runtime.Current.RefreshInterval,
             observedAt,
             cancellationToken);
-        RefreshFromRuntime();
+        if (!ReferenceEquals(previous, _session.Runtime.Current))
+        {
+            RefreshFromRuntime();
+        }
     }
 
     public Task CopyAsync(object? value) => _copy(value);

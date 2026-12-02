@@ -159,12 +159,7 @@ public sealed class TradeRecordStore
                 return primaryProtection;
             }
 
-            var initiallyEncoded = TradeRecordCodec.Serialize(records);
-            var canonicalRecords = TradeRecordCodec
-                .Deserialize(initiallyEncoded)
-                .Records;
-            var content = Utf8WithoutBom.GetBytes(
-                TradeRecordCodec.Serialize(canonicalRecords));
+            var content = TradeRecordCodec.SerializeCanonicalToUtf8Bytes(records);
 
             await using (var stream = new FileStream(
                              TemporaryFilePath,

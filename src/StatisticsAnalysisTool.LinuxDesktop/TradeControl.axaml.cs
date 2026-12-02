@@ -16,6 +16,12 @@ public partial class TradeControl : UserControl
     public TradeControl()
     {
         InitializeComponent();
+        TradeHistoryList.ContainerPrepared += TradeHistoryList_ContainerPrepared;
+        TradeHistoryList.ContainerClearing += TradeHistoryList_ContainerClearing;
+        TradeOverviewSplitter.DragStarted += TradeOverviewSplitter_DragStarted;
+        TradeOverviewSplitter.DragCompleted += TradeOverviewSplitter_DragCompleted;
+        TradeOverviewSplitter.KeyUp += TradeOverviewSplitter_KeyUp;
+        TradeOverviewSplitter.LostFocus += TradeOverviewSplitter_LostFocus;
     }
 
     protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
@@ -23,7 +29,72 @@ public partial class TradeControl : UserControl
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
         _searchCancellation = null;
+        if (DataContext is TradePanelViewModel panel)
+        {
+            panel.EndSplitterDrag();
+        }
+
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private static void TradeHistoryList_ContainerPrepared(
+        object? sender,
+        ContainerPreparedEventArgs e)
+    {
+        if (e.Container.DataContext is TradeRowViewModel row)
+        {
+            row.Image.Activate();
+        }
+    }
+
+    private static void TradeHistoryList_ContainerClearing(
+        object? sender,
+        ContainerClearingEventArgs e)
+    {
+        if (e.Container.DataContext is TradeRowViewModel row)
+        {
+            row.Image.Deactivate();
+        }
+    }
+
+    private void TradeOverviewSplitter_DragStarted(
+        object? sender,
+        VectorEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            panel.BeginSplitterDrag();
+        }
+    }
+
+    private void TradeOverviewSplitter_DragCompleted(
+        object? sender,
+        VectorEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            panel.EndSplitterDrag();
+        }
+    }
+
+    private void TradeOverviewSplitter_KeyUp(
+        object? sender,
+        KeyEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            panel.EndSplitterDrag();
+        }
+    }
+
+    private void TradeOverviewSplitter_LostFocus(
+        object? sender,
+        RoutedEventArgs e)
+    {
+        if (DataContext is TradePanelViewModel panel)
+        {
+            panel.EndSplitterDrag();
+        }
     }
 
     private async void TradeSearchBox_TextChanged(

@@ -1,5 +1,9 @@
 using StatisticsAnalysisTool.Protocol18.Photon;
+using System.Buffers.Binary;
 using System.Collections;
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace StatisticsAnalysisTool.Protocol18;
@@ -8,7 +12,17 @@ public static class Protocol18Deserializer
 {
     private const byte MaxSlimCustomTypeCode = 228;
 
-    private static readonly ThreadLocal<byte[]> ScalarBuffer = new(() => new byte[sizeof(long)]);
+    private static readonly object BoxedFalse = false;
+    private static readonly object BoxedTrue = true;
+    private static readonly object BoxedShortZero = (short) 0;
+    private static readonly object BoxedIntZero = 0;
+    private static readonly object BoxedLongZero = 0L;
+    private static readonly object BoxedFloatZero = 0f;
+    private static readonly object BoxedDoubleZero = 0d;
+    private static readonly object BoxedByteZero = (byte) 0;
+
+    private static readonly ConcurrentDictionary<(Type KeyType, Type ValueType), Type> DictionaryTypeCache = new();
+    private static readonly ConcurrentDictionary<Type, Func<int, IDictionary>> DictionaryFactoryCache = new();
 
     private static readonly byte[] BoolMasks =
     [
@@ -162,14 +176,14 @@ public static class Protocol18Deserializer
             Protocol18Type.OperationRequest => DeserializeOperationRequest(ref input),
             Protocol18Type.OperationResponse => DeserializeOperationResponse(ref input),
             Protocol18Type.EventData => DeserializeEventData(ref input),
-            Protocol18Type.BooleanFalse => false,
-            Protocol18Type.BooleanTrue => true,
-            Protocol18Type.ShortZero => (short) 0,
-            Protocol18Type.IntZero => 0,
-            Protocol18Type.LongZero => 0L,
-            Protocol18Type.FloatZero => 0f,
-            Protocol18Type.DoubleZero => 0d,
-            Protocol18Type.ByteZero => (byte) 0,
+            Protocol18Type.BooleanFalse => BoxedFalse,
+            Protocol18Type.BooleanTrue => BoxedTrue,
+            Protocol18Type.ShortZero => BoxedShortZero,
+            Protocol18Type.IntZero => BoxedIntZero,
+            Protocol18Type.LongZero => BoxedLongZero,
+            Protocol18Type.FloatZero => BoxedFloatZero,
+            Protocol18Type.DoubleZero => BoxedDoubleZero,
+            Protocol18Type.ByteZero => BoxedByteZero,
             Protocol18Type.Array => DeserializeArrayInArray(ref input),
             Protocol18Type.BooleanArray => DeserializeBooleanArray(ref input),
             Protocol18Type.ByteArray => DeserializeByteArray(ref input),
@@ -214,10 +228,7 @@ public static class Protocol18Deserializer
 
     private static short DeserializeShort(ref Protocol18Reader input)
     {
-        byte[] buffer = GetScalarBuffer();
-        ReadExactly(ref input, buffer, sizeof(short));
-
-        return (short) (buffer[0] | (buffer[1] << 8));
+        return BinaryPrimitives.ReadInt16LittleEndian(input.ReadSpan(sizeof(short)));
     }
 
     private static bool DeserializeBoolean(ref Protocol18Reader input)
@@ -227,28 +238,12 @@ public static class Protocol18Deserializer
 
     private static float DeserializeFloat(ref Protocol18Reader input)
     {
-        byte[] buffer = GetScalarBuffer();
-        ReadExactly(ref input, buffer, sizeof(float));
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(buffer, 0, sizeof(float));
-        }
-
-        return BitConverter.ToSingle(buffer, 0);
+        return BinaryPrimitives.ReadSingleLittleEndian(input.ReadSpan(sizeof(float)));
     }
 
     private static double DeserializeDouble(ref Protocol18Reader input)
     {
-        byte[] buffer = GetScalarBuffer();
-        ReadExactly(ref input, buffer, sizeof(double));
-
-        if (!BitConverter.IsLittleEndian)
-        {
-            Array.Reverse(buffer, 0, sizeof(double));
-        }
-
-        return BitConverter.ToDouble(buffer, 0);
+        return BinaryPrimitives.ReadDoubleLittleEndian(input.ReadSpan(sizeof(double)));
     }
 
     private static string DeserializeString(ref Protocol18Reader input)
@@ -259,10 +254,7 @@ public static class Protocol18Deserializer
             return string.Empty;
         }
 
-        byte[] buffer = new byte[stringLength];
-        ReadExactly(ref input, buffer, stringLength);
-
-        return Encoding.UTF8.GetString(buffer, 0, stringLength);
+        return Encoding.UTF8.GetString(input.ReadSpan(stringLength));
     }
 
     private static byte[] DeserializeByteArray(ref Protocol18Reader input)
@@ -274,7 +266,7 @@ public static class Protocol18Deserializer
         }
 
         byte[] buffer = new byte[arrayLength];
-        ReadExactly(ref input, buffer, arrayLength);
+        input.ReadSpan(arrayLength).CopyTo(buffer);
 
         return buffer;
     }
@@ -282,10 +274,24 @@ public static class Protocol18Deserializer
     private static short[] DeserializeShortArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
-        var array = new short[arrayLength];
-        for (int i = 0; i < arrayLength; i++)
+        if (arrayLength == 0)
         {
-            array[i] = DeserializeShort(ref input);
+            return [];
+        }
+
+        var array = new short[arrayLength];
+        int byteLength = checked(arrayLength * sizeof(short));
+        ReadOnlySpan<byte> source = input.ReadSpan(byteLength);
+        if (BitConverter.IsLittleEndian)
+        {
+            source.CopyTo(MemoryMarshal.AsBytes(array.AsSpan()));
+        }
+        else
+        {
+            for (int i = 0; i < arrayLength; i++)
+            {
+                array[i] = BinaryPrimitives.ReadInt16LittleEndian(source.Slice(i * sizeof(short), sizeof(short)));
+            }
         }
 
         return array;
@@ -294,50 +300,52 @@ public static class Protocol18Deserializer
     private static float[] DeserializeFloatArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
-        int byteLength = checked(arrayLength * sizeof(float));
-        var array = new float[arrayLength];
-        if (byteLength == 0)
+        if (arrayLength == 0)
         {
-            return array;
+            return [];
         }
 
-        byte[] buffer = new byte[byteLength];
-        ReadExactly(ref input, buffer, byteLength);
-
-        if (!BitConverter.IsLittleEndian)
+        int byteLength = checked(arrayLength * sizeof(float));
+        var array = new float[arrayLength];
+        ReadOnlySpan<byte> source = input.ReadSpan(byteLength);
+        if (BitConverter.IsLittleEndian)
         {
-            for (int i = 0; i < byteLength; i += sizeof(float))
+            source.CopyTo(MemoryMarshal.AsBytes(array.AsSpan()));
+        }
+        else
+        {
+            for (int i = 0; i < arrayLength; i++)
             {
-                Array.Reverse(buffer, i, sizeof(float));
+                array[i] = BinaryPrimitives.ReadSingleLittleEndian(source.Slice(i * sizeof(float), sizeof(float)));
             }
         }
 
-        Buffer.BlockCopy(buffer, 0, array, 0, byteLength);
         return array;
     }
 
     private static double[] DeserializeDoubleArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
-        int byteLength = checked(arrayLength * sizeof(double));
-        var array = new double[arrayLength];
-        if (byteLength == 0)
+        if (arrayLength == 0)
         {
-            return array;
+            return [];
         }
 
-        byte[] buffer = new byte[byteLength];
-        ReadExactly(ref input, buffer, byteLength);
-
-        if (!BitConverter.IsLittleEndian)
+        int byteLength = checked(arrayLength * sizeof(double));
+        var array = new double[arrayLength];
+        ReadOnlySpan<byte> source = input.ReadSpan(byteLength);
+        if (BitConverter.IsLittleEndian)
         {
-            for (int i = 0; i < byteLength; i += sizeof(double))
+            source.CopyTo(MemoryMarshal.AsBytes(array.AsSpan()));
+        }
+        else
+        {
+            for (int i = 0; i < arrayLength; i++)
             {
-                Array.Reverse(buffer, i, sizeof(double));
+                array[i] = BinaryPrimitives.ReadDoubleLittleEndian(source.Slice(i * sizeof(double), sizeof(double)));
             }
         }
 
-        Buffer.BlockCopy(buffer, 0, array, 0, byteLength);
         return array;
     }
 
@@ -438,17 +446,15 @@ public static class Protocol18Deserializer
     private static IDictionary[] DeserializeDictionaryArray(ref Protocol18Reader input)
     {
         Type dictionaryType = DeserializeDictionaryType(ref input, out Protocol18Type keyTypeCode, out Protocol18Type valueTypeCode);
+        Func<int, IDictionary> factory = GetDictionaryFactory(dictionaryType);
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
         var array = (IDictionary[]) Array.CreateInstance(dictionaryType, arrayLength);
 
         for (int i = 0; i < arrayLength; i++)
         {
-            if (Activator.CreateInstance(dictionaryType) is not IDictionary dictionary)
-            {
-                throw new InvalidOperationException($"Could not create dictionary type '{dictionaryType}'.");
-            }
-
-            DeserializeDictionaryElements(ref input, dictionary, keyTypeCode, valueTypeCode);
+            int size = checked((int) ReadCompressedUInt32(ref input));
+            IDictionary dictionary = factory(size);
+            DeserializeDictionaryElements(ref input, dictionary, size, keyTypeCode, valueTypeCode);
             array[i] = dictionary;
         }
 
@@ -505,18 +511,14 @@ public static class Protocol18Deserializer
     private static IDictionary DeserializeDictionary(ref Protocol18Reader input)
     {
         Type dictionaryType = DeserializeDictionaryType(ref input, out Protocol18Type keyTypeCode, out Protocol18Type valueTypeCode);
-        if (Activator.CreateInstance(dictionaryType) is not IDictionary dictionary)
-        {
-            throw new InvalidOperationException($"Could not create dictionary type '{dictionaryType}'.");
-        }
-
-        DeserializeDictionaryElements(ref input, dictionary, keyTypeCode, valueTypeCode);
+        int size = checked((int) ReadCompressedUInt32(ref input));
+        IDictionary dictionary = GetDictionaryFactory(dictionaryType)(size);
+        DeserializeDictionaryElements(ref input, dictionary, size, keyTypeCode, valueTypeCode);
         return dictionary;
     }
 
-    private static void DeserializeDictionaryElements(ref Protocol18Reader input, IDictionary dictionary, Protocol18Type keyTypeCode, Protocol18Type valueTypeCode)
+    private static void DeserializeDictionaryElements(ref Protocol18Reader input, IDictionary dictionary, int size, Protocol18Type keyTypeCode, Protocol18Type valueTypeCode)
     {
-        int size = checked((int) ReadCompressedUInt32(ref input));
         for (int i = 0; i < size; i++)
         {
             object? key = keyTypeCode == Protocol18Type.Unknown
@@ -557,7 +559,7 @@ public static class Protocol18Deserializer
             valueTypeCode = Protocol18Type.Unknown;
         }
 
-        return typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
+        return GetCachedDictionaryType(keyType, valueType);
     }
 
     private static Type DeserializeDictionaryType(ref Protocol18Reader input)
@@ -577,7 +579,26 @@ public static class Protocol18Deserializer
             _ => GetClrArrayType(valueTypeCode),
         };
 
-        return typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
+        return GetCachedDictionaryType(keyType, valueType);
+    }
+
+    private static Type GetCachedDictionaryType(Type keyType, Type valueType)
+    {
+        return DictionaryTypeCache.GetOrAdd(
+            (keyType, valueType),
+            static pair => typeof(Dictionary<,>).MakeGenericType(pair.KeyType, pair.ValueType));
+    }
+
+    private static Func<int, IDictionary> GetDictionaryFactory(Type dictionaryType)
+    {
+        return DictionaryFactoryCache.GetOrAdd(dictionaryType, static type =>
+        {
+            var ctor = type.GetConstructor([typeof(int)])
+                ?? throw new InvalidOperationException($"Could not create dictionary type '{type}'.");
+            var capacityParam = Expression.Parameter(typeof(int), "capacity");
+            var body = Expression.Convert(Expression.New(ctor, capacityParam), typeof(IDictionary));
+            return Expression.Lambda<Func<int, IDictionary>>(body, capacityParam).Compile();
+        });
     }
 
     private static Type GetDictionaryArrayType(ref Protocol18Reader input)
@@ -762,10 +783,7 @@ public static class Protocol18Deserializer
 
     private static ushort ReadUShort(ref Protocol18Reader input)
     {
-        byte[] buffer = GetScalarBuffer();
-        ReadExactly(ref input, buffer, sizeof(ushort));
-
-        return (ushort) (buffer[0] | (buffer[1] << 8));
+        return BinaryPrimitives.ReadUInt16LittleEndian(input.ReadSpan(sizeof(ushort)));
     }
 
     private static byte ReadByte(ref Protocol18Reader input)
@@ -781,18 +799,8 @@ public static class Protocol18Deserializer
         }
 
         byte[] buffer = new byte[length];
-        ReadExactly(ref input, buffer, length);
+        input.ReadSpan(length).CopyTo(buffer);
         return buffer;
-    }
-
-    private static void ReadExactly(ref Protocol18Reader input, byte[] buffer, int count)
-    {
-        input.ReadSpan(count).CopyTo(buffer);
-    }
-
-    private static byte[] GetScalarBuffer()
-    {
-        return ScalarBuffer.Value ?? throw new InvalidOperationException("The scalar Protocol18 buffer could not be created.");
     }
 
     private static int DecodeZigZag32(uint value)

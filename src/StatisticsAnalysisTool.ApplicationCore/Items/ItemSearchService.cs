@@ -53,6 +53,8 @@ public sealed record ItemSearchSnapshot(
 
 public sealed class ItemSearchService
 {
+    private static readonly ItemSearchItemState DefaultState = new();
+
     public ItemSearchSnapshot Search(
         ItemCatalog catalog,
         ItemSearchQuery? query,
@@ -62,32 +64,25 @@ public sealed class ItemSearchService
         ArgumentNullException.ThrowIfNull(catalog);
         query ??= new ItemSearchQuery();
         var culture = ResolveCulture(cultureName);
-        var search = (query.SearchText ?? string.Empty).ToLower(culture);
+        var compareInfo = culture.CompareInfo;
+        var isEnglish = IsEnglish(culture);
+        var search = query.SearchText ?? string.Empty;
+        var hasSearch = search.Length > 0;
         var results = new List<ItemSearchResult>();
 
         foreach (var item in catalog.Entries)
         {
-            var localizedName = GetName(item, culture.Name, item.UniqueName);
-            var englishName = GetName(item, "en-US", string.Empty);
-            var displayName = IsEnglish(culture)
-                ? localizedName
-                : $"{localizedName}\n{englishName}";
-            var state = GetState(itemStates, item.UniqueName);
-
-            if (!displayName.ToLower(culture).Contains(
-                    search,
-                    StringComparison.Ordinal)
+            if ((query.Tier >= 0 && item.Tier != query.Tier)
+                || (query.EnchantmentLevel >= 0 && item.EnchantmentLevel != query.EnchantmentLevel)
                 || !Matches(query.ShopCategory, item.ShopCategory)
                 || !Matches(query.ShopSubCategory1, item.ShopSubCategory1)
                 || !Matches(query.ShopSubCategory2, item.ShopSubCategory2)
-                || !Matches(query.ShopSubCategory3, item.ShopSubCategory3)
-                || query.Tier >= 0 && item.Tier != query.Tier
-                || query.EnchantmentLevel >= 0
-                && item.EnchantmentLevel != query.EnchantmentLevel)
+                || !Matches(query.ShopSubCategory3, item.ShopSubCategory3))
             {
                 continue;
             }
 
+            var state = GetState(itemStates, item.UniqueName);
             if (query.ShowOnlyItemsWithAlertOn)
             {
                 if (!state.IsAlertActive)
@@ -96,6 +91,18 @@ public sealed class ItemSearchService
                 }
             }
             else if (query.ShowOnlyFavorites && !state.IsFavorite)
+            {
+                continue;
+            }
+
+            var localizedName = GetName(item, culture.Name, item.UniqueName);
+            var englishName = GetName(item, "en-US", string.Empty);
+            var displayName = isEnglish
+                ? localizedName
+                : $"{localizedName}\n{englishName}";
+
+            if (hasSearch
+                && compareInfo.IndexOf(displayName, search, CompareOptions.IgnoreCase) < 0)
             {
                 continue;
             }
@@ -178,7 +185,7 @@ public sealed class ItemSearchService
         return states is not null
                && states.TryGetValue(uniqueName, out var state)
             ? state
-            : new ItemSearchItemState();
+            : DefaultState;
     }
 
     private static string GetName(

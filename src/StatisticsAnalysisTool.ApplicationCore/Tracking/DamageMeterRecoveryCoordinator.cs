@@ -12,7 +12,7 @@ public sealed class DamageMeterRecoveryCoordinator
     {
         lock (_sync)
         {
-            _service.Record(combatEvent);
+            _service.RecordForRecovery(combatEvent);
         }
     }
 
@@ -20,7 +20,7 @@ public sealed class DamageMeterRecoveryCoordinator
     {
         lock (_sync)
         {
-            _service.Record(lifecycleEvent);
+            _service.RecordForRecovery(lifecycleEvent);
         }
     }
 
@@ -51,25 +51,27 @@ public sealed class DamageMeterRecoveryCoordinator
                 ApplyPolicy(replacement, policy);
                 replacement.SetRecoverySynchronization(
                     configuration.SynchronizationId);
-                replacement.Apply(replaySnapshot with
+                replacement.ApplyForRecovery(replaySnapshot with
                 {
                     DamageMeterRecoveryCheckpoint = null
                 });
                 _service = replacement;
                 _synchronizationId = configuration.SynchronizationId;
-                message = _service.Current.HasSequenceGap
+                var hasGap = _service.HasSequenceGap;
+                message = hasGap
                     ? "Damage Meter recovery configured, but retained events are already incomplete."
                     : "Damage Meter recovery configured from retained events.";
-                return !_service.Current.HasSequenceGap;
+                return !hasGap;
             }
 
             ApplyPolicy(_service, policy);
             _service.SetRecoverySynchronization(
                 configuration.SynchronizationId);
-            message = _service.Current.HasSequenceGap
+            var existingGap = _service.HasSequenceGap;
+            message = existingGap
                 ? "Damage Meter recovery remains unavailable because retained events are incomplete."
                 : "Damage Meter recovery configuration updated.";
-            return !_service.Current.HasSequenceGap;
+            return !existingGap;
         }
     }
 
@@ -85,7 +87,7 @@ public sealed class DamageMeterRecoveryCoordinator
                 return false;
             }
 
-            _service.Reset();
+            _service.ResetForRecovery();
             message = "Damage Meter reset synchronized.";
             return true;
         }
@@ -96,7 +98,7 @@ public sealed class DamageMeterRecoveryCoordinator
         lock (_sync)
         {
             if (_synchronizationId is not { } synchronizationId
-                || _service.Current.HasSequenceGap)
+                || _service.HasSequenceGap)
             {
                 return null;
             }

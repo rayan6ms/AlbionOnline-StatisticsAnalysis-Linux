@@ -99,7 +99,64 @@ public static class DashboardSessionRecordCodec
     // Cloning an in-memory index must preserve insertion order. File encoding
     // sorts timestamps separately; late entries must not move across lineage.
     internal static DashboardSessionRecordFile CloneInMemory(DashboardSessionRecordFile file)
-        => Deserialize(JsonSerializer.Serialize(file, JsonOptions));
+    {
+        var entries = new DashboardStatisticEntry[file.Entries.Count];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var e = file.Entries[i];
+            entries[i] = e.AdditionalProperties is null
+                         && e.CombatKiller is null
+                         && e.CombatVictim is null
+                ? e
+                : e with
+                {
+                    CombatKiller = ClonePlayer(e.CombatKiller),
+                    CombatVictim = ClonePlayer(e.CombatVictim),
+                    AdditionalProperties = CloneExtensionData(e.AdditionalProperties)
+                };
+        }
+
+        return file with
+        {
+            Session = file.Session.AdditionalProperties is null
+                ? file.Session
+                : file.Session with { AdditionalProperties = CloneExtensionData(file.Session.AdditionalProperties) },
+            Entries = entries,
+            AdditionalProperties = CloneExtensionData(file.AdditionalProperties)
+        };
+    }
+
+    private static DashboardCombatPlayerRecord? ClonePlayer(DashboardCombatPlayerRecord? player)
+    {
+        if (player is null)
+        {
+            return null;
+        }
+
+        return player with
+        {
+            EquipmentItemIndexes = player.EquipmentItemIndexes.Count == 0
+                ? []
+                : player.EquipmentItemIndexes.ToArray(),
+            AdditionalProperties = CloneExtensionData(player.AdditionalProperties)
+        };
+    }
+
+    private static Dictionary<string, JsonElement>? CloneExtensionData(Dictionary<string, JsonElement>? data)
+    {
+        if (data is null)
+        {
+            return null;
+        }
+
+        var copy = new Dictionary<string, JsonElement>(data.Count, data.Comparer);
+        foreach (var pair in data)
+        {
+            copy[pair.Key] = pair.Value.Clone();
+        }
+
+        return copy;
+    }
 
     public static int ValueTypeFor(TrackingSessionValueKind kind) => kind switch
     {

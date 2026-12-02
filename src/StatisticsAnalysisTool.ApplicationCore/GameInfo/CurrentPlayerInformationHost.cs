@@ -131,7 +131,15 @@ public sealed class CurrentPlayerInformationHost : IDisposable
     private string? _lastError;
     private int _searchSuggestionRequestVersion;
     private int _searchedPlayerRequestVersion;
+    private readonly record struct LocalPlayerLookupKey(
+        AlbionServerLocation ServerLocation,
+        string PlayerName,
+        int ExactMatchLineNumber);
+
+    private readonly CancellationTokenSource _disposeCts = new();
     private string _localPlayerName = string.Empty;
+    private LocalPlayerLookupKey? _inFlightLocalLookupKey;
+    private Task? _inFlightLocalLookupTask;
 
     public CurrentPlayerInformationHost(
         IPlayerInformationSource source,
@@ -362,12 +370,14 @@ public sealed class CurrentPlayerInformationHost : IDisposable
         CancellationToken cancellationToken = default)
     {
         var normalized = playerName?.Trim() ?? string.Empty;
-        AlbionServerLocation serverLocation;
+        LocalPlayerLookupKey key;
+        Task lookupTask;
+        TaskCompletionSource? startedTcs = null;
 
         lock (_sync)
         {
             _localPlayerName = normalized;
-            serverLocation = _currentDetectedServer;
+            var serverLocation = _currentDetectedServer;
 
             if (string.IsNullOrWhiteSpace(normalized)
                 || !CurrentPlayerInformationV10Rules.IsKnownServer(serverLocation))
@@ -382,40 +392,92 @@ public sealed class CurrentPlayerInformationHost : IDisposable
             {
                 return CreateStateLocked();
             }
+
+            key = new LocalPlayerLookupKey(
+                serverLocation,
+                normalized,
+                exactMatchLineNumber);
+            if (_inFlightLocalLookupKey == key && _inFlightLocalLookupTask is { } existingTask)
+            {
+                lookupTask = existingTask;
+            }
+            else
+            {
+                startedTcs = new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                lookupTask = startedTcs.Task;
+                _inFlightLocalLookupKey = key;
+                _inFlightLocalLookupTask = lookupTask;
+            }
         }
 
+        if (startedTcs is not null)
+        {
+            _ = ExecuteLocalPlayerLookupAsync(key, startedTcs);
+        }
+
+        await lookupTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return GetState();
+    }
+
+    private async Task ExecuteLocalPlayerLookupAsync(
+        LocalPlayerLookupKey key,
+        TaskCompletionSource completion)
+    {
+        var hostToken = _disposeCts.Token;
         try
         {
-            var searchResults = await _source.SearchAsync(serverLocation, normalized, cancellationToken)
+            var searchResults = await _source.SearchAsync(
+                    key.ServerLocation,
+                    key.PlayerName,
+                    hostToken)
                 .ConfigureAwait(false);
-            var selected = SelectLocalPlayer(searchResults, normalized, exactMatchLineNumber);
+            var selected = SelectLocalPlayer(
+                searchResults,
+                key.PlayerName,
+                key.ExactMatchLineNumber);
             var profile = selected is not null
-                ? await LoadProfileAsync(selected, serverLocation, cancellationToken).ConfigureAwait(false)
+                ? await LoadProfileAsync(selected, key.ServerLocation, hostToken)
+                    .ConfigureAwait(false)
                 : null;
 
             lock (_sync)
             {
-                if (_currentDetectedServer == serverLocation
-                    && string.Equals(_localPlayerName, normalized, StringComparison.Ordinal))
+                if (_currentDetectedServer == key.ServerLocation
+                    && string.Equals(_localPlayerName, key.PlayerName, StringComparison.Ordinal))
                 {
                     _localProfile = profile;
                     _lastError = null;
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (hostToken.IsCancellationRequested)
         {
-            throw;
         }
         catch (Exception ex)
         {
             lock (_sync)
             {
-                _lastError = ex.Message;
+                if (_currentDetectedServer == key.ServerLocation
+                    && string.Equals(_localPlayerName, key.PlayerName, StringComparison.Ordinal))
+                {
+                    _lastError = ex.Message;
+                }
             }
         }
+        finally
+        {
+            lock (_sync)
+            {
+                if (ReferenceEquals(_inFlightLocalLookupTask, completion.Task))
+                {
+                    _inFlightLocalLookupKey = null;
+                    _inFlightLocalLookupTask = null;
+                }
+            }
 
-        return GetState();
+            completion.TrySetResult();
+        }
     }
 
     public async Task<CurrentPlayerInformationHostState> OnDetectedServerChangedAsync(
@@ -449,7 +511,19 @@ public sealed class CurrentPlayerInformationHost : IDisposable
         lock (_sync)
         {
             CancelActiveSearchLocked();
+            _inFlightLocalLookupKey = null;
+            _inFlightLocalLookupTask = null;
         }
+
+        try
+        {
+            _disposeCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        _disposeCts.Dispose();
     }
 
     private async Task<CurrentPlayerInformationProfile?> LoadProfileAsync(

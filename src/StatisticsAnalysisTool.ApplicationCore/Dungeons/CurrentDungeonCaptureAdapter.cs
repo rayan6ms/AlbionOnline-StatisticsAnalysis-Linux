@@ -264,6 +264,7 @@ public sealed class CurrentDungeonCaptureAdapter
                 break;
 
             case TrackingDashboardDungeonEventKind.Join:
+                _host.ResetLocalPlayerDiscoveredLoot();
                 var resolved = _resolveCluster(ev);
                 if (resolved is not null)
                 {

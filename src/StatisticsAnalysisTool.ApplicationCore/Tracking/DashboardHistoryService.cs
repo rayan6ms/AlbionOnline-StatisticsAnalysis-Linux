@@ -53,6 +53,8 @@ public sealed class DashboardHistoryService
         _timeZone = timeZone ?? TimeZoneInfo.Local;
     }
 
+    private DateTime? _lastPrunedCutoff;
+
     public void Apply(
         TrackingPacketSnapshot snapshot,
         DateTimeOffset? now = null)
@@ -64,6 +66,11 @@ public sealed class DashboardHistoryService
             .UtcDateTime
             .Date
             .AddDays(-RetentionDays);
+
+        if (candidates.Count == 0 && _lastPrunedCutoff == cutoff)
+        {
+            return;
+        }
 
         _repository.Mutate(records =>
         {
@@ -105,6 +112,7 @@ public sealed class DashboardHistoryService
 
             return changed;
         });
+        _lastPrunedCutoff = cutoff;
     }
 
     public DashboardHistoryChartSnapshot CreateChart(

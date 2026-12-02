@@ -209,6 +209,7 @@ public sealed class CurrentMapHistoryService
 
     public CurrentClusterHistoryEntry CurrentCluster => _currentCluster.Clone();
     public string SnapshotLocationBeforeClusterChange => _snapshotLocationBeforeClusterChange;
+    public long PersistenceRevision { get; private set; }
     public IReadOnlyList<CurrentClusterHistoryEntry> Entries =>
         _entries.Select(x => x.Clone()).ToArray();
 
@@ -279,6 +280,8 @@ public sealed class CurrentMapHistoryService
             {
                 _entries.RemoveAt(_entries.Count - 1);
             }
+
+            PersistenceRevision++;
         }
 
         return snapshot;
@@ -301,6 +304,7 @@ public sealed class CurrentMapHistoryService
         if (historyEntry is not null)
         {
             ApplyRandomDungeonTrackingInfo(historyEntry, randomDungeonTier, randomDungeonLevel);
+            PersistenceRevision++;
         }
 
         return true;
@@ -314,6 +318,7 @@ public sealed class CurrentMapHistoryService
         }
 
         _entries[entryIndex].MapHistoryNote = note ?? string.Empty;
+        PersistenceRevision++;
         return true;
     }
 
@@ -383,6 +388,7 @@ public sealed class CurrentMapHistoryService
             _entries.Add(FromDto(dto, resolveWorld, localization));
         }
 
+        PersistenceRevision++;
         return wasTrimmed;
     }
 
@@ -396,7 +402,11 @@ public sealed class CurrentMapHistoryService
 
     public void Clear()
     {
-        _entries.Clear();
+        if (_entries.Count > 0)
+        {
+            _entries.Clear();
+            PersistenceRevision++;
+        }
     }
 
     public static CurrentClusterHistoryEntry FromDto(

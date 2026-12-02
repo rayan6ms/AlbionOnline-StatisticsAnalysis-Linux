@@ -10,16 +10,31 @@ public sealed class LocalizationCatalog
 
     private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>
         _translations;
+    private readonly IReadOnlyDictionary<string, int> _cultureCounts;
+    private readonly int _maximumCultureCount;
 
     private LocalizationCatalog(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> translations)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> translations,
+        IReadOnlyDictionary<string, int> cultureCounts)
     {
         _translations = translations;
+        _cultureCounts = cultureCounts;
+        _maximumCultureCount = cultureCounts.Count == 0 ? 0 : cultureCounts.Values.Max();
     }
 
-    public IReadOnlyCollection<string> CultureNames => _translations.Keys.ToArray();
+    public IReadOnlyCollection<string> CultureNames => _cultureCounts.Keys.ToArray();
 
     public static LocalizationCatalog Load(Stream stream)
+    {
+        return LoadCore(stream, retainedCultureName: null);
+    }
+
+    public static LocalizationCatalog LoadForCulture(Stream stream, string? requestedCultureName)
+    {
+        return LoadCore(stream, string.IsNullOrWhiteSpace(requestedCultureName) ? DefaultCultureName : requestedCultureName);
+    }
+
+    private static LocalizationCatalog LoadCore(Stream stream, string? retainedCultureName)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -29,6 +44,7 @@ public sealed class LocalizationCatalog
         var translations =
             new Dictionary<string, Dictionary<string, string>>(
                 StringComparer.OrdinalIgnoreCase);
+        var cultureCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var translation in document.Translations ?? [])
         {
@@ -37,10 +53,21 @@ public sealed class LocalizationCatalog
                 continue;
             }
 
+            var isLanguageNameKey = string.Equals(translation.Id, "LANGUAGE", StringComparison.OrdinalIgnoreCase);
             foreach (var value in translation.Values ?? [])
             {
                 if (string.IsNullOrWhiteSpace(value.Language)
                     || string.IsNullOrEmpty(value.Text))
+                {
+                    continue;
+                }
+
+                cultureCounts[value.Language] = cultureCounts.GetValueOrDefault(value.Language) + 1;
+
+                if (retainedCultureName is not null
+                    && !isLanguageNameKey
+                    && !string.Equals(value.Language, retainedCultureName, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(value.Language, DefaultCultureName, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -60,28 +87,26 @@ public sealed class LocalizationCatalog
             translations.ToDictionary(
                 x => x.Key,
                 x => (IReadOnlyDictionary<string, string>) x.Value,
-                StringComparer.OrdinalIgnoreCase));
+                StringComparer.OrdinalIgnoreCase),
+            cultureCounts);
     }
 
     public bool SupportsCulture(string? cultureName)
     {
         return !string.IsNullOrWhiteSpace(cultureName)
-               && _translations.ContainsKey(cultureName);
+               && _cultureCounts.ContainsKey(cultureName);
     }
 
     public double GetTranslationCoverage(string? cultureName)
     {
         if (string.IsNullOrWhiteSpace(cultureName)
-            || !_translations.TryGetValue(cultureName, out var culture)
-            || _translations.Count == 0)
+            || !_cultureCounts.TryGetValue(cultureName, out var count)
+            || _maximumCultureCount == 0)
         {
             return 0;
         }
 
-        var maximumCount = _translations.Values.Max(x => x.Count);
-        return maximumCount == 0
-            ? 0
-            : (double) culture.Count / maximumCount * 100;
+        return (double) count / _maximumCultureCount * 100;
     }
 
     public string Translate(

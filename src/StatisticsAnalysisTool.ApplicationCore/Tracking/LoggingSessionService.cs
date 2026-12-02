@@ -24,6 +24,7 @@ public sealed class LoggingSessionService
     private readonly List<LoggingNotificationSnapshot> _notifications = [];
     private readonly List<LoggingExportEntry> _exportEntries = [];
     private readonly List<MutableTopLooter> _topLooters = [];
+    private readonly Dictionary<string, MutableTopLooter> _topLootersByName = new(StringComparer.CurrentCultureIgnoreCase);
     private readonly Dictionary<string, int> _killCounts =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _deathCounts =
@@ -320,6 +321,11 @@ public sealed class LoggingSessionService
         IReadOnlyList<TrackingLoggingEvent> retainedEvents,
         long latest)
     {
+        if (_lastLoggingEventSequence is { } prevSeq && latest <= prevSeq)
+        {
+            return;
+        }
+
         var ordered = retainedEvents
             .OrderBy(loggingEvent => loggingEvent.Sequence)
             .ToArray();
@@ -627,14 +633,11 @@ public sealed class LoggingSessionService
 
     private void AddTopLooter(string name, int quantity)
     {
-        var existing = _topLooters.FirstOrDefault(looter =>
-            string.Equals(
-                looter.PlayerName,
-                name,
-                StringComparison.CurrentCultureIgnoreCase));
-        if (existing is null)
+        if (!_topLootersByName.TryGetValue(name, out var existing))
         {
-            _topLooters.Add(new MutableTopLooter(name, quantity, 1));
+            existing = new MutableTopLooter(name, quantity, 1);
+            _topLooters.Add(existing);
+            _topLootersByName[name] = existing;
             return;
         }
 
@@ -988,6 +991,7 @@ public sealed class LoggingSessionService
         _notifications.Clear();
         _exportEntries.Clear();
         _topLooters.Clear();
+        _topLootersByName.Clear();
         _killCounts.Clear();
         _deathCounts.Clear();
         _lostLootValueByPlayer.Clear();

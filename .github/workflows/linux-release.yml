@@ -38,6 +38,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libpcap-dev rpm shellcheck
 
+      - name: Test Rust AF_PACKET capture helper
+        run: |
+          cargo test --manifest-path src/albion-capture-helper/Cargo.toml
+
       - name: Determine release version
         id: meta
         run: |

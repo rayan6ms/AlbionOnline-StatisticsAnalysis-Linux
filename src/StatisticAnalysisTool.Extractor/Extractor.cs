@@ -33,13 +33,11 @@ public class Extractor
 
     public async Task ExtractGameDataAsync(string outputDirPath, string[] binFileNamesToExtract)
     {
-        await LoadLocationDataAsync();
         await BinaryDumper.ExtractAsJsonAsync(_mainGameServerFolderString, outputDirPath, binFileNamesToExtract);
     }
 
     public async Task ExtractGameDataFromXmlAsync(string outputDirPath, string[] binFileNamesToExtract)
     {
-        await LoadLocationDataAsync();
         await BinaryDumper.ExtractAsXmlAsync(_mainGameServerFolderString, outputDirPath, binFileNamesToExtract);
     }
 

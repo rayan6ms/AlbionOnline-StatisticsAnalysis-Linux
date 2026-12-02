@@ -13,10 +13,10 @@ var app = builder.Build();
 app.MapGet("/", () => Results.Content(DashboardPage.Html, MediaTypeNames.Text.Html));
 app.MapGet("/api/snapshot", async (CancellationToken cancellationToken) =>
 {
-    var snapshot = await SnapshotFileReader.ReadAsync(snapshotPath, cancellationToken);
-    return snapshot is null
+    var payload = await SnapshotFileReader.ReadSerializedBytesAsync(snapshotPath, cancellationToken);
+    return payload is null
         ? Results.NotFound(new { error = "Snapshot file not found.", path = Path.GetFullPath(snapshotPath) })
-        : Results.Json(snapshot, SnapshotFileReader.JsonOptions);
+        : Results.Bytes(payload, MediaTypeNames.Application.Json);
 });
 
 app.MapGet("/api/health", () => SnapshotFileReader.GetStatus(snapshotPath));
@@ -41,9 +41,53 @@ internal static class SnapshotFileReader
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
+        WriteIndented = false,
         Converters = { new JsonStringEnumConverter() }
     };
+
+    private static readonly Lock CacheSync = new();
+    private static string? _cachedPath;
+    private static DateTime _cachedWriteTimeUtc;
+    private static long _cachedLength;
+    private static byte[]? _cachedBytes;
+
+    public static async Task<byte[]?> ReadSerializedBytesAsync(string path, CancellationToken cancellationToken)
+    {
+        var fullPath = ResolvePath(path);
+        var info = new FileInfo(fullPath);
+        if (!info.Exists)
+        {
+            return null;
+        }
+
+        lock (CacheSync)
+        {
+            if (_cachedBytes is not null
+                && string.Equals(_cachedPath, fullPath, StringComparison.Ordinal)
+                && _cachedWriteTimeUtc == info.LastWriteTimeUtc
+                && _cachedLength == info.Length)
+            {
+                return _cachedBytes;
+            }
+        }
+
+        var snapshot = await ReadAsync(fullPath, cancellationToken).ConfigureAwait(false);
+        if (snapshot is null)
+        {
+            return null;
+        }
+
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonOptions);
+        lock (CacheSync)
+        {
+            _cachedPath = fullPath;
+            _cachedWriteTimeUtc = info.LastWriteTimeUtc;
+            _cachedLength = info.Length;
+            _cachedBytes = bytes;
+        }
+
+        return bytes;
+    }
 
     public static async Task<TrackingPacketSnapshot?> ReadAsync(string path, CancellationToken cancellationToken)
     {

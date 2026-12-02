@@ -311,6 +311,8 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
     public IBrush TrackingToggleBrush =>
         GetCachedBrush(IsTrackingActive ? "#3498DB" : "#E9EDF1");
 
+    private bool _snapshotsRefreshPending;
+
     internal bool IsHostVisible
     {
         get => _isHostVisible;
@@ -322,10 +324,21 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             }
 
             _isHostVisible = value;
-            if (value && _presentationRefreshPending)
+            if (value && (_snapshotsRefreshPending || _presentationRefreshPending))
             {
+                var rebuildSnapshots = _snapshotsRefreshPending;
+                _snapshotsRefreshPending = false;
                 _presentationRefreshPending = false;
+                if (rebuildSnapshots)
+                {
+                    RebuildSnapshots();
+                }
+
                 RebuildPresentation();
+                if (rebuildSnapshots)
+                {
+                    RaiseState();
+                }
             }
         }
     }
@@ -709,6 +722,15 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         _session = session ?? DamageMeterSessionSnapshot.Empty;
         _recoveryState = state;
         _recoveryMessage = message;
+        if (!_isHostVisible)
+        {
+            _snapshotsRefreshPending = true;
+            _presentationRefreshPending = true;
+            return;
+        }
+
+        _snapshotsRefreshPending = false;
+        _presentationRefreshPending = false;
         RebuildSnapshots();
         RebuildPresentation();
         RaiseState();

@@ -204,15 +204,13 @@
                       HorizontalAlignment="Center"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Visible">
-          <ItemsControl x:Name="ContainerItemsControl"
-                        ItemsSource="{Binding ContainerItems}"
-                        ItemTemplate="{StaticResource ContainerItemTemplate}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <WrapPanel Orientation="Horizontal" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
+          <ItemsRepeater x:Name="ContainerItemsControl"
+                         ItemsSource="{Binding ContainerItems}"
+                         ItemTemplate="{StaticResource ContainerItemTemplate}">
+            <ItemsRepeater.Layout>
+              <WrapLayout Orientation="Horizontal" />
+            </ItemsRepeater.Layout>
+          </ItemsRepeater>
         </ScrollViewer>
 
         <ScrollViewer HorizontalAlignment="Left"

@@ -208,7 +208,8 @@ static async Task RunCaptureServiceAsync(ProbeOptions options)
             ipcSocketPath,
             host.GetCurrentUpdate,
             options.IpcInterval,
-            host.HandleCommandAsync);
+            host.HandleCommandAsync,
+            getChangeVersion: host.GetChangeVersion);
         host.SetPublisher(() => server.PublishCurrentAsync(shutdown.Token));
         var serverTask = server.RunAsync(shutdown.Token);
         Console.WriteLine($"Capture IPC service: {server.SocketPath} (protocol v{CaptureIpcProtocol.CurrentVersion})");

@@ -1,3 +1,5 @@
+using System.Collections;
+
 namespace StatisticsAnalysisTool.Network.Tracking;
 
 public enum TrackingCombatParticipantType
@@ -185,6 +187,27 @@ internal sealed class TrackingCombatHealthEventAccumulator
         _pendingEquipment.Clear();
         _equipmentItems.Clear();
 
+        if (_players.Count > 256)
+        {
+            List<Guid> toRemove = null;
+            foreach (var entry in _players)
+            {
+                if (!entry.Value.IsInParty && entry.Key != _localPlayerGuid)
+                {
+                    toRemove ??= [];
+                    toRemove.Add(entry.Key);
+                }
+            }
+
+            if (toRemove is not null)
+            {
+                for (var i = 0; i < toRemove.Count; i++)
+                {
+                    _players.Remove(toRemove[i]);
+                }
+            }
+        }
+
         var objectId = TrackingPacketValueConverter.ToLong(
             Get(packet.Parameters, 0));
         var characterGuid = TrackingPacketValueConverter.ToGuid(
@@ -233,27 +256,57 @@ internal sealed class TrackingCombatHealthEventAccumulator
 
     public bool IsAnyPartyMember(IReadOnlyList<Guid> characterGuids)
     {
-        return characterGuids.Any(characterGuid =>
-            _players.TryGetValue(characterGuid, out var player)
-            && player.IsInParty);
+        for (var i = 0; i < characterGuids.Count; i++)
+        {
+            if (_players.TryGetValue(characterGuids[i], out var player) && player.IsInParty)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public bool IsPartyMember(string name)
     {
-        return !string.IsNullOrWhiteSpace(name)
-               && _players.Values.Any(player =>
-                   player.IsInParty
-                   && string.Equals(
-                       player.Name,
-                       name,
-                       StringComparison.Ordinal));
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        foreach (var player in _players.Values)
+        {
+            if (player.IsInParty && string.Equals(player.Name, name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public bool IsPartyMember(long objectId)
     {
-        return objectId > 0
-               && _players.Values.Any(player =>
-                   player.IsInParty && player.ObjectId == objectId);
+        if (objectId <= 0)
+        {
+            return false;
+        }
+
+        if (_playerGuidsByObjectId.TryGetValue(objectId, out var guid)
+            && _players.TryGetValue(guid, out var mappedPlayer))
+        {
+            return mappedPlayer.IsInParty;
+        }
+
+        foreach (var player in _players.Values)
+        {
+            if (player.IsInParty && player.ObjectId == objectId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void AddPlayer(
@@ -491,18 +544,32 @@ internal sealed class TrackingCombatHealthEventAccumulator
 
     private void RemoveExpiredEquipmentState(DateTimeOffset observedAt)
     {
-        foreach (var objectId in _pendingEquipment
-                     .Where(x =>
-                         observedAt - x.Value.ObservedAt
-                         > PendingEquipmentRetention)
-                     .Select(x => x.Key)
-                     .ToArray())
+        if (_pendingEquipment.Count > 0)
         {
-            _pendingEquipment.Remove(objectId);
+            List<long> expired = null;
+            foreach (var pair in _pendingEquipment)
+            {
+                if (observedAt - pair.Value.ObservedAt > PendingEquipmentRetention)
+                {
+                    expired ??= [];
+                    expired.Add(pair.Key);
+                }
+            }
+
+            if (expired is not null)
+            {
+                for (var i = 0; i < expired.Count; i++)
+                {
+                    _pendingEquipment.Remove(expired[i]);
+                }
+            }
         }
 
-        _equipmentItems.RemoveAll(x =>
-            observedAt - x.ObservedAt > EquipmentItemRetention);
+        if (_equipmentItems.Count > 0)
+        {
+            _equipmentItems.RemoveAll(x =>
+                observedAt - x.ObservedAt > EquipmentItemRetention);
+        }
     }
 
     private void AddMob(Dictionary<byte, object> parameters)
@@ -527,6 +594,26 @@ internal sealed class TrackingCombatHealthEventAccumulator
         {
             _recentlyLeftMobs[objectId] =
                 new RecentlyLeftMobState(mob, observedAt);
+            if (_recentlyLeftMobs.Count > 512)
+            {
+                List<long> expired = null;
+                foreach (var pair in _recentlyLeftMobs)
+                {
+                    if (observedAt - pair.Value.LeftAt > RecentlyLeftMobRetention)
+                    {
+                        expired ??= [];
+                        expired.Add(pair.Key);
+                    }
+                }
+
+                if (expired is not null)
+                {
+                    for (var i = 0; i < expired.Count; i++)
+                    {
+                        _recentlyLeftMobs.Remove(expired[i]);
+                    }
+                }
+            }
         }
     }
 
@@ -672,42 +759,104 @@ internal sealed class TrackingCombatHealthEventAccumulator
     {
         var affectedObjectId =
             TrackingPacketValueConverter.ToLong(Get(parameters, 0));
-        var healthChanges = ToObjects(Get(parameters, 2));
-        var newHealthValues = ToObjects(Get(parameters, 3));
-        var effectTypes = ToObjects(Get(parameters, 4));
-        var effectOrigins = ToObjects(Get(parameters, 5));
-        var causerIds = ToObjects(Get(parameters, 6));
-        var causingSpellIndices = ToObjects(Get(parameters, 7));
-        var count = new[]
-        {
-            healthChanges.Count,
-            newHealthValues.Count,
-            effectTypes.Count,
-            effectOrigins.Count,
-            causerIds.Count,
-            causingSpellIndices.Count
-        }.Max();
+        var healthChangesRaw = Get(parameters, 2);
+        var newHealthValuesRaw = Get(parameters, 3);
+        var effectTypesRaw = Get(parameters, 4);
+        var effectOriginsRaw = Get(parameters, 5);
+        var causerIdsRaw = Get(parameters, 6);
+        var causingSpellIndicesRaw = Get(parameters, 7);
 
+        var healthChangesLen = GetSequenceLength(healthChangesRaw);
+        var newHealthValuesLen = GetSequenceLength(newHealthValuesRaw);
+        var effectTypesLen = GetSequenceLength(effectTypesRaw);
+        var effectOriginsLen = GetSequenceLength(effectOriginsRaw);
+        var causerIdsLen = GetSequenceLength(causerIdsRaw);
+        var causingSpellIndicesLen = GetSequenceLength(causingSpellIndicesRaw);
+
+        var count = Math.Max(
+            Math.Max(Math.Max(healthChangesLen, newHealthValuesLen), effectTypesLen),
+            Math.Max(Math.Max(effectOriginsLen, causerIdsLen), causingSpellIndicesLen));
+
+        if (count == 0)
+        {
+            return;
+        }
+
+        var affectedInParty = IsPartyMember(affectedObjectId);
         for (var index = 0; index < count; index++)
         {
+            var causerObjectId = ReadLongAt(causerIdsRaw, index);
+            if (!affectedInParty && !IsPartyMember(causerObjectId))
+            {
+                continue;
+            }
+
             AddHealthUpdate(
                 affectedObjectId,
-                ValueAt(healthChanges, index, TrackingPacketValueConverter.ToDouble),
-                index < newHealthValues.Count
-                    ? TrackingPacketValueConverter.ToDouble(
-                        newHealthValues[index])
-                    : null,
-                ValueAt(effectTypes, index, TrackingPacketValueConverter.ToInt),
-                index < effectOrigins.Count
-                    ? TrackingPacketValueConverter.ToInt(effectOrigins[index])
-                    : 9,
-                ValueAt(causerIds, index, TrackingPacketValueConverter.ToLong),
-                ValueAt(
-                    causingSpellIndices,
-                    index,
-                    TrackingPacketValueConverter.ToInt),
+                ReadDoubleAt(healthChangesRaw, index),
+                index < newHealthValuesLen ? ReadDoubleAt(newHealthValuesRaw, index) : null,
+                ReadIntAt(effectTypesRaw, index),
+                index < effectOriginsLen ? ReadIntAt(effectOriginsRaw, index) : 9,
+                causerObjectId,
+                ReadIntAt(causingSpellIndicesRaw, index),
                 observedAt);
         }
+    }
+
+    private static int GetSequenceLength(object value) => value switch
+    {
+        null => 0,
+        Array arr => arr.Length,
+        IReadOnlyList<object> list => list.Count,
+        IList list => list.Count,
+        _ => 0
+    };
+
+    private static double ReadDoubleAt(object sequence, int index)
+    {
+        return sequence switch
+        {
+            float[] a when index < a.Length => a[index],
+            double[] a when index < a.Length => a[index],
+            int[] a when index < a.Length => a[index],
+            long[] a when index < a.Length => a[index],
+            short[] a when index < a.Length => a[index],
+            byte[] a when index < a.Length => a[index],
+            Array a when index < a.Length => TrackingPacketValueConverter.ToDouble(a.GetValue(index)),
+            IReadOnlyList<object> l when index < l.Count => TrackingPacketValueConverter.ToDouble(l[index]),
+            IList l when index < l.Count => TrackingPacketValueConverter.ToDouble(l[index]),
+            _ => 0
+        };
+    }
+
+    private static long ReadLongAt(object sequence, int index)
+    {
+        return sequence switch
+        {
+            long[] a when index < a.Length => a[index],
+            int[] a when index < a.Length => a[index],
+            short[] a when index < a.Length => a[index],
+            byte[] a when index < a.Length => a[index],
+            Array a when index < a.Length => TrackingPacketValueConverter.ToLong(a.GetValue(index)),
+            IReadOnlyList<object> l when index < l.Count => TrackingPacketValueConverter.ToLong(l[index]),
+            IList l when index < l.Count => TrackingPacketValueConverter.ToLong(l[index]),
+            _ => 0
+        };
+    }
+
+    private static int ReadIntAt(object sequence, int index)
+    {
+        return sequence switch
+        {
+            int[] a when index < a.Length => a[index],
+            short[] a when index < a.Length => a[index],
+            byte[] a when index < a.Length => a[index],
+            long[] a when index < a.Length => (int) a[index],
+            Array a when index < a.Length => TrackingPacketValueConverter.ToInt(a.GetValue(index)),
+            IReadOnlyList<object> l when index < l.Count => TrackingPacketValueConverter.ToInt(l[index]),
+            IList l when index < l.Count => TrackingPacketValueConverter.ToInt(l[index]),
+            _ => 0
+        };
     }
 
     private void AddHealthUpdate(
@@ -720,6 +869,11 @@ internal sealed class TrackingCombatHealthEventAccumulator
         int causingSpellIndex,
         DateTimeOffset observedAt)
     {
+        if (!IsPartyMember(affectedObjectId) && !IsPartyMember(causerObjectId))
+        {
+            return;
+        }
+
         var affected = ResolveParticipant(affectedObjectId, observedAt);
         var causer = ResolveParticipant(causerObjectId, observedAt);
         if (!affected.IsInParty && !causer.IsInParty)

@@ -103,7 +103,10 @@ public partial class ItemWindow : Window
 
     private async void Timer_Tick(object? sender, EventArgs e)
     {
-        if (_tickActive || DataContext is not ItemWindowPanelViewModel panel)
+        if (_tickActive
+            || WindowState == WindowState.Minimized
+            || !IsVisible
+            || DataContext is not ItemWindowPanelViewModel panel)
         {
             return;
         }

@@ -154,6 +154,44 @@ public sealed class TradeQueryService
         return result;
     }
 
+    public TradeQueryResult WithSelection(
+        TradeQueryResult existing,
+        IReadOnlyCollection<long>? selectedRecordIds,
+        DateTime utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        var selectedIds = selectedRecordIds?.ToHashSet() ?? [];
+        var normalizedIds = Array.AsReadOnly(selectedIds.Order().ToArray());
+        var existingRows = existing.Rows;
+        var updatedRows = new TradeQueryRow[existingRows.Count];
+        var selectedCount = 0;
+
+        for (var i = 0; i < existingRows.Count; i++)
+        {
+            var row = existingRows[i];
+            var isSelected = selectedIds.Contains(row.Record.Id);
+            if (isSelected)
+            {
+                selectedCount++;
+            }
+
+            updatedRows[i] = row.IsSelected == isSelected
+                ? row
+                : row with { IsSelected = isSelected };
+        }
+
+        return existing with
+        {
+            Rows = Array.AsReadOnly(updatedRows),
+            SelectedCount = selectedCount,
+            Options = existing.Options with
+            {
+                SelectedRecordIds = normalizedIds
+            },
+            CalculatedAtUtc = utcNow
+        };
+    }
+
     private static bool Matches(
         TradeRecord record,
         TradeQueryMetadata metadata,

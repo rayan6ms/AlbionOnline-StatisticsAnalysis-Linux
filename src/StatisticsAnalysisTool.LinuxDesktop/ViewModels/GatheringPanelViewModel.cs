@@ -760,6 +760,28 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
         }
     }
 
+    private bool _isHostVisible = true;
+    private bool _projectionRefreshPending;
+
+    internal bool IsHostVisible
+    {
+        get => _isHostVisible;
+        set
+        {
+            if (_isHostVisible == value)
+            {
+                return;
+            }
+
+            _isHostVisible = value;
+            if (value && _projectionRefreshPending)
+            {
+                _projectionRefreshPending = false;
+                RefreshProjection();
+            }
+        }
+    }
+
     public async Task HandleLiveSnapshotAsync(
         TrackingPacketSnapshot snapshot,
         string? mainTrackingCharacterName = null,
@@ -793,9 +815,22 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
 
         await RunOnUiAsync(() =>
         {
+            if (ReferenceEquals(_hostSnapshot, updated) && _overrideNowUtc is null)
+            {
+                return;
+            }
+
             _hostSnapshot = updated;
             _overrideNowUtc = null;
-            RefreshProjection();
+            if (_isHostVisible)
+            {
+                _projectionRefreshPending = false;
+                RefreshProjection();
+            }
+            else
+            {
+                _projectionRefreshPending = true;
+            }
         }).ConfigureAwait(false);
     }
 

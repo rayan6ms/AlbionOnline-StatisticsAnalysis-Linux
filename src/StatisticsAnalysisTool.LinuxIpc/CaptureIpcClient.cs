@@ -1,7 +1,10 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading.Channels;
 using StatisticsAnalysisTool.ApplicationCore.Tracking;
 
 namespace StatisticsAnalysisTool.LinuxIpc;
@@ -58,52 +61,73 @@ public sealed class CaptureIpcClient(
 
             try
             {
-                while (!cancellationToken.IsCancellationRequested)
+                var mode = await clientConnection.DetectProtocolAsync(cancellationToken).ConfigureAwait(false);
+                if (mode == ProtocolMode.Cancelled)
                 {
-                    var read = await clientConnection.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                    if (read.Cancelled)
-                    {
-                        yield break;
-                    }
+                    yield break;
+                }
 
-                    if (read.Line is null)
+                if (mode == ProtocolMode.Disconnected)
+                {
+                    disconnectedMessage = "Capture helper disconnected before sending handshake.";
+                }
+                else if (mode == ProtocolMode.BinarySatp)
+                {
+                    await foreach (var update in ReadBinarySessionUpdatesAsync(clientConnection, cancellationToken)
+                                       .ConfigureAwait(false))
                     {
-                        disconnectedMessage = read.Error ?? disconnectedMessage;
-                        break;
+                        yield return update;
                     }
-
-                    var parsed = TryDeserialize(read.Line);
-                    if (parsed.IncompatibleUpdate is not null)
+                }
+                else
+                {
+                    while (!cancellationToken.IsCancellationRequested)
                     {
-                        yield return parsed.IncompatibleUpdate;
-                        yield break;
-                    }
-
-                    if (parsed.Message is null)
-                    {
-                        disconnectedMessage = parsed.Error ?? "The capture helper sent an invalid IPC message.";
-                        break;
-                    }
-
-                    if (parsed.Message.Kind == CaptureIpcMessageKind.CommandResult
-                        && parsed.Message.CommandResult is { } commandResult)
-                    {
-                        if (_pendingCommands.TryGetValue(commandResult.CommandId, out var completion))
+                        var read = await clientConnection.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                        if (read.Cancelled)
                         {
-                            completion.TrySetResult(commandResult);
+                            yield break;
                         }
 
-                        continue;
-                    }
+                        if (read.Line is null)
+                        {
+                            disconnectedMessage = read.Error ?? disconnectedMessage;
+                            break;
+                        }
 
-                    if (parsed.Message.Kind != CaptureIpcMessageKind.SessionUpdate
-                        || parsed.Message.Update is null)
-                    {
-                        disconnectedMessage = "The capture helper sent an unexpected IPC message.";
-                        break;
-                    }
+                        var parsed = TryDeserialize(read.Line);
+                        if (parsed.IncompatibleUpdate is not null)
+                        {
+                            yield return parsed.IncompatibleUpdate;
+                            yield break;
+                        }
 
-                    yield return parsed.Message.Update;
+                        if (parsed.Message is null)
+                        {
+                            disconnectedMessage = parsed.Error ?? "The capture helper sent an invalid IPC message.";
+                            break;
+                        }
+
+                        if (parsed.Message.Kind == CaptureIpcMessageKind.CommandResult
+                            && parsed.Message.CommandResult is { } commandResult)
+                        {
+                            if (_pendingCommands.TryGetValue(commandResult.CommandId, out var completion))
+                            {
+                                completion.TrySetResult(commandResult);
+                            }
+
+                            continue;
+                        }
+
+                        if (parsed.Message.Kind != CaptureIpcMessageKind.SessionUpdate
+                            || parsed.Message.Update is null)
+                        {
+                            disconnectedMessage = "The capture helper sent an unexpected IPC message.";
+                            break;
+                        }
+
+                        yield return parsed.Message.Update;
+                    }
                 }
             }
             finally
@@ -163,10 +187,28 @@ public sealed class CaptureIpcClient(
                     "Capture helper is not connected.");
             }
 
-            var message = CaptureIpcProtocol.SerializeCommand(
-                Interlocked.Increment(ref _sequence),
-                command);
-            if (!await connection.WriteAsync(message, cancellationToken).ConfigureAwait(false))
+            if (connection.BinaryDecoder is { } localDecoder
+                && command.Kind is CaptureSessionCommandKind.ConfigureDamageMeterRecovery
+                    or CaptureSessionCommandKind.ResetDamageMeter)
+            {
+                return localDecoder.HandleLocalCommand(command);
+            }
+
+            bool sent;
+            if (connection.IsBinarySatp)
+            {
+                var frame = BinaryCaptureSessionDecoder.EncodeCommandFrame(command.CommandId, command.Kind);
+                sent = await connection.WriteBinaryAsync(frame, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var message = CaptureIpcProtocol.SerializeCommand(
+                    Interlocked.Increment(ref _sequence),
+                    command);
+                sent = await connection.WriteAsync(message, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!sent)
             {
                 return Result(
                     command,
@@ -337,34 +379,294 @@ public sealed class CaptureIpcClient(
         return new CaptureSessionCommandResult(command.CommandId, status, message);
     }
 
+    private async IAsyncEnumerable<TrackingSessionUpdate> ReadBinarySessionUpdatesAsync(
+        ClientConnection connection,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var decoder = connection.EnableBinaryDecoder();
+        var channel = Channel.CreateBounded<TrackingSessionUpdate>(new BoundedChannelOptions(8)
+        {
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.DropOldest
+        });
+
+        using var loopCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var lastEmittedSequence = 0L;
+
+        var readerTask = Task.Run(async () =>
+        {
+            var header = new byte[5];
+            try
+            {
+                while (!loopCts.Token.IsCancellationRequested)
+                {
+                    if (!await connection.ReadExactAsync(header, loopCts.Token).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    var msgType = header[0];
+                    var payloadLen = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(1, 4));
+                    if (payloadLen > 1024 * 1024)
+                    {
+                        break;
+                    }
+
+                    var len = (int)payloadLen;
+                    var payload = ArrayPool<byte>.Shared.Rent(Math.Max(1, len));
+                    try
+                    {
+                        if (len > 0
+                            && !await connection.ReadExactAsync(payload.AsMemory(0, len), loopCts.Token)
+                                .ConfigureAwait(false))
+                        {
+                            break;
+                        }
+
+                        var span = payload.AsSpan(0, len);
+                        switch (msgType)
+                        {
+                            case BinaryCaptureSessionDecoder.MsgStatus:
+                                var statusUpdate = decoder.ApplyStatusFrame(span);
+                                Volatile.Write(ref lastEmittedSequence, decoder.LatestCaptureSequence);
+                                channel.Writer.TryWrite(statusUpdate);
+                                break;
+                            case BinaryCaptureSessionDecoder.MsgPacket:
+                                decoder.ApplyUdpPacketFrame(span);
+                                break;
+                            case BinaryCaptureSessionDecoder.MsgStats:
+                                decoder.ApplyStatsFrame(span);
+                                break;
+                            case BinaryCaptureSessionDecoder.MsgCommandResult:
+                                if (BinaryCaptureSessionDecoder.TryParseCommandResultFrame(span, out var cmdResult)
+                                    && _pendingCommands.TryGetValue(cmdResult.CommandId, out var completion))
+                                {
+                                    completion.TrySetResult(cmdResult);
+                                }
+                                break;
+                        }
+                    }
+                    finally
+                    {
+                        ArrayPool<byte>.Shared.Return(payload);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (loopCts.Token.IsCancellationRequested)
+            {
+            }
+            catch (IOException)
+            {
+            }
+            catch (SocketException)
+            {
+            }
+            finally
+            {
+                loopCts.Cancel();
+                channel.Writer.TryComplete();
+            }
+        }, CancellationToken.None);
+
+        var publisherTask = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(350));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(loopCts.Token).ConfigureAwait(false))
+                {
+                    var seq = Volatile.Read(ref lastEmittedSequence);
+                    if (decoder.TryAdvanceLifecycleAndCreateUpdate(ref seq, out var update) && update is not null)
+                    {
+                        Volatile.Write(ref lastEmittedSequence, seq);
+                        channel.Writer.TryWrite(update);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (loopCts.Token.IsCancellationRequested)
+            {
+            }
+        }, CancellationToken.None);
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                bool hasMore;
+                try
+                {
+                    hasMore = await channel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    yield break;
+                }
+
+                if (!hasMore)
+                {
+                    break;
+                }
+
+                while (channel.Reader.TryRead(out var update))
+                {
+                    yield return update;
+                }
+            }
+        }
+        finally
+        {
+            loopCts.Cancel();
+            try
+            {
+                await Task.WhenAll(readerTask, publisherTask).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private enum ProtocolMode
+    {
+        JsonLine,
+        BinarySatp,
+        Disconnected,
+        Cancelled
+    }
+
     private sealed class ClientConnection : IDisposable
     {
+        private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
         private readonly NetworkStream _stream;
-        private readonly StreamReader _reader;
+        private StreamReader? _reader;
         private readonly SemaphoreSlim _writeLock = new(1, 1);
-        private readonly StreamWriter _writer;
+        private StreamWriter? _writer;
         private bool _disposed;
 
         public ClientConnection(Socket socket)
         {
             _stream = new NetworkStream(socket, ownsSocket: true);
+        }
+
+        public bool IsBinarySatp { get; private set; }
+        public BinaryCaptureSessionDecoder? BinaryDecoder { get; private set; }
+
+        public BinaryCaptureSessionDecoder EnableBinaryDecoder()
+        {
+            return BinaryDecoder ??= new BinaryCaptureSessionDecoder();
+        }
+
+        public async Task<ProtocolMode> DetectProtocolAsync(CancellationToken cancellationToken)
+        {
+            var probe = new byte[4];
+            var filled = 0;
+            try
+            {
+                while (filled < 4)
+                {
+                    var read = await _stream.ReadAsync(probe.AsMemory(filled, 4 - filled), cancellationToken)
+                        .ConfigureAwait(false);
+                    if (read == 0)
+                    {
+                        return filled == 0 ? ProtocolMode.Disconnected : SetupJsonLine(probe, filled);
+                    }
+
+                    filled += read;
+                    if (filled >= 1 && probe[0] != (byte)'S')
+                    {
+                        return SetupJsonLine(probe, filled);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return ProtocolMode.Cancelled;
+            }
+            catch (IOException)
+            {
+                return ProtocolMode.Disconnected;
+            }
+
+            if (probe[0] == (byte)'S'
+                && probe[1] == (byte)'A'
+                && probe[2] == (byte)'T'
+                && probe[3] == (byte)'P')
+            {
+                IsBinarySatp = true;
+                return ProtocolMode.BinarySatp;
+            }
+
+            return SetupJsonLine(probe, filled);
+        }
+
+        private ProtocolMode SetupJsonLine(byte[] prefix, int count)
+        {
+            Stream readStream = count > 0
+                ? new PrefixedStream(_stream, prefix, count)
+                : _stream;
             _reader = new StreamReader(
-                _stream,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                readStream,
+                Utf8NoBom,
                 detectEncodingFromByteOrderMarks: false,
                 leaveOpen: true);
             _writer = new StreamWriter(
                 _stream,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                Utf8NoBom,
                 leaveOpen: true)
             {
                 AutoFlush = true
             };
+            return ProtocolMode.JsonLine;
+        }
+
+        public async Task<bool> ReadExactAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            var offset = 0;
+            while (offset < buffer.Length)
+            {
+                var read = await _stream.ReadAsync(buffer[offset..], cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    return false;
+                }
+
+                offset += read;
+            }
+
+            return true;
         }
 
         public Task<ReadAttempt> ReadLineAsync(CancellationToken cancellationToken)
         {
-            return TryReadLineAsync(_reader, cancellationToken);
+            return TryReadLineAsync(_reader!, cancellationToken);
+        }
+
+        public async Task<bool> WriteBinaryAsync(ReadOnlyMemory<byte> frame, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+            {
+                return false;
+            }
+
+            try
+            {
+                await _stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
+                await _stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+            {
+                return false;
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
         }
 
         public async Task<bool> WriteAsync(string message, CancellationToken cancellationToken)
@@ -380,6 +682,11 @@ public sealed class CaptureIpcClient(
 
             try
             {
+                if (_writer is null)
+                {
+                    return false;
+                }
+
                 await _writer.WriteLineAsync(message.AsMemory(), cancellationToken).ConfigureAwait(false);
                 return true;
             }
@@ -401,21 +708,68 @@ public sealed class CaptureIpcClient(
             }
 
             _disposed = true;
-            _reader.Dispose();
-            _writer.Dispose();
+            _reader?.Dispose();
+            _writer?.Dispose();
             _stream.Dispose();
         }
     }
 
-    private sealed record ConnectionAttempt(
+    private sealed class PrefixedStream(Stream inner, byte[] prefix, int prefixLength) : Stream
+    {
+        private int _offset;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => inner.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_offset < prefixLength)
+            {
+                var toCopy = Math.Min(count, prefixLength - _offset);
+                Buffer.BlockCopy(prefix, _offset, buffer, offset, toCopy);
+                _offset += toCopy;
+                return toCopy;
+            }
+
+            return inner.Read(buffer, offset, count);
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_offset < prefixLength)
+            {
+                var toCopy = Math.Min(buffer.Length, prefixLength - _offset);
+                prefix.AsSpan(_offset, toCopy).CopyTo(buffer.Span);
+                _offset += toCopy;
+                return ValueTask.FromResult(toCopy);
+            }
+
+            return inner.ReadAsync(buffer, cancellationToken);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private readonly record struct ConnectionAttempt(
         ClientConnection? Connection = null,
         string? Error = null,
         bool Cancelled = false,
         bool Unauthorized = false);
 
-    private sealed record ReadAttempt(string? Line = null, string? Error = null, bool Cancelled = false);
+    private readonly record struct ReadAttempt(string? Line = null, string? Error = null, bool Cancelled = false);
 
-    private sealed record ParseAttempt(
+    private readonly record struct ParseAttempt(
         CaptureIpcMessage? Message = null,
         string? Error = null,
         TrackingSessionUpdate? IncompatibleUpdate = null);

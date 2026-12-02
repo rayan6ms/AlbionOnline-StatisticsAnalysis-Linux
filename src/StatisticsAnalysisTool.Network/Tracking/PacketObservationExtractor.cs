@@ -4,6 +4,19 @@ public static class PacketObservationExtractor
 {
     private const double FixPointFactor = 10000d;
 
+    private static readonly TrackingObservation[] ObsMoveRequest = [Observation(TrackingObservationKind.Movement, "move_request")];
+    private static readonly TrackingObservation[] ObsCombatRequest = [Observation(TrackingObservationKind.Combat, "combat_request")];
+    private static readonly TrackingObservation[] ObsCombatEvent = [Observation(TrackingObservationKind.Combat, "combat_event")];
+    private static readonly TrackingObservation[] ObsMobSeen = [Observation(TrackingObservationKind.Entity, "mob_seen")];
+    private static readonly TrackingObservation[] ObsEntityLeft = [Observation(TrackingObservationKind.Entity, "entity_left")];
+    private static readonly TrackingObservation[] ObsHarvestableSeen = [Observation(TrackingObservationKind.Harvesting, "harvestable_seen")];
+    private static readonly TrackingObservation[] ObsHarvestableListSeen = [Observation(TrackingObservationKind.Harvesting, "harvestable_list_seen")];
+    private static readonly TrackingObservation[] ObsHarvestStarted = [Observation(TrackingObservationKind.Harvesting, "harvest_started")];
+    private static readonly TrackingObservation[] ObsEquipChanged = [Observation(TrackingObservationKind.Inventory, "character_equipment_changed")];
+    private static readonly TrackingObservation[] ObsMountHealth = [Observation(TrackingObservationKind.Mount, "mount_health_update")];
+    private static readonly TrackingObservation[] ObsMinimapMarkers = [Observation(TrackingObservationKind.Map, "minimap_position_markers")];
+    private static readonly TrackingObservation[] ObsClusterRequest = [Observation(TrackingObservationKind.Cluster, "cluster_request")];
+
     public static IReadOnlyList<TrackingObservation> Extract(
         EventPacket packet, SilverTaxAmounts appliedSilverTaxes = null)
     {
@@ -32,15 +45,15 @@ public static class PacketObservationExtractor
             EventCodes.OtherGrabbedLoot => ExtractGrabbedLoot(packet.Parameters),
             EventCodes.NewLoot => ExtractNewLoot(packet.Parameters),
             EventCodes.HarvestFinished => ExtractHarvestFinished(packet.Parameters),
-            EventCodes.HarvestStart => [Observation(TrackingObservationKind.Harvesting, "harvest_started")],
+            EventCodes.HarvestStart => ObsHarvestStarted,
             EventCodes.InventoryPutItem => [Observation(TrackingObservationKind.Inventory, "inventory_item_put")],
             EventCodes.InventoryDeleteItem => [Observation(TrackingObservationKind.Inventory, "inventory_item_deleted")],
             EventCodes.AttachItemContainer => [Observation(TrackingObservationKind.Inventory, "item_container_attached")],
-            EventCodes.CharacterEquipmentChanged => [Observation(TrackingObservationKind.Inventory, "character_equipment_changed")],
+            EventCodes.CharacterEquipmentChanged => ObsEquipChanged,
             EventCodes.NewEquipmentItem => ExtractItemDiscovery(packet.Parameters, "equipment_item_seen"),
             EventCodes.NewSimpleItem => ExtractItemDiscovery(packet.Parameters, "simple_item_seen"),
-            EventCodes.NewHarvestableObject => [Observation(TrackingObservationKind.Harvesting, "harvestable_seen")],
-            EventCodes.NewSimpleHarvestableObjectList => [Observation(TrackingObservationKind.Harvesting, "harvestable_list_seen")],
+            EventCodes.NewHarvestableObject => ObsHarvestableSeen,
+            EventCodes.NewSimpleHarvestableObjectList => ObsHarvestableListSeen,
             EventCodes.NewLootChest => ExtractNewLootChest(packet.Parameters),
             EventCodes.UpdateLootChest => ExtractUpdateLootChest(packet.Parameters),
             EventCodes.NewRandomDungeonExit => [Observation(TrackingObservationKind.Dungeon, "random_dungeon_exit_seen")],
@@ -52,10 +65,10 @@ public static class PacketObservationExtractor
             EventCodes.ActionOnBuildingFinished => ExtractBuildingActionFinished(packet.Parameters),
             EventCodes.Mounted => [Observation(TrackingObservationKind.Mount, "mounted")],
             EventCodes.MountStart => [Observation(TrackingObservationKind.Mount, "mount_started")],
-            EventCodes.MountHealthUpdate => [Observation(TrackingObservationKind.Mount, "mount_health_update")],
+            EventCodes.MountHealthUpdate => ObsMountHealth,
             EventCodes.NewMountObject => [Observation(TrackingObservationKind.Mount, "mount_object_seen")],
             EventCodes.AccessStatus => [Observation(TrackingObservationKind.Entity, "access_status")],
-            EventCodes.MinimapPositionMarkers => [Observation(TrackingObservationKind.Map, "minimap_position_markers")],
+            EventCodes.MinimapPositionMarkers => ObsMinimapMarkers,
             EventCodes.NewLocationMarker => [Observation(TrackingObservationKind.Map, "location_marker_seen")],
             EventCodes.ClusterInfoUpdate => [Observation(TrackingObservationKind.Cluster, "cluster_info_updated")],
             EventCodes.RedZoneWorldEvent => [Observation(TrackingObservationKind.World, "red_zone_world_event")],
@@ -76,9 +89,9 @@ public static class PacketObservationExtractor
             EventCodes.PlayerTradeUpdate => [Observation(TrackingObservationKind.Trade, "trade_updated")],
             EventCodes.PlayerTradeFinished => [Observation(TrackingObservationKind.Trade, "trade_finished")],
             EventCodes.PlayerTradeAcceptChange => [Observation(TrackingObservationKind.Trade, "trade_accept_changed")],
-            EventCodes.NewMob => [Observation(TrackingObservationKind.Entity, "mob_seen")],
-            EventCodes.Leave => [Observation(TrackingObservationKind.Entity, "entity_left")],
-            EventCodes.Attack or EventCodes.CastStart or EventCodes.CastHit or EventCodes.CastHits => [Observation(TrackingObservationKind.Combat, "combat_event")],
+            EventCodes.NewMob => ObsMobSeen,
+            EventCodes.Leave => ObsEntityLeft,
+            EventCodes.Attack or EventCodes.CastStart or EventCodes.CastHit or EventCodes.CastHits => ObsCombatEvent,
             EventCodes.LogoutCancel => [Observation(TrackingObservationKind.Entity, "logout_cancelled")],
             EventCodes.BattlEyeServerMessage => [Observation(TrackingObservationKind.Security, "battleye_server_message")],
             EventCodes.NotifyPlatformAccountConfirmed => [Observation(TrackingObservationKind.Security, "platform_account_confirmed")],
@@ -90,8 +103,8 @@ public static class PacketObservationExtractor
     {
         return (OperationCodes)packet.OperationCode switch
         {
-            OperationCodes.Move => [Observation(TrackingObservationKind.Movement, "move_request")],
-            OperationCodes.AttackStart or OperationCodes.CastStart => [Observation(TrackingObservationKind.Combat, "combat_request")],
+            OperationCodes.Move => ObsMoveRequest,
+            OperationCodes.AttackStart or OperationCodes.CastStart => ObsCombatRequest,
             OperationCodes.TakeSilver => [Observation(TrackingObservationKind.Silver, "take_silver_request")],
             OperationCodes.InventoryMoveItem => [Observation(TrackingObservationKind.Inventory, "inventory_item_move_request")],
             OperationCodes.InventoryMoveGivenItems => [Observation(TrackingObservationKind.Inventory, "inventory_given_items_move_request")],
@@ -99,7 +112,7 @@ public static class PacketObservationExtractor
             OperationCodes.EquipmentItemChangeSpell => [Observation(TrackingObservationKind.Inventory, "equipment_spell_change_request")],
             OperationCodes.Mount => [Observation(TrackingObservationKind.Mount, "mount_request")],
             OperationCodes.GetGameServerByCluster or OperationCodes.GetClusterMapInfo or OperationCodes.ChangeCluster
-                or OperationCodes.GetClusterInstanceInfoForStaticCluster or OperationCodes.SubscribeToCluster => [Observation(TrackingObservationKind.Cluster, "cluster_request")],
+                or OperationCodes.GetClusterInstanceInfoForStaticCluster or OperationCodes.SubscribeToCluster => ObsClusterRequest,
             OperationCodes.ExitEnterStart => [Observation(TrackingObservationKind.Cluster, "exit_enter_start_request")],
             OperationCodes.LogoutStart => [Observation(TrackingObservationKind.Entity, "logout_start_request")],
             OperationCodes.LogoutCancel => [Observation(TrackingObservationKind.Entity, "logout_cancel_request")],

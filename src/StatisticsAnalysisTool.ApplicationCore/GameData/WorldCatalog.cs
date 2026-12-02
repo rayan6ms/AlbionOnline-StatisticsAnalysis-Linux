@@ -318,6 +318,11 @@ public sealed class WorldCatalog
     {
         if (source.ValueKind == JsonValueKind.Object)
         {
+            if (source.TryGetProperty(propertyName, out value))
+            {
+                return true;
+            }
+
             foreach (var property in source.EnumerateObject())
             {
                 if (string.Equals(

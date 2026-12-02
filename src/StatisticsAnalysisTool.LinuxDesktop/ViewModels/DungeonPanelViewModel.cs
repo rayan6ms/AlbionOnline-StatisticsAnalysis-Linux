@@ -164,6 +164,10 @@ internal sealed record DungeonPointOfInterestViewModel(
     public bool IsBossChest => BossImageUri is not null;
     public bool IsBookChest => BookImageUri is not null;
 
+    public IImage? PrimaryIcon => LinuxAssetBitmapCache.TryGetOrLoad(ImageUri, decodeWidth: 36);
+    public IImage? BossIcon => LinuxAssetBitmapCache.TryGetOrLoad(BossImageUri, decodeWidth: 36);
+    public IImage? BookIcon => LinuxAssetBitmapCache.TryGetOrLoad(BookImageUri, decodeWidth: 36);
+
     private bool HasImage(string fileName) =>
         ImageUri?.EndsWith(fileName, StringComparison.Ordinal) == true;
 }
@@ -172,7 +176,12 @@ internal sealed record DungeonCheckPointViewModel(
     long ObjectId,
     DungeonSessionCheckPointStatus Status,
     string ToolTip,
-    double Opacity);
+    double Opacity)
+{
+    public IImage? CheckpointIcon => LinuxAssetBitmapCache.TryGetOrLoad(
+        "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/checkpoint.png",
+        decodeWidth: 36);
+}
 
 internal sealed class DungeonLootItemViewModel : INotifyPropertyChanged
 {
@@ -389,6 +398,10 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
     public DungeonRunIdentity Identity { get; }
     public ICommand ToggleLootCommand { get; }
     public string FactionBannerUri { get; }
+    public IImage? FactionBannerImage => LinuxAssetBitmapCache.TryGetOrLoad(FactionBannerUri, decodeWidth: 500);
+    public IImage? LevelImage => LinuxAssetBitmapCache.TryGetOrLoad(LevelImageUri, decodeWidth: 64);
+    public IImage? HistoryClusterIconImage => LinuxAssetBitmapCache.TryGetOrLoad(HistoryClusterIconUri, decodeWidth: 40);
+    public IImage? KillIconImage => LinuxAssetBitmapCache.TryGetOrLoad(KillIconUri, decodeWidth: 36);
     public double FactionBannerOpacity { get; }
     public IBrush ActivityBrush { get; }
     public IBrush ModeBrush { get; }
@@ -1110,6 +1123,31 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         return await lifecycle.StopAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private bool _isHostVisible = true;
+    private bool _rebuildPending;
+    private int _v10SavePending;
+    private bool _lastTimerVisible;
+    private string _lastTimerValue = string.Empty;
+
+    internal bool IsHostVisible
+    {
+        get => _isHostVisible;
+        set
+        {
+            if (_isHostVisible == value)
+            {
+                return;
+            }
+
+            _isHostVisible = value;
+            if (value && _rebuildPending)
+            {
+                _rebuildPending = false;
+                Rebuild();
+            }
+        }
+    }
+
     public CurrentDungeonCaptureReplayResult ApplyCaptureSnapshot(
         TrackingPacketSnapshot? snapshot)
     {
@@ -1121,13 +1159,49 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             _hasV10LiveRuns = _v10Host.GetRunsSnapshot().Count > 0;
             if (_v10Lifecycle is { IsQuiesced: false } lifecycle)
             {
-                _ = lifecycle.SaveAsync(_cancellationToken);
+                ScheduleV10Save(lifecycle);
             }
 
-            Rebuild();
+            if (_isHostVisible)
+            {
+                _rebuildPending = false;
+                Rebuild();
+            }
+            else
+            {
+                _rebuildPending = true;
+            }
         }
 
         return result;
+    }
+
+    private void ScheduleV10Save(CurrentDungeonSessionLifecycle lifecycle)
+    {
+        if (Interlocked.Exchange(ref _v10SavePending, 1) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), _cancellationToken).ConfigureAwait(false);
+                await lifecycle.SaveAsync(_cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (_cancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Deferred dungeon save failed: {ex}");
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _v10SavePending, 0);
+            }
+        }, _cancellationToken);
     }
 
     public void SetV10Catalogs(MobCatalog mobCatalog, MistsCatalog? mistsCatalog)
@@ -1161,6 +1235,15 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
 
     public void RefreshTimer()
     {
+        var visible = IsTimerVisible;
+        var value = TimerText;
+        if (visible == _lastTimerVisible && string.Equals(value, _lastTimerValue, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastTimerVisible = visible;
+        _lastTimerValue = value;
         RaiseTimer();
     }
 

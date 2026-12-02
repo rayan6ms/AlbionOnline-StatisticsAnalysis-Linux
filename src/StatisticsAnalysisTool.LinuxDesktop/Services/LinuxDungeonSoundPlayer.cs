@@ -19,8 +19,10 @@ internal sealed class LinuxDungeonSoundPlayer
             ("paplay", []),
             ("aplay", ["-q"])
         ];
+    private static readonly Lazy<string?> CachedDefaultPlayer = new(LinuxAlertSoundPlayer.ResolveFirstAvailablePlayer);
     private readonly string _soundPath;
     private readonly Func<string, IReadOnlyList<string>, bool> _launch;
+    private readonly bool _usesDefaultLaunch;
 
     public LinuxDungeonSoundPlayer(
         string? soundPath = null,
@@ -32,6 +34,7 @@ internal sealed class LinuxDungeonSoundPlayer
                 AppContext.BaseDirectory,
                 "Sounds",
                 "dungeon_closed.wav"));
+        _usesDefaultLaunch = launch is null;
         _launch = launch ?? TryLaunch;
     }
 
@@ -44,6 +47,29 @@ internal sealed class LinuxDungeonSoundPlayer
         {
             return LastStatus =
                 DungeonSoundPlaybackStatus.MissingAsset;
+        }
+
+        if (_usesDefaultLaunch)
+        {
+            var preferred = CachedDefaultPlayer.Value;
+            if (preferred is null)
+            {
+                return LastStatus = DungeonSoundPlaybackStatus.NoSupportedPlayer;
+            }
+
+            foreach (var (command, prefixArguments) in Players)
+            {
+                if (!string.Equals(command, preferred, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var arguments = prefixArguments.Append(_soundPath).ToArray();
+                if (_launch(command, arguments))
+                {
+                    return LastStatus = DungeonSoundPlaybackStatus.Played;
+                }
+            }
         }
 
         foreach (var (command, prefixArguments) in Players)

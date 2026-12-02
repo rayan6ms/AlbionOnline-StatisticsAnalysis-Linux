@@ -56,6 +56,10 @@ jobs:
             packaging/linux/bundle/rollback.sh \
             packaging/linux/bundle/uninstall.sh
 
+      - name: Test Rust AF_PACKET capture helper
+        run: |
+          cargo test --manifest-path src/albion-capture-helper/Cargo.toml
+
       - name: Restore & cross-build full solution
         run: |
           dotnet build src/StatisticsAnalysisTool.sln \

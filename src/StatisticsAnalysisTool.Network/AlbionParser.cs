@@ -76,13 +76,29 @@ internal sealed class AlbionParser : PhotonParser
             return -1;
         }
 
-        try
+        switch (value)
         {
-            return checked((short) Convert.ToInt32(value, CultureInfo.InvariantCulture));
-        }
-        catch
-        {
-            return -1;
+            case short s:
+                return s;
+            case byte b:
+                return b;
+            case int i when i is >= short.MinValue and <= short.MaxValue:
+                return (short) i;
+            case ushort us when us <= short.MaxValue:
+                return (short) us;
+            case long l when l is >= short.MinValue and <= short.MaxValue:
+                return (short) l;
+            case sbyte sb:
+                return sb;
+            default:
+                try
+                {
+                    return checked((short) Convert.ToInt32(value, CultureInfo.InvariantCulture));
+                }
+                catch
+                {
+                    return -1;
+                }
         }
     }
 }

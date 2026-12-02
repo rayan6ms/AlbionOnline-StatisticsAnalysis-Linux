@@ -5,16 +5,9 @@
   <UserControl.Resources>
     <DataTemplate x:Key="DungeonPoiTemplate">
       <Grid Width="18" Height="20">
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/chest_locked.png" IsVisible="{Binding IsLockedChest}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/chest_close_standard.png" IsVisible="{Binding IsStandardChest}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/chest_close_uncommon.png" IsVisible="{Binding IsUncommonChest}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/chest_close_rare.png" IsVisible="{Binding IsRareChest}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/chest_close_legendary.png" IsVisible="{Binding IsLegendaryChest}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/shrine_combat_buff.png" IsVisible="{Binding IsCombatShrine}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/shrine_silver.png" IsVisible="{Binding IsSilverShrine}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/shrine_fame.png" IsVisible="{Binding IsFameShrine}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/boss.png" IsVisible="{Binding IsBossChest}" Margin="0,-10,0,0" Opacity="0.85" ToolTip.Tip="{Binding BossToolTip}" Stretch="Uniform" />
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Resources/book.png" IsVisible="{Binding IsBookChest}" Margin="0,-10,0,0" Opacity="0.85" ToolTip.Tip="{Binding BookToolTip}" Stretch="Uniform" />
+        <Image Source="{Binding PrimaryIcon}" IsVisible="{Binding PrimaryIcon, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
+        <Image Source="{Binding BossIcon}" IsVisible="{Binding IsBossChest}" Margin="0,-10,0,0" Opacity="0.85" ToolTip.Tip="{Binding BossToolTip}" Stretch="Uniform" />
+        <Image Source="{Binding BookIcon}" IsVisible="{Binding IsBookChest}" Margin="0,-10,0,0" Opacity="0.85" ToolTip.Tip="{Binding BookToolTip}" Stretch="Uniform" />
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="DungeonLootItemTemplate">
@@ -24,7 +17,7 @@
     </DataTemplate>
     <DataTemplate x:Key="DungeonCheckPointTemplate">
       <Grid Width="18" Height="20">
-        <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/checkpoint.png" Opacity="{Binding Opacity}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
+        <Image Source="{Binding CheckpointIcon}" Opacity="{Binding Opacity}" ToolTip.Tip="{Binding ToolTip}" Stretch="Uniform" />
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="DungeonHistoryTemplate">
@@ -32,7 +25,7 @@
               BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
               BorderThickness="0,0,0,1">
         <Grid RowDefinitions="96,Auto" Background="{Binding ActivityBrush}">
-          <Image Grid.Row="0" Source="{Binding FactionBannerUri}" Width="500" Height="100" HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="{Binding FactionBannerOpacity}" Stretch="None" />
+          <Image Grid.Row="0" Source="{Binding FactionBannerImage}" Width="500" Height="100" HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="{Binding FactionBannerOpacity}" Stretch="UniformToFill" />
           <Grid Grid.Row="0" ColumnDefinitions="5,40,*">
             <Border Grid.Column="0" Width="5" Background="{Binding ModeBrush}" ToolTip.Tip="{Binding ModeToolTip}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -45,7 +38,7 @@
                 <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_epic.png" IsVisible="{Binding IsMistsEpicRarity}" Stretch="Uniform" />
                 <Image Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/shiny_legendary.png" IsVisible="{Binding IsMistsLegendaryRarity}" Stretch="Uniform" />
               </Grid>
-              <Image Source="{Binding LevelImageUri}" Width="38" Height="46" Margin="0,-10" IsVisible="{Binding HasLevelImage}" Stretch="Uniform" />
+              <Image Source="{Binding LevelImage}" Width="38" Height="46" Margin="0,-10" IsVisible="{Binding HasLevelImage}" Stretch="Uniform" />
               <TextBlock Width="40" Text="{Binding DisplayTierLevel}" IsVisible="{Binding ShowTierLevel}" Foreground="{Binding DisplayTierLevelBrush}" FontWeight="ExtraBold" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </StackPanel>
 
@@ -73,7 +66,7 @@
               <StackPanel>
                 <StackPanel Orientation="Horizontal" Height="24">
                   <Label Width="180" Content="{Binding EnteredAt}" Foreground="#E8EEF5" VerticalAlignment="Center" />
-                  <Image Source="{Binding HistoryClusterIconUri}" Width="20" Height="20" VerticalAlignment="Center" ToolTip.Tip="{Binding Translations.ClusterType}" />
+                  <Image Source="{Binding HistoryClusterIconImage}" Width="20" Height="20" VerticalAlignment="Center" ToolTip.Tip="{Binding Translations.ClusterType}" />
                   <Label Content="{Binding HistoryLocationName}" Foreground="{Binding HistoryLocationBrush}" VerticalAlignment="Center" />
                 </StackPanel>
 
@@ -163,7 +156,7 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Height="20" IsVisible="{Binding ShowKill}">
-                      <Image Source="{Binding KillIconUri}" Height="18" Margin="0,2,5,0" />
+                      <Image Source="{Binding KillIconImage}" Height="18" Margin="0,2,5,0" />
                       <TextBlock Text="{Binding DiedName}" Foreground="#FC6163" Margin="2,2,2,0" />
                       <TextBlock Text="{Binding Translations.KilledBy}" Foreground="#E8EEF5" Margin="2,2,2,0" IsVisible="{Binding ShowKilledBy}" />
                       <TextBlock Text="{Binding KilledBy}" Foreground="#3AA6E8" Margin="2,2,2,0" />

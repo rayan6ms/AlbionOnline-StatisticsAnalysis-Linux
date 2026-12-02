@@ -13,9 +13,11 @@ internal enum AlertSoundPlaybackStatus
 
 internal sealed class LinuxAlertSoundPlayer : IItemAlertSoundHost
 {
+    private static readonly Lazy<string?> CachedDefaultPlayer = new(ResolveFirstAvailablePlayer);
     private readonly string _soundPath;
     private readonly Func<string, IReadOnlyList<string>, bool> _launch;
     private readonly double _volumePercentage;
+    private readonly bool _usesDefaultLaunch;
 
     public LinuxAlertSoundPlayer(
         string? soundPath = null,
@@ -25,6 +27,7 @@ internal sealed class LinuxAlertSoundPlayer : IItemAlertSoundHost
         _soundPath = Path.GetFullPath(
             soundPath
             ?? Path.Combine(AppContext.BaseDirectory, "Sounds", "alert1.wav"));
+        _usesDefaultLaunch = launch is null;
         _launch = launch ?? TryLaunch;
         _volumePercentage = Math.Clamp(volumePercentage, 0d, 100d);
     }
@@ -72,8 +75,16 @@ internal sealed class LinuxAlertSoundPlayer : IItemAlertSoundHost
     public Task PlayAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LastStatus = Play();
-        return Task.CompletedTask;
+        if (!_usesDefaultLaunch)
+        {
+            LastStatus = Play();
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(() =>
+        {
+            LastStatus = Play();
+        }, cancellationToken);
     }
 
     public AlertSoundPlaybackStatus Play()
@@ -100,7 +111,26 @@ internal sealed class LinuxAlertSoundPlayer : IItemAlertSoundHost
             return AlertSoundPlaybackStatus.MissingAsset;
         }
 
-        foreach (var (command, arguments) in BuildPlayerInvocations(fullPath, clampedVolume))
+        var invocations = BuildPlayerInvocations(fullPath, clampedVolume);
+        if (_usesDefaultLaunch)
+        {
+            var preferred = CachedDefaultPlayer.Value;
+            if (preferred is null)
+            {
+                return AlertSoundPlaybackStatus.NoSupportedPlayer;
+            }
+
+            foreach (var (command, arguments) in invocations)
+            {
+                if (string.Equals(command, preferred, StringComparison.Ordinal)
+                    && _launch(command, arguments))
+                {
+                    return AlertSoundPlaybackStatus.Played;
+                }
+            }
+        }
+
+        foreach (var (command, arguments) in invocations)
         {
             if (_launch(command, arguments))
             {
@@ -109,6 +139,31 @@ internal sealed class LinuxAlertSoundPlayer : IItemAlertSoundHost
         }
 
         return AlertSoundPlaybackStatus.NoSupportedPlayer;
+    }
+
+    internal static string? ResolveFirstAvailablePlayer()
+    {
+        var pathEnv = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(pathEnv))
+        {
+            return null;
+        }
+
+        var dirs = pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        ReadOnlySpan<string> candidates = ["pw-play", "paplay", "aplay"];
+        foreach (var candidate in candidates)
+        {
+            foreach (var dir in dirs)
+            {
+                var full = Path.Combine(dir, candidate);
+                if (File.Exists(full))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
     }
 
     internal static (string Command, string[] Arguments)[] BuildPlayerInvocations(

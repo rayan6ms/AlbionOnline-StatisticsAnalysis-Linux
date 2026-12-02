@@ -242,9 +242,18 @@ public partial class MainWindow : Window
 
     private void MainWindow_PropertyChanged(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
     {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        if (e.Property == WindowStateProperty || e.Property == IsVisibleProperty)
+        {
+            viewModel.SetMainWindowVisible(IsVisible && WindowState != WindowState.Minimized);
+        }
+
         if (e.Property == WindowStateProperty
             && WindowState == WindowState.Minimized
-            && DataContext is MainWindowViewModel viewModel
             && _trayIconController is not null)
         {
             _trayIconController.TryHideToTray(viewModel.IsMinimizeToSystemTrayActive);

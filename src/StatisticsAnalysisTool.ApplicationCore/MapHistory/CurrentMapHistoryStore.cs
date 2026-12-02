@@ -113,6 +113,7 @@ public sealed class CurrentMapHistorySessionHost
     private readonly CurrentMapHistoryStore _store;
     private readonly CurrentMapHistoryService _service = new();
     private bool _quiesced;
+    private long _lastSavedRevision = -1;
 
     public CurrentMapHistorySessionHost(CurrentMapHistoryStore store)
     {
@@ -133,8 +134,13 @@ public sealed class CurrentMapHistorySessionHost
             _quiesced = false;
             if (wasTrimmed)
             {
-                await _store.SaveAsync(_service.ToDtos(), cancellationToken)
+                var trimmedSaved = await _store.SaveAsync(_service.ToDtos(), cancellationToken)
                     .ConfigureAwait(false);
+                _lastSavedRevision = trimmedSaved ? _service.PersistenceRevision : -1;
+            }
+            else
+            {
+                _lastSavedRevision = _service.PersistenceRevision;
             }
 
             return _service.Entries;
@@ -228,8 +234,15 @@ public sealed class CurrentMapHistorySessionHost
             }
 
             _service.Clear();
-            return await _store.SaveAsync(_service.ToDtos(), cancellationToken)
+            var revision = _service.PersistenceRevision;
+            var saved = await _store.SaveAsync(_service.ToDtos(), cancellationToken)
                 .ConfigureAwait(false);
+            if (saved)
+            {
+                _lastSavedRevision = revision;
+            }
+
+            return saved;
         }
         finally
         {
@@ -256,8 +269,7 @@ public sealed class CurrentMapHistorySessionHost
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await _store.SaveAsync(_service.ToDtos(), cancellationToken)
-                .ConfigureAwait(false);
+            return await SaveIfDirtyLockedAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -284,12 +296,29 @@ public sealed class CurrentMapHistorySessionHost
         try
         {
             _quiesced = true;
-            return await _store.SaveAsync(_service.ToDtos(), cancellationToken)
-                .ConfigureAwait(false);
+            return await SaveIfDirtyLockedAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private async Task<bool> SaveIfDirtyLockedAsync(CancellationToken cancellationToken)
+    {
+        var revision = _service.PersistenceRevision;
+        if (_lastSavedRevision == revision)
+        {
+            return true;
+        }
+
+        var saved = await _store.SaveAsync(_service.ToDtos(), cancellationToken)
+            .ConfigureAwait(false);
+        if (saved)
+        {
+            _lastSavedRevision = revision;
+        }
+
+        return saved;
     }
 }

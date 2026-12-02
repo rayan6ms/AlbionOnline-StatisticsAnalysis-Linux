@@ -4,7 +4,7 @@ Documentation=https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 
 [Service]
 Type=simple
-ExecStart=/usr/local/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe --ipc-service --albion-filter --device any --summary-only --snapshot-json %S/albion-statistics-analysis/latest-snapshot.json --snapshot-interval 1 --ipc-socket %t/albion-statistics-analysis/capture-v2.sock --ipc-interval 1
+ExecStart=/usr/local/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe --ipc-service --albion-filter --device any --ipc-socket %t/albion-statistics-analysis/capture-v2.sock
 Restart=on-failure
 RestartSec=2s
 UMask=0077

@@ -111,6 +111,7 @@ public sealed class CurrentGuildSessionHost
     private readonly CurrentGuildStore _store;
     private readonly CurrentGuildService _service = new();
     private bool _quiesced;
+    private long _lastSavedRevision = -1;
 
     public CurrentGuildSessionHost(CurrentGuildStore store)
     {
@@ -125,6 +126,7 @@ public sealed class CurrentGuildSessionHost
         {
             var dto = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
             _service.LoadFromDto(dto);
+            _lastSavedRevision = _service.PersistenceRevision;
             _quiesced = false;
             return _service.CreateSnapshot();
         }
@@ -245,8 +247,7 @@ public sealed class CurrentGuildSessionHost
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await _store.SaveAsync(_service.ToDto(), cancellationToken)
-                .ConfigureAwait(false);
+            return await SaveIfDirtyLockedAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -273,12 +274,29 @@ public sealed class CurrentGuildSessionHost
         try
         {
             _quiesced = true;
-            return await _store.SaveAsync(_service.ToDto(), cancellationToken)
-                .ConfigureAwait(false);
+            return await SaveIfDirtyLockedAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private async Task<bool> SaveIfDirtyLockedAsync(CancellationToken cancellationToken)
+    {
+        var revision = _service.PersistenceRevision;
+        if (_lastSavedRevision == revision)
+        {
+            return true;
+        }
+
+        var saved = await _store.SaveAsync(_service.ToDto(), cancellationToken)
+            .ConfigureAwait(false);
+        if (saved)
+        {
+            _lastSavedRevision = revision;
+        }
+
+        return saved;
     }
 }

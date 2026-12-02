@@ -19,6 +19,21 @@ public static class TradeRecordCodec
         return JsonSerializer.Serialize(serializableRecords, JsonOptions);
     }
 
+    public static byte[] SerializeCanonicalToUtf8Bytes(IEnumerable<TradeRecord>? records)
+    {
+        var uniqueRecords = new List<TradeRecord>();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var record in records ?? [])
+        {
+            if (IsMappable(record) && keys.Add(CreateIdentityKey(record)))
+            {
+                uniqueRecords.Add(record);
+            }
+        }
+
+        return JsonSerializer.SerializeToUtf8Bytes(uniqueRecords, JsonOptions);
+    }
+
     public static TradeRecordDecodeResult Deserialize(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))

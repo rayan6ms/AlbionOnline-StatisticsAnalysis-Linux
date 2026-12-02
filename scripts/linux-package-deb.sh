@@ -57,11 +57,18 @@ deb_version="${deb_version//[^A-Za-z0-9.+~]/.}"
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/albion-deb-build.XXXXXX")"
 trap 'rm -rf -- "$work_dir"' EXIT
 
+helper_needs_libpcap=false
+deb_libpcap_depends=""
+if [[ -f "$bundle_dir/payload/capture/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+  helper_needs_libpcap=true
+  deb_libpcap_depends="libpcap0.8t64 | libpcap0.8, "
+fi
+
 data_root="$work_dir/data"
 ctrl_root="$work_dir/control"
 mkdir -p \
   "$data_root/usr/lib/albion-statistics-analysis/desktop" \
-  "$data_root/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0" \
+  "$data_root/usr/libexec/albion-statistics-analysis" \
   "$data_root/usr/bin" \
   "$data_root/usr/lib/systemd/user" \
   "$data_root/usr/share/applications" \
@@ -69,6 +76,9 @@ mkdir -p \
   "$data_root/usr/share/pixmaps" \
   "$data_root/usr/share/doc/albion-statistics-analysis" \
   "$ctrl_root"
+if [[ "$helper_needs_libpcap" == true ]]; then
+  mkdir -p "$data_root/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0"
+fi
 
 cp -a "$bundle_dir/payload/desktop/." "$data_root/usr/lib/albion-statistics-analysis/desktop/"
 cp -a "$bundle_dir/payload/capture/." "$data_root/usr/libexec/albion-statistics-analysis/"
@@ -111,7 +121,7 @@ Section: games
 Priority: optional
 Architecture: amd64
 Installed-Size: ${installed_size}
-Depends: libpcap0.8t64 | libpcap0.8, libicu76 | libicu75 | libicu74 | libicu72 | libicu71 | libicu70, libcap2-bin, systemd
+Depends: ${deb_libpcap_depends}libicu76 | libicu75 | libicu74 | libicu72 | libicu71 | libicu70, libcap2-bin, systemd
 Maintainer: rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux>
 Homepage: https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 Description: Statistics and session analysis tool for Albion Online (Linux)
@@ -129,20 +139,25 @@ PROBE_DIR="/usr/libexec/albion-statistics-analysis"
 PROBE_BIN="$PROBE_DIR/StatisticsAnalysisTool.LinuxProbe"
 
 if [ "$1" = "configure" ]; then
-  SYSTEM_LIBPCAP="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
-  if [ -z "$SYSTEM_LIBPCAP" ]; then
-    for candidate in /usr/lib/x86_64-linux-gnu/libpcap.so.0.8 /lib/x86_64-linux-gnu/libpcap.so.0.8 /usr/lib64/libpcap.so.1; do
-      if [ -e "$candidate" ]; then
-        SYSTEM_LIBPCAP="$candidate"
-        break
-      fi
-    done
-  fi
+  if [ -f "$PROBE_DIR/StatisticsAnalysisTool.LinuxProbe.dll" ]; then
+    SYSTEM_LIBPCAP="$(ldconfig -p 2>/dev/null | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }')"
+    if [ -z "$SYSTEM_LIBPCAP" ]; then
+      for candidate in /usr/lib/x86_64-linux-gnu/libpcap.so.0.8 /lib/x86_64-linux-gnu/libpcap.so.0.8 /usr/lib64/libpcap.so.1; do
+        if [ -e "$candidate" ]; then
+          SYSTEM_LIBPCAP="$candidate"
+          break
+        fi
+      done
+    fi
 
-  if [ -n "$SYSTEM_LIBPCAP" ]; then
-    mkdir -p "$PROBE_DIR/runtimes/linux-x64/lib/net7.0"
-    ln -sf "$SYSTEM_LIBPCAP" "$PROBE_DIR/libpcap.so"
-    ln -sf "$SYSTEM_LIBPCAP" "$PROBE_DIR/runtimes/linux-x64/lib/net7.0/libpcap.so"
+    if [ -n "$SYSTEM_LIBPCAP" ]; then
+      mkdir -p "$PROBE_DIR/runtimes/linux-x64/lib/net7.0"
+      ln -sf "$SYSTEM_LIBPCAP" "$PROBE_DIR/libpcap.so"
+      ln -sf "$SYSTEM_LIBPCAP" "$PROBE_DIR/runtimes/linux-x64/lib/net7.0/libpcap.so"
+    fi
+  else
+    rm -f "$PROBE_DIR/libpcap.so" "$PROBE_DIR/runtimes/linux-x64/lib/net7.0/libpcap.so"
+    rmdir -p "$PROBE_DIR/runtimes/linux-x64/lib/net7.0" 2>/dev/null || true
   fi
 
   if command -v setcap >/dev/null 2>&1 && [ -x "$PROBE_BIN" ]; then

@@ -14,6 +14,7 @@ public sealed class CurrentGuildService
 
     public int CurrentTabId => _currentTabId;
     public DateTime? LastUpdateUtc => _lastUpdateUtc;
+    public long PersistenceRevision { get; private set; }
 
     public void SetTabId(int tabId)
     {
@@ -63,6 +64,11 @@ public sealed class CurrentGuildService
         }
 
         _lastUpdateUtc = observedUtc ?? DateTime.UtcNow;
+        if (added > 0)
+        {
+            PersistenceRevision++;
+        }
+
         return added;
     }
 
@@ -104,6 +110,7 @@ public sealed class CurrentGuildService
         }
 
         _entries[index] = _entries[index] with { IsDisabled = isDisabled };
+        PersistenceRevision++;
         return true;
     }
 
@@ -135,17 +142,30 @@ public sealed class CurrentGuildService
             return 0;
         }
 
-        return _entries.RemoveAll(x => removeSet.Contains(x.Key));
+        var removed = _entries.RemoveAll(x => removeSet.Contains(x.Key));
+        if (removed > 0)
+        {
+            PersistenceRevision++;
+        }
+
+        return removed;
     }
 
     public int RemoveSelectedForDeletion()
     {
-        return _entries.RemoveAll(x => x.IsSelectedForDeletion);
+        var removed = _entries.RemoveAll(x => x.IsSelectedForDeletion);
+        if (removed > 0)
+        {
+            PersistenceRevision++;
+        }
+
+        return removed;
     }
 
     public void LoadFromDto(CurrentGuildDto? dto)
     {
         _entries.Clear();
+        PersistenceRevision++;
         if (dto?.SiphonedEnergies is null)
         {
             return;

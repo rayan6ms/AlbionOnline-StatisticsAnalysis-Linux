@@ -15,6 +15,7 @@ using StatisticsAnalysisTool.ApplicationCore.Dashboard;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.ApplicationCore.Items;
 using StatisticsAnalysisTool.ApplicationCore.Tracking;
+using StatisticsAnalysisTool.LinuxDesktop.Services;
 using StatisticsAnalysisTool.Network.Tracking;
 
 namespace StatisticsAnalysisTool.LinuxDesktop.ViewModels;
@@ -502,14 +503,13 @@ internal sealed class DashboardMobRowViewModel : INotifyPropertyChanged
 
 internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposable
 {
-    private static readonly Dictionary<string, IImage?> IconCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly IImage? FameIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/fame.png");
     private static readonly IImage? ReSpecIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/respec.png");
     private static readonly IImage? SilverIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/silver.png");
     private static readonly IImage? MightIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/might.png");
     private static readonly IImage? FavorIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/favor.png");
     private static readonly IImage? EmptyIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/empty_icon.png");
-    private static readonly IImage? DefaultChestIcon = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/goldchest.png");
+    private static readonly IImage? DefaultChestIcon = LinuxAssetBitmapCache.TryGetOrLoad("avares://StatisticsAnalysisTool.LinuxDesktop/Resources/goldchest.png", decodeWidth: 64);
     private static readonly IImage? QualityGoodBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_good.png");
     private static readonly IImage? QualityOutstandingBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_outstanding.png");
     private static readonly IImage? QualityExcellentBorder = TryLoadAsset("avares://StatisticsAnalysisTool.LinuxDesktop/Assets/quality_border_excellent.png");
@@ -1117,6 +1117,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     }
 
     private bool _isHostTabActive = true;
+    private bool _projectionRefreshPending;
 
     public bool IsHostTabActive
     {
@@ -1129,10 +1130,18 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             }
 
             _isHostTabActive = value;
-            if (value && _selectedTabIndex == 4 && _mobsProjectionDeferred)
+            if (value)
             {
-                EnsureMobsProjectionLoaded();
-                MaterializeVisibleMobsIfNeeded(notify: true);
+                if (_projectionRefreshPending)
+                {
+                    _projectionRefreshPending = false;
+                    RefreshProjection();
+                }
+                else if (_selectedTabIndex == 4 && _mobsProjectionDeferred)
+                {
+                    EnsureMobsProjectionLoaded();
+                    MaterializeVisibleMobsIfNeeded(notify: true);
+                }
             }
         }
     }
@@ -1262,9 +1271,22 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         await RunOnUiAsync(() =>
         {
+            if (ReferenceEquals(_hostSnapshot, updated) && _overrideNowUtc is null)
+            {
+                return;
+            }
+
             _hostSnapshot = updated;
             _overrideNowUtc = null;
-            RefreshProjection();
+            if (_isHostTabActive)
+            {
+                _projectionRefreshPending = false;
+                RefreshProjection();
+            }
+            else
+            {
+                _projectionRefreshPending = true;
+            }
         }).ConfigureAwait(false);
     }
 
@@ -2279,23 +2301,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
     private static IImage? TryLoadAsset(string uri)
     {
-        if (IconCache.TryGetValue(uri, out var cached))
-        {
-            return cached;
-        }
-
-        try
-        {
-            using var stream = AssetLoader.Open(new Uri(uri));
-            var image = new Bitmap(stream);
-            IconCache[uri] = image;
-            return image;
-        }
-        catch
-        {
-            IconCache[uri] = null;
-            return null;
-        }
+        return LinuxAssetBitmapCache.TryGetOrLoad(uri, decodeWidth: 64);
     }
 
     private static void ReplaceCollection<T>(ObservableCollection<T> target, IEnumerable<T> items)

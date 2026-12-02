@@ -98,19 +98,29 @@ dotnet publish \
   -p:InformationalVersion="$informational_version" \
   -p:IncludeSourceRevisionInInformationalVersion=false \
   --output "$desktop_publish"
-dotnet publish \
-  "$repo_root/src/StatisticsAnalysisTool.LinuxProbe/StatisticsAnalysisTool.LinuxProbe.csproj" \
-  --configuration Release \
-  --runtime "$runtime_id" \
-  --self-contained true \
-  -p:UseAppHost=true \
-  -p:PublishSingleFile=false \
-  -p:DebugSymbols=false \
-  -p:DebugType=None \
-  --output "$capture_publish"
-rm -f \
-  "$capture_publish/libpcap.so" \
-  "$capture_publish/runtimes/linux-x64/lib/net7.0/libpcap.so"
+mkdir -p "$capture_publish"
+if command -v cargo >/dev/null 2>&1 && [[ "$runtime_id" == "linux-x64" ]]; then
+  cargo build \
+    --release \
+    --manifest-path "$repo_root/src/albion-capture-helper/Cargo.toml"
+  install -m 0755 \
+    "$repo_root/src/albion-capture-helper/target/release/albion-capture-helper" \
+    "$capture_publish/StatisticsAnalysisTool.LinuxProbe"
+else
+  dotnet publish \
+    "$repo_root/src/StatisticsAnalysisTool.LinuxProbe/StatisticsAnalysisTool.LinuxProbe.csproj" \
+    --configuration Release \
+    --runtime "$runtime_id" \
+    --self-contained true \
+    -p:UseAppHost=true \
+    -p:PublishSingleFile=false \
+    -p:DebugSymbols=false \
+    -p:DebugType=None \
+    --output "$capture_publish"
+  rm -f \
+    "$capture_publish/libpcap.so" \
+    "$capture_publish/runtimes/linux-x64/lib/net7.0/libpcap.so"
+fi
 
 [[ -x "$desktop_publish/StatisticsAnalysisTool.LinuxDesktop" ]] \
   || { echo "Published desktop apphost is missing." >&2; exit 1; }

@@ -21,7 +21,7 @@
     <PackageReference Include="Avalonia.Controls.ItemsRepeater" Version="12.0.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
-    <PackageReference Include="FontAwesome5" Version="2.1.11" GeneratePathProperty="true" />
+    <PackageReference Include="FontAwesome5" Version="2.1.11" GeneratePathProperty="true" ExcludeAssets="all" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.Avalonia" Version="2.1.0-dev-798" />
   </ItemGroup>
 
@@ -52,7 +52,6 @@
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\flag_blackmarket.png" Link="Assets\flag_blackmarket.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\empty_icon.png" Link="Assets\empty_icon.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\quality_border*.png" Link="Assets\%(Filename)%(Extension)" />
-    <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\MobAvatars\*.png" Link="Assets\MobAvatars\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\green_glow.png" Link="Assets\green_glow.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\blue_glow.png" Link="Assets\blue_glow.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Assets\purple_glow.png" Link="Assets\purple_glow.png" />
@@ -99,7 +98,7 @@
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\respec.png" Link="Resources\respec.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\might.png" Link="Resources\might.png" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\favor.png" Link="Resources\favor.png" />
-    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\*_banner.png" Link="Resources\%(Filename)%(Extension)" />
+    <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\*_banner.png" Exclude="..\StatisticsAnalysisTool\Resources\dragon_area_banner.png;..\StatisticsAnalysisTool\Resources\dungeon_dtragon_banner.png" Link="Resources\%(Filename)%(Extension)" />
     <AvaloniaResource Include="Compatibility\Resources\chest_close_*.png" Link="Resources\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\shrine_*.png" Link="Resources\%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\StatisticsAnalysisTool\Resources\boss.png" Link="Resources\boss.png" />

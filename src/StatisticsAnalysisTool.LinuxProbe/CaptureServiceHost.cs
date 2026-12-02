@@ -22,6 +22,17 @@ internal sealed class CaptureServiceHost : IAsyncDisposable
         _shutdownToken = shutdownToken;
     }
 
+    private long _statusVersion;
+
+    public long GetChangeVersion()
+    {
+        lock (_sync)
+        {
+            return (_stats.Accumulator.LatestCaptureSequence * 397L)
+                   ^ Volatile.Read(ref _statusVersion);
+        }
+    }
+
     public TrackingSessionUpdate GetCurrentUpdate()
     {
         lock (_sync)
@@ -236,11 +247,19 @@ internal sealed class CaptureServiceHost : IAsyncDisposable
         return Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(interval);
+            var lastWrittenSequence = long.MinValue;
 
             try
             {
                 while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
                 {
+                    var currentSequence = stats.Accumulator.LatestCaptureSequence;
+                    if (currentSequence == lastWrittenSequence)
+                    {
+                        continue;
+                    }
+
+                    lastWrittenSequence = currentSequence;
                     var snapshot = stats.CreateSnapshot(probe.CreateCaptureSnapshot());
                     await SnapshotJsonWriter
                         .WriteAsync(snapshot, snapshotJsonPath, announce: false, cancellationToken)
@@ -258,6 +277,7 @@ internal sealed class CaptureServiceHost : IAsyncDisposable
         lock (_sync)
         {
             _status = status;
+            Interlocked.Increment(ref _statusVersion);
             _stats.SetCaptureActive(status == TrackingSessionStatus.Capturing);
             _message = message ?? status.ToString();
         }

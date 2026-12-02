@@ -73,6 +73,32 @@ public sealed class ItemsMetadataCatalog
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        if (stream.CanSeek)
+        {
+            var startPos = stream.Position;
+            var headerBytes = new byte[Math.Min(128, Math.Max(0, stream.Length - startPos))];
+            var read = await stream.ReadAsync(headerBytes, cancellationToken).ConfigureAwait(false);
+            stream.Position = startPos;
+            if (read > 0
+                && System.Text.Encoding.UTF8.GetString(headerBytes, 0, read)
+                    .Contains("\"schemaVersion\"", StringComparison.Ordinal))
+            {
+                var cached = await JsonSerializer.DeserializeAsync<CachedCatalogDto>(
+                        stream,
+                        CacheJsonOptions,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (cached is { SchemaVersion: CacheSchemaVersion, Crafting: not null, Details: not null })
+                {
+                    var craftingMap = BuildExpandedCraftingMap(cached.Crafting);
+                    var detailsList = cached.Details.Where(d => !string.IsNullOrWhiteSpace(d.UniqueName)).ToArray();
+                    return new ItemsMetadataCatalog(craftingMap, detailsList);
+                }
+
+                stream.Position = startPos;
+            }
+        }
+
         using var document = await JsonDocument.ParseAsync(
                 stream,
                 cancellationToken: cancellationToken)

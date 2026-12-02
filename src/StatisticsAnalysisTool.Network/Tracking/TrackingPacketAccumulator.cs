@@ -44,6 +44,12 @@ public sealed class TrackingPacketAccumulator
         _storageVaultEventAccumulator = new();
     private readonly TrackingGoldMarketTradeEventAccumulator
         _goldMarketTradeEventAccumulator = new();
+    private static readonly Dictionary<short, string> EventCodeNames = CreateCodeNameMap<EventCodes>();
+    private static readonly Dictionary<short, string> OperationCodeNames = CreateCodeNameMap<OperationCodes>();
+    private readonly Func<TrackingDashboardLocation> _dashboardLocationSnapshot;
+    private long _totalRequests;
+    private long _totalResponses;
+    private long _totalEvents;
     private string _characterName;
     private Guid? _characterGuid;
     private Guid? _characterInteractGuid;
@@ -70,6 +76,7 @@ public sealed class TrackingPacketAccumulator
         int maximumRetainedSessionEvents = 65_536,
         int maximumRetainedCurrentPriceEvents = CurrentEstimatedPriceIngress.MaximumRetainedEvents)
     {
+        _dashboardLocationSnapshot = _dashboardLocation.Snapshot;
         if (maximumRetainedCurrentPriceEvents < 1 || maximumRetainedCurrentPriceEvents > CurrentEstimatedPriceIngress.MaximumRetainedEvents)
             throw new ArgumentOutOfRangeException(nameof(maximumRetainedCurrentPriceEvents));
         _currentEstimatedPrices = new(maximumRetainedCurrentPriceEvents);
@@ -109,6 +116,8 @@ public sealed class TrackingPacketAccumulator
                 _estimatedMarketValueAccumulator
                     .GetNearestToAverageInternal(itemIndex, server));
     }
+
+    public long LatestCaptureSequence => Volatile.Read(ref _captureSequence);
 
     public event Action<TrackingCombatHealthEvent> CombatHealthEventAdded;
     public event Action<TrackingCombatLifecycleEvent>
@@ -223,10 +232,11 @@ public sealed class TrackingPacketAccumulator
             var observations = isTakeSilver && silverTaxes is null
                 ? [] : PacketObservationExtractor.Extract(packet, silverTaxes);
             Increment(_events, packet.EventCode);
+            _totalEvents++;
             _observationAccumulator.Add(observations);
             _sessionEventAccumulator.Add(observations, timestamp, captureSequence: _captureSequence,
                 receivedAt: receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null),
-                dashboardLocation: _dashboardLocation.Snapshot,
+                dashboardLocation: _dashboardLocationSnapshot,
                 afterDungeonEventSequence: _dungeonEventAccumulator.LatestSequence ?? 0);
             _chestEventAccumulator.Add(packet, timestamp);
             _repairCostEventAccumulator.Add(packet, timestamp);
@@ -291,10 +301,11 @@ public sealed class TrackingPacketAccumulator
             var observations = PacketObservationExtractor.Extract(packet);
             _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot());
             Increment(_requests, packet.OperationCode);
+            _totalRequests++;
             _observationAccumulator.Add(observations);
             _sessionEventAccumulator.Add(observations, timestamp, captureSequence: _captureSequence,
                 receivedAt: receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null),
-                dashboardLocation: _dashboardLocation.Snapshot,
+                dashboardLocation: _dashboardLocationSnapshot,
                 afterDungeonEventSequence: _dungeonEventAccumulator.LatestSequence ?? 0);
             _repairCostEventAccumulator.Add(packet);
             _dashboardEconomy.Add(packet);
@@ -347,6 +358,7 @@ public sealed class TrackingPacketAccumulator
             _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot());
             var observations = PacketObservationExtractor.Extract(packet);
             Increment(_responses, packet.OperationCode);
+            _totalResponses++;
             _observationAccumulator.Add(observations);
             UpdateCharacterIdentity(observations);
             _sessionEventAccumulator.SetCurrentPlayer(
@@ -381,7 +393,7 @@ public sealed class TrackingPacketAccumulator
                 timestamp,
                 mapBaseline,
                 _captureSequence, receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null),
-                _dashboardLocation.Snapshot, _dungeonEventAccumulator.LatestSequence ?? 0);
+                _dashboardLocationSnapshot, _dungeonEventAccumulator.LatestSequence ?? 0);
             if (isMapChange)
             {
                 var rawPlayer = new TrackingPlayerIdentity(_characterName, _serverLocation)
@@ -510,9 +522,9 @@ public sealed class TrackingPacketAccumulator
 
         return new TrackingPacketSnapshot(
             snapshotCreatedAt,
-            _requests.Values.Sum(),
-            _responses.Values.Sum(),
-            _events.Values.Sum(),
+            _totalRequests,
+            _totalResponses,
+            _totalEvents,
             ToCounts(_requests, FormatOperationCode),
             ToCounts(_responses, FormatOperationCode),
             ToCounts(_events, FormatEventCode),
@@ -669,19 +681,26 @@ public sealed class TrackingPacketAccumulator
             .ToArray();
     }
 
+    private static Dictionary<short, string> CreateCodeNameMap<TEnum>()
+        where TEnum : struct, Enum
+    {
+        var map = new Dictionary<short, string>();
+        foreach (var value in Enum.GetValues<TEnum>())
+        {
+            var code = Convert.ToInt16(value);
+            map.TryAdd(code, value.ToString());
+        }
+
+        return map;
+    }
+
     private static string FormatEventCode(short code)
     {
-        var value = (int) code;
-        return Enum.IsDefined(typeof(EventCodes), value)
-            ? ((EventCodes) code).ToString()
-            : null;
+        return EventCodeNames.GetValueOrDefault(code);
     }
 
     private static string FormatOperationCode(short code)
     {
-        var value = (int) code;
-        return Enum.IsDefined(typeof(OperationCodes), value)
-            ? ((OperationCodes) code).ToString()
-            : null;
+        return OperationCodeNames.GetValueOrDefault(code);
     }
 }

@@ -74,36 +74,55 @@ public sealed class DashboardChestService
             return DashboardChestSnapshot.Empty;
         }
 
+        var today = now.UtcDateTime.Date;
+        var cutoff7 = today.AddDays(-7);
+        var cutoff30 = today.AddDays(-30);
+        var cutoff365 = today.AddDays(-365);
+        var counts = new Dictionary<(DashboardChestType Type, DashboardChestRarity Rarity), (int D7, int D30, int D365)>();
+
+        for (var i = 0; i < _records.Count; i++)
+        {
+            var record = _records[i];
+            if (record.Server != player.Server)
+            {
+                continue;
+            }
+
+            var openedDate = record.OpenedAt.UtcDateTime.Date;
+            if (openedDate <= cutoff365)
+            {
+                continue;
+            }
+
+            if (!record.OpenedBy.Contains(characterGuid))
+            {
+                continue;
+            }
+
+            var key = (record.Type, record.Rarity);
+            counts.TryGetValue(key, out var current);
+            current.D365++;
+            if (openedDate > cutoff30)
+            {
+                current.D30++;
+                if (openedDate > cutoff7)
+                {
+                    current.D7++;
+                }
+            }
+
+            counts[key] = current;
+        }
+
         return new DashboardChestSnapshot(
             DashboardChestClassifier.DisplayTypes
                 .Select(type => DashboardChestSnapshot.CreateCategory(
                     type,
-                    rarity => CreateCounts(
-                        player.Server,
-                        characterGuid,
-                        type,
-                        rarity,
-                        now)))
+                    rarity =>
+                    {
+                        counts.TryGetValue((type, rarity), out var c);
+                        return new DashboardChestPeriodCounts(c.D7, c.D30, c.D365);
+                    }))
                 .ToArray());
-    }
-
-    private DashboardChestPeriodCounts CreateCounts(
-        AlbionServerLocation server,
-        Guid characterGuid,
-        DashboardChestType type,
-        DashboardChestRarity rarity,
-        DateTimeOffset now)
-    {
-        var matching = _records.Where(x =>
-            x.Server == server
-            && x.Type == type
-            && x.Rarity == rarity
-            && x.OpenedBy.Contains(characterGuid));
-        var today = now.UtcDateTime.Date;
-
-        return new DashboardChestPeriodCounts(
-            matching.Count(x => x.OpenedAt.UtcDateTime.Date > today.AddDays(-7)),
-            matching.Count(x => x.OpenedAt.UtcDateTime.Date > today.AddDays(-30)),
-            matching.Count(x => x.OpenedAt.UtcDateTime.Date > today.AddDays(-365)));
     }
 }

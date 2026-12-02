@@ -20,7 +20,7 @@ internal class LocalizationData : IDisposable
         {
             using var localizationData = await BinaryDecrypter.DecryptAndDecompressAsync(localizationBinFilePath);
 
-            using var reader = XmlReader.Create(new MemoryStream(localizationData.ToArray()), new XmlReaderSettings
+            using var reader = XmlReader.Create(localizationData, new XmlReaderSettings
             {
                 Async = true,
                 IgnoreWhitespace = true

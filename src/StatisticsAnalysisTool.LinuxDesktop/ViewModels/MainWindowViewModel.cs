@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows.Input;
@@ -56,6 +57,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         };
     private readonly CancellationTokenSource _cancellationTokenSource = new();
     private readonly TimeSpan _refreshInterval = TimeSpan.FromSeconds(1);
+    private readonly SocketsHttpHandler _sharedHttpHandler;
     private readonly HttpClient _httpClient;
     private readonly HttpClient _itemWindowHttpClient;
     private readonly FooterVersionInfo _footerVersion =
@@ -234,7 +236,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _dungeonFeature.DungeonClosedSoundRequested +=
             OnDungeonClosedSoundRequested;
         _dungeonSnapshot = _dungeonFeature.Current.Session;
-        _httpClient = new HttpClient
+        _sharedHttpHandler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+        };
+        _httpClient = new HttpClient(_sharedHttpHandler, disposeHandler: false)
         {
             Timeout = TimeSpan.FromSeconds(30)
         };
@@ -243,7 +250,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             {
                 Timeout = TimeSpan.FromSeconds(30)
             }
-            : new HttpClient
+            : new HttpClient(_sharedHttpHandler, disposeHandler: false)
             {
                 Timeout = TimeSpan.FromSeconds(300)
             };
@@ -730,7 +737,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             globalSave: (nowUtc, ct) => _globalSaveCoordinator.SaveAsync(nowUtc, ct),
             lossExplorerRefresh: async ct =>
             {
-                if (AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
+                if (_lossExplorerActivated
+                    && AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
                 {
                     await CraftingPanel.LossExplorer.RefreshAsync(force: false, ct)
                         .ConfigureAwait(false);
@@ -1303,34 +1311,78 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         get => _dashboardHistoryXAxes;
         private set => SetField(ref _dashboardHistoryXAxes, value);
     }
-    public IReadOnlyList<DashboardChestCategoryViewModel> ChestRowOne =>
-    [
-        CreateChestCategory(
-            DashboardChestType.RandomSoloDungeon,
-            Translations.RandomSoloDungeons),
-        CreateChestCategory(
-            DashboardChestType.RandomGroupDungeon,
-            Translations.RandomGroupDungeons)
-    ];
-    public IReadOnlyList<DashboardChestCategoryViewModel> ChestRowTwo =>
-    [
-        CreateChestCategory(
-            DashboardChestType.Avalon,
-            Translations.AvalonianRoads,
-            isAvalonian: true),
-        CreateChestCategory(
-            DashboardChestType.OpenWorld,
-            Translations.OpenWorld)
-    ];
-    public IReadOnlyList<DashboardChestCategoryViewModel> ChestRowThree =>
-    [
-        CreateChestCategory(
-            DashboardChestType.HellGate,
-            Translations.HellGates),
-        CreateChestCategory(
-            DashboardChestType.Corrupted,
-            Translations.Corrupted)
-    ];
+    private IReadOnlyList<DashboardChestCategoryViewModel>? _cachedChestRowOne;
+    private IReadOnlyList<DashboardChestCategoryViewModel>? _cachedChestRowTwo;
+    private IReadOnlyList<DashboardChestCategoryViewModel>? _cachedChestRowThree;
+    private DashboardChestSnapshot? _cachedChestRowsSource;
+
+    private void EnsureChestRowsCached()
+    {
+        if (ReferenceEquals(_cachedChestRowsSource, _chestSnapshot)
+            && _cachedChestRowOne is not null
+            && _cachedChestRowTwo is not null
+            && _cachedChestRowThree is not null)
+        {
+            return;
+        }
+
+        _cachedChestRowsSource = _chestSnapshot;
+        _cachedChestRowOne =
+        [
+            CreateChestCategory(
+                DashboardChestType.RandomSoloDungeon,
+                Translations.RandomSoloDungeons),
+            CreateChestCategory(
+                DashboardChestType.RandomGroupDungeon,
+                Translations.RandomGroupDungeons)
+        ];
+        _cachedChestRowTwo =
+        [
+            CreateChestCategory(
+                DashboardChestType.Avalon,
+                Translations.AvalonianRoads,
+                isAvalonian: true),
+            CreateChestCategory(
+                DashboardChestType.OpenWorld,
+                Translations.OpenWorld)
+        ];
+        _cachedChestRowThree =
+        [
+            CreateChestCategory(
+                DashboardChestType.HellGate,
+                Translations.HellGates),
+            CreateChestCategory(
+                DashboardChestType.Corrupted,
+                Translations.Corrupted)
+        ];
+    }
+
+    public IReadOnlyList<DashboardChestCategoryViewModel> ChestRowOne
+    {
+        get
+        {
+            EnsureChestRowsCached();
+            return _cachedChestRowOne!;
+        }
+    }
+
+    public IReadOnlyList<DashboardChestCategoryViewModel> ChestRowTwo
+    {
+        get
+        {
+            EnsureChestRowsCached();
+            return _cachedChestRowTwo!;
+        }
+    }
+
+    public IReadOnlyList<DashboardChestCategoryViewModel> ChestRowThree
+    {
+        get
+        {
+            EnsureChestRowsCached();
+            return _cachedChestRowThree!;
+        }
+    }
 
     public string SnapshotState
     {
@@ -1537,8 +1589,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _itemImageService.TrimInMemoryCache(maxRetained: 64);
-        LinuxNativeMemory.CompactManagedAndTrimNative();
+        LinuxNativeMemory.TrimLight();
     }
+
+    private bool _pendingHeavyMemoryCompaction;
 
     internal void ScheduleMemoryTrim()
     {
@@ -1561,7 +1615,16 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     {
                         if (Volatile.Read(ref _disposed) == 0)
                         {
-                            LinuxNativeMemory.CompactManagedAndTrimNative();
+                            var heavy = _pendingHeavyMemoryCompaction;
+                            _pendingHeavyMemoryCompaction = false;
+                            if (heavy)
+                            {
+                                LinuxNativeMemory.CompactManagedAndTrimNative();
+                            }
+                            else
+                            {
+                                LinuxNativeMemory.TrimLight();
+                            }
                         }
                     },
                     state: null,
@@ -1757,6 +1820,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
 
         UnsubscribeRuntimeEvents();
+        TradePanel.FlushPendingSplitterSave();
         _gameProcessWatcher.Dispose();
         _backgroundRuntime.Dispose();
         _cancellationTokenSource.Cancel();
@@ -1850,12 +1914,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _footerBlinkTimer?.Stop();
+        TradePanel.FlushPendingSplitterSave();
         DashboardPanel.Dispose();
         GatheringPanel.Dispose();
         PlayerInformationPanel.Dispose();
         _httpClient.Dispose();
         _itemWindowFeature.Dispose();
         _itemWindowHttpClient.Dispose();
+        _sharedHttpHandler.Dispose();
         _cancellationTokenSource.Dispose();
     }
 
@@ -1952,6 +2018,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _dungeonSoundPlayer.Play();
     }
 
+    private TrackingSessionUpdate? _pendingUiSessionUpdate;
+    private int _uiSessionUpdateScheduled;
+
     private void OnSessionUpdated(object? sender, TrackingSessionUpdate update)
     {
         if (update.Snapshot is { } snapshot)
@@ -1976,48 +2045,78 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _ = ProcessItemWindowSessionUpdateAsync(
             update,
             _cancellationTokenSource.Token);
-        Dispatcher.UIThread.Post(() =>
+
+        Volatile.Write(ref _pendingUiSessionUpdate, update);
+        if (Interlocked.Exchange(ref _uiSessionUpdateScheduled, 1) != 0)
         {
-            if (!_displayCoordinator.TryPresentIpc(update))
-            {
-                return;
-            }
+            return;
+        }
 
-            _trackingStatus = update.Status;
-            _loggingFeature.SetTrackingStatus(
-                update.Status,
-                update.Message,
-                update.ObservedAt);
+        Dispatcher.UIThread.Post(DrainPendingUiSessionUpdate);
+    }
+
+    private void DrainPendingUiSessionUpdate()
+    {
+        Interlocked.Exchange(ref _uiSessionUpdateScheduled, 0);
+        var update = Interlocked.Exchange(ref _pendingUiSessionUpdate, null);
+        if (update is null)
+        {
+            return;
+        }
+
+        if (!_displayCoordinator.TryPresentIpc(update))
+        {
+            return;
+        }
+
+        _trackingStatus = update.Status;
+        _loggingFeature.SetTrackingStatus(
+            update.Status,
+            update.Message,
+            update.ObservedAt);
+        _supportsLifecycleCommands = update.SupportsLifecycleCommands;
+        CaptureCommandText = _supportsLifecycleCommands
+            ? "Capture helper commands are available"
+            : _captureServiceText;
+        DashboardPanel.IsTrackingLive = IsTrackingLive;
+        DashboardPanel.CaptureStatusText = CaptureCommandText;
+        if (update.Snapshot is not null)
+        {
+            ApplySnapshot(update.Snapshot, alreadyZoneResolved: true);
+        }
+        else if (_activeMainTabIndex == 2 || IsFixtureMode)
+        {
+            _loggingRefreshPending = false;
             LoggingPanel.Refresh();
-            _supportsLifecycleCommands = update.SupportsLifecycleCommands;
-            CaptureCommandText = _supportsLifecycleCommands
-                ? "Capture helper commands are available"
-                : _captureServiceText;
-            DashboardPanel.IsTrackingLive = IsTrackingLive;
-            DashboardPanel.CaptureStatusText = CaptureCommandText;
-            if (update.Snapshot is not null)
-            {
-                ApplySnapshot(update.Snapshot);
-            }
+        }
+        else
+        {
+            _loggingRefreshPending = true;
+        }
 
-            SnapshotState = update.Status switch
-            {
-                TrackingSessionStatus.Ready => "Ready",
-                TrackingSessionStatus.Capturing => "Live",
-                TrackingSessionStatus.Stopped => "Stopped",
-                TrackingSessionStatus.PermissionDenied => "Permission",
-                TrackingSessionStatus.Faulted => "Error",
-                TrackingSessionStatus.Disconnected => "Disconnected",
-                TrackingSessionStatus.Unauthorized => "Unauthorized",
-                TrackingSessionStatus.Incompatible => "Incompatible",
-                _ => "Connecting"
-            };
+        SnapshotState = update.Status switch
+        {
+            TrackingSessionStatus.Ready => "Ready",
+            TrackingSessionStatus.Capturing => "Live",
+            TrackingSessionStatus.Stopped => "Stopped",
+            TrackingSessionStatus.PermissionDenied => "Permission",
+            TrackingSessionStatus.Faulted => "Error",
+            TrackingSessionStatus.Disconnected => "Disconnected",
+            TrackingSessionStatus.Unauthorized => "Unauthorized",
+            TrackingSessionStatus.Incompatible => "Incompatible",
+            _ => "Connecting"
+        };
 
-            LastUpdatedText = update.Status == TrackingSessionStatus.Capturing
-                ? FormatAge(update.Snapshot?.CreatedAt ?? update.ObservedAt, "IPC")
-                : update.Message ?? SnapshotState;
-            RaiseAllSnapshotProperties();
-        });
+        LastUpdatedText = update.Status == TrackingSessionStatus.Capturing
+            ? FormatAge(update.Snapshot?.CreatedAt ?? update.ObservedAt, "IPC")
+            : update.Message ?? SnapshotState;
+        RaiseAllSnapshotProperties();
+
+        if (Volatile.Read(ref _pendingUiSessionUpdate) is not null
+            && Interlocked.Exchange(ref _uiSessionUpdateScheduled, 1) == 0)
+        {
+            Dispatcher.UIThread.Post(DrainPendingUiSessionUpdate);
+        }
     }
 
     internal async Task InitializeDashboardHostAsync(
@@ -2172,14 +2271,23 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                          && AlbionServerDetectionStateMachine.IsKnown(detected)
                 ? detected
                 : ActiveDataServer;
+            var beforeSession = _damageMeterFeature.Current;
+            var beforeState = _damageMeterFeature.RecoveryState;
+            var beforeMessage = _damageMeterFeature.PersistenceError ?? _damageMeterFeature.RecoveryMessage;
             await _damageMeterFeature
                 .HandleSessionUpdateAsync(
                     update,
                     ResolveDamageMeterSnapshotsPath(server),
                     cancellationToken)
                 .ConfigureAwait(false);
-            await Dispatcher.UIThread.InvokeAsync(
-                DamageMeterPanel.Refresh);
+            var afterMessage = _damageMeterFeature.PersistenceError ?? _damageMeterFeature.RecoveryMessage;
+            if (!ReferenceEquals(beforeSession, _damageMeterFeature.Current)
+                || beforeState != _damageMeterFeature.RecoveryState
+                || !string.Equals(beforeMessage, afterMessage, StringComparison.Ordinal))
+            {
+                await Dispatcher.UIThread.InvokeAsync(
+                    DamageMeterPanel.Refresh);
+            }
         }
         catch (OperationCanceledException) when (
             cancellationToken.IsCancellationRequested)
@@ -2323,14 +2431,17 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 TrackingPacketSnapshot? snapshot = null;
                 string? fallbackError = null;
 
-                try
+                if (!_displayCoordinator.IsIpcLive)
                 {
-                    snapshot = await SnapshotFileReader.ReadAsync(SnapshotPath, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is IOException or JsonException)
-                {
-                    fallbackError = ex.Message;
+                    try
+                    {
+                        snapshot = await SnapshotFileReader.ReadAsync(SnapshotPath, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is IOException or JsonException)
+                    {
+                        fallbackError = ex.Message;
+                    }
                 }
 
                 if (snapshot is not null)
@@ -2371,22 +2482,41 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     });
                 }
 
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                var needsExtendedDashboardTick = _isExtendedDashboardWindowOpen || IsFixtureMode;
+                var needsDungeonTimerTick = (_dungeonFeature.CloseTimer.IsVisible
+                        && !_dungeonFeature.CloseTimer.IsDungeonClosed)
+                    || (_activeMainTabIndex == 3 && _isMainWindowVisible);
+                if (needsExtendedDashboardTick || needsDungeonTimerTick)
                 {
-                    _dashboardSnapshot = _dashboardSession.Refresh();
-                    _dungeonFeature.TickCloseTimer();
-                    DungeonsPanel.RefreshTimer();
-                    _chestSnapshot = _chestService.CreateSnapshot(
-                        _snapshot?.CurrentPlayer,
-                        DateTimeOffset.UtcNow);
-                    _repairCostSnapshot = _repairCostService.CreateSnapshot(
-                        _snapshot?.CurrentPlayer,
-                        DateTimeOffset.Now);
-                    RefreshHistoryChart(force: false);
-                    RaiseDashboardProperties();
-                    RaiseChestProperties();
-                    RaiseRepairCostProperties();
-                });
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (needsDungeonTimerTick)
+                        {
+                            _dungeonFeature.TickCloseTimer();
+                            DungeonsPanel.RefreshTimer();
+                        }
+
+                        if (needsExtendedDashboardTick)
+                        {
+                            _dashboardSnapshot = _dashboardSession.Refresh();
+                            var previousChest = _chestSnapshot;
+                            _chestSnapshot = _chestService.CreateSnapshot(
+                                _snapshot?.CurrentPlayer,
+                                DateTimeOffset.UtcNow);
+                            _repairCostSnapshot = _repairCostService.CreateSnapshot(
+                                _snapshot?.CurrentPlayer,
+                                DateTimeOffset.Now);
+                            RefreshHistoryChart(force: false);
+                            RaiseDashboardProperties();
+                            if (!Equals(previousChest, _chestSnapshot))
+                            {
+                                RaiseChestProperties();
+                            }
+
+                            RaiseRepairCostProperties();
+                        }
+                    });
+                }
 
                 await Task.Delay(_refreshInterval, cancellationToken).ConfigureAwait(false);
             }
@@ -2539,6 +2669,30 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private bool _isMainWindowVisible = true;
+    private bool _footerBlinkDesired;
+
+    internal void SetMainWindowVisible(bool isVisible)
+    {
+        if (_isMainWindowVisible == isVisible)
+        {
+            return;
+        }
+
+        _isMainWindowVisible = isVisible;
+        if (_footerBlinkTimer is not null)
+        {
+            if (isVisible && _footerBlinkDesired)
+            {
+                _footerBlinkTimer.Start();
+            }
+            else
+            {
+                _footerBlinkTimer.Stop();
+            }
+        }
+    }
+
     private void SetFooterUpdateState(
         bool isAvailable,
         Uri? releasePage,
@@ -2549,10 +2703,11 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _footerUpdateMessage = message;
         _isFooterUpdateAvailable = isAvailable;
         _isFooterUpdateBlinkRed = isAvailable;
+        _footerBlinkDesired = isAvailable && blink;
 
         _footerBlinkTimer?.Stop();
         _footerBlinkTimer = null;
-        if (isAvailable && blink)
+        if (_footerBlinkDesired)
         {
             _footerBlinkTimer = new DispatcherTimer
             {
@@ -2560,10 +2715,18 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             };
             _footerBlinkTimer.Tick += (_, _) =>
             {
+                if (!_isMainWindowVisible)
+                {
+                    return;
+                }
+
                 _isFooterUpdateBlinkRed = !_isFooterUpdateBlinkRed;
                 OnPropertyChanged(nameof(FooterVersionBrush));
             };
-            _footerBlinkTimer.Start();
+            if (_isMainWindowVisible)
+            {
+                _footerBlinkTimer.Start();
+            }
         }
 
         OnPropertyChanged(nameof(IsFooterUpdateAvailable));
@@ -2641,9 +2804,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(SessionElapsed));
     }
 
-    private void ApplySnapshot(TrackingPacketSnapshot snapshot)
+    private void ApplySnapshot(TrackingPacketSnapshot snapshot, bool alreadyZoneResolved = false)
     {
-        snapshot = JoinZoneSnapshotResolver.Resolve(snapshot, _worldCatalog);
+        if (!alreadyZoneResolved)
+        {
+            snapshot = JoinZoneSnapshotResolver.Resolve(snapshot, _worldCatalog);
+        }
         var observedServer = snapshot.DetectedServer
                              ?? snapshot.CurrentPlayer?.Server;
         var serverTransition = observedServer is { } detectedServer
@@ -2714,11 +2880,13 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _repairCostSnapshot = _repairCostService.Apply(snapshot);
         if (AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
         {
+            var previousMarketVersion = _estimatedMarketValueService.Version;
             _estimatedMarketValueService.Apply(
                 snapshot,
                 _itemCatalog,
                 ActiveDataServer);
-            if (_itemSearchCatalogApplied || IsFixtureMode)
+            if ((_itemSearchCatalogApplied || IsFixtureMode)
+                && _estimatedMarketValueService.Version != previousMarketVersion)
             {
                 RefreshItemSearchStates();
             }
@@ -2801,8 +2969,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     private static IImage LoadImage(string uri)
     {
-        using var stream = AssetLoader.Open(new Uri(uri));
-        return new Bitmap(stream);
+        return LinuxAssetBitmapCache.GetOrLoad(uri, decodeWidth: 64);
     }
 
     private static IReadOnlyDictionary<string, IImage> CreateNavigationIcons()
@@ -2834,32 +3001,17 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     private static IImage LoadTintedImage(string uri, string color)
     {
-        using var source = AssetLoader.Open(new Uri(uri));
-        using var bitmap = SKBitmap.Decode(source);
-        var tint = SKColor.Parse(color);
-        for (var y = 0; y < bitmap.Height; y++)
-        {
-            for (var x = 0; x < bitmap.Width; x++)
-            {
-                var pixel = bitmap.GetPixel(x, y);
-                bitmap.SetPixel(
-                    x,
-                    y,
-                    new SKColor(tint.Red, tint.Green, tint.Blue, pixel.Alpha));
-            }
-        }
-
-        using var image = SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-        using var stream = new MemoryStream(data.ToArray());
-        return new Bitmap(stream);
+        return LinuxAssetBitmapCache.GetOrLoadTinted(uri, color, targetSize: 44);
     }
+
+    private static readonly IBrush DetectedStatusBrush =
+        new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#35DB6C"));
+    private static readonly IBrush PendingStatusBrush =
+        new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse("#F2B83B"));
 
     private static IBrush StatusBrush(bool isDetected)
     {
-        return isDetected
-            ? new SolidColorBrush(Color.Parse("#35DB6C"))
-            : new SolidColorBrush(Color.Parse("#F2B83B"));
+        return isDetected ? DetectedStatusBrush : PendingStatusBrush;
     }
 
     private string GetServerDisplayName(AlbionServerLocation server)
@@ -2978,7 +3130,11 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(GatheringResourceValuePerHour));
         OnPropertyChanged(nameof(GatheringDataStatus));
         OnPropertyChanged(nameof(IsGatheringFilterEnabled));
-        RefreshGatheringChart();
+        if (IsFixtureMode)
+        {
+            RefreshGatheringChart();
+        }
+
         RaiseGatheringCommandState();
     }
 
@@ -3794,12 +3950,20 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         return _dashboardMobCatalogLoadTask ??= LoadDashboardMobCatalogCoreAsync(cancellationToken);
     }
 
+    private bool _lossExplorerActivated;
+
     internal void OnMainTabActivated(int index)
     {
         _activeMainTabIndex = index;
-        DashboardPanel.IsHostTabActive = index == 0;
+        DashboardPanel.IsHostTabActive = index == 0 || IsFixtureMode;
+        DungeonsPanel.IsHostVisible = index == 3 || IsFixtureMode;
         DamageMeterPanel.IsHostVisible = index == 4 || _isDamageMeterWindowOpen || IsFixtureMode;
+        TradePanel.IsHostVisible = index == 5 || IsFixtureMode;
+        GatheringPanel.IsHostVisible = index == 6 || IsFixtureMode;
         PartyPanel.IsHostVisible = index == 8 || IsFixtureMode;
+        GuildPanel.IsHostVisible = index == 9 || IsFixtureMode;
+        StorageHistoryPanel.IsHostVisible = index == 10 || IsFixtureMode;
+        MapHistoryPanel.IsHostVisible = index == 11 || IsFixtureMode;
         if (index == 0 && DashboardPanel.SelectedTabIndex == 4)
         {
             _ = EnsureDashboardMobCatalogLoadedAsync(_cancellationTokenSource.Token);
@@ -3821,6 +3985,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
         else if (index == 7)
         {
+            _lossExplorerActivated = true;
             EnsureCraftingCatalogApplied();
             _ = EnsureItemsMetadataLoadedAsync(_cancellationTokenSource.Token);
         }
@@ -3850,15 +4015,39 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         if (index == 0)
         {
-            DashboardPanel.IsHostTabActive = false;
+            DashboardPanel.IsHostTabActive = IsFixtureMode;
+        }
+        else if (index == 3)
+        {
+            DungeonsPanel.IsHostVisible = IsFixtureMode;
         }
         else if (index == 4)
         {
             DamageMeterPanel.IsHostVisible = _isDamageMeterWindowOpen || IsFixtureMode;
         }
+        else if (index == 5)
+        {
+            TradePanel.IsHostVisible = IsFixtureMode;
+        }
+        else if (index == 6)
+        {
+            GatheringPanel.IsHostVisible = IsFixtureMode;
+        }
         else if (index == 8)
         {
             PartyPanel.IsHostVisible = IsFixtureMode;
+        }
+        else if (index == 9)
+        {
+            GuildPanel.IsHostVisible = IsFixtureMode;
+        }
+        else if (index == 10)
+        {
+            StorageHistoryPanel.IsHostVisible = IsFixtureMode;
+        }
+        else if (index == 11)
+        {
+            MapHistoryPanel.IsHostVisible = IsFixtureMode;
         }
 
         if (IsFixtureMode)
@@ -3869,6 +4058,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         if (index == 0 && _dashboardMobCatalogLoaded)
         {
             ReleaseDashboardMobCatalogForMemory();
+            _pendingHeavyMemoryCompaction = true;
         }
         else if (index == 1 && _itemSearchCatalogApplied)
         {
@@ -3876,6 +4066,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             ItemSearchPanel.ReleaseCatalogForMemory();
             ReleaseItemsMetadataIfUnused();
             _itemImageService.TrimInMemoryCache(maxRetained: 24);
+            _pendingHeavyMemoryCompaction = true;
         }
         else if (index == 7 && _craftingCatalogApplied)
         {
@@ -3883,6 +4074,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             CraftingPanel.ReleaseCatalogForMemory();
             ReleaseItemsMetadataIfUnused();
             _itemImageService.TrimInMemoryCache(maxRetained: 24);
+            _pendingHeavyMemoryCompaction = true;
         }
         else
         {
@@ -4097,12 +4289,33 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     itemResult.GameFolder);
             }
 
-            var worldResult = await _worldCatalogService.PrepareAsync(
+            var effectiveGameFolder = itemResult.GameFolder ?? gameFolder;
+            var worldTask = _worldCatalogService.PrepareAsync(
                     _worldCatalogOverride,
-                    itemResult.GameFolder ?? gameFolder,
+                    effectiveGameFolder,
                     new ScaledProgress(progress, 45, 18),
-                    cancellationToken)
-                .ConfigureAwait(false);
+                    cancellationToken);
+            var combatTask = _combatMetadataService.PrepareAsync(
+                    _mobCatalogOverride,
+                    _spellCatalogOverride,
+                    effectiveGameFolder,
+                    new ScaledProgress(progress, 63, 17),
+                    cancellationToken,
+                    loadDashboardMobCatalog: false);
+            var mistsTask = _mistsCatalogService.PrepareAsync(
+                    _mistsCatalogOverride,
+                    effectiveGameFolder,
+                    new ScaledProgress(progress, 80, 10),
+                    cancellationToken);
+            var craftingTask = _craftingMetadataService.PrepareAsync(
+                    _craftingModifiersCatalogOverride,
+                    _hideoutPowerLevelsCatalogOverride,
+                    effectiveGameFolder,
+                    new ScaledProgress(progress, 88, 6),
+                    cancellationToken);
+
+            await Task.WhenAll(worldTask, combatTask, mistsTask, craftingTask).ConfigureAwait(false);
+            var worldResult = await worldTask.ConfigureAwait(false);
             if (worldResult.State is LinuxWorldCatalogState.Missing
                 or LinuxWorldCatalogState.Faulted)
             {
@@ -4121,30 +4334,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                     itemResult.GameFolder ?? worldResult.GameFolder);
             }
 
-            var combatResult =
-                await _combatMetadataService.PrepareAsync(
-                        _mobCatalogOverride,
-                        _spellCatalogOverride,
-                        itemResult.GameFolder ?? gameFolder,
-                        new ScaledProgress(progress, 63, 17),
-                        cancellationToken,
-                        loadDashboardMobCatalog: false)
-                    .ConfigureAwait(false);
-
-            var mistsResult = await _mistsCatalogService.PrepareAsync(
-                    _mistsCatalogOverride,
-                    itemResult.GameFolder ?? gameFolder,
-                    new ScaledProgress(progress, 80, 10),
-                    cancellationToken)
-                .ConfigureAwait(false);
-            var craftingResult =
-                await _craftingMetadataService.PrepareAsync(
-                        _craftingModifiersCatalogOverride,
-                        _hideoutPowerLevelsCatalogOverride,
-                        itemResult.GameFolder ?? gameFolder,
-                        new ScaledProgress(progress, 88, 6),
-                        cancellationToken)
-                    .ConfigureAwait(false);
+            var combatResult = await combatTask.ConfigureAwait(false);
+            var mistsResult = await mistsTask.ConfigureAwait(false);
+            var craftingResult = await craftingTask.ConfigureAwait(false);
             var resolvedGameFolder =
                 itemResult.GameFolder
                 ?? worldResult.GameFolder

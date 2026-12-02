@@ -47,7 +47,7 @@ public static class DashboardSessionProjection
         var index = new DashboardValueIndex(Local);
         var historical = host.HistoricalEntries();
         foreach (var file in host.Files)
-            foreach (var entry in file.Entries) index.Add(entry, historical.Contains(entry));
+            foreach (var entry in file.Entries) index.AddForUnit(entry, range.Unit, historical.Contains(entry));
         var aggregateBuckets = current.Concat(previous).Distinct().ToArray();
         var totals = index.Aggregate(aggregateBuckets, range.Unit, host.SelectedSessionId, content);
         var factionTotals = index.Aggregate(aggregateBuckets, range.Unit, host.SelectedSessionId, content, faction);

@@ -13,6 +13,7 @@ internal sealed class TrackingGatheringLocationAccumulator
     private string _changeMap;
     private readonly List<string> _joins = [];
     private bool _lost;
+    private TrackingGatheringLocation _cachedSnapshot;
 
     public void Add(ResponsePacket packet)
     {
@@ -23,7 +24,9 @@ internal sealed class TrackingGatheringLocationAccumulator
             _index = dynamic ? null : raw;
             _changeMap = dynamic ? raw : null;
             _instance = packet.Parameters.GetValueOrDefault((byte) 2)?.ToString();
-            _joins.Clear(); _lost = false;
+            _joins.Clear();
+            _lost = false;
+            _cachedSnapshot = null;
         }
         else if ((OperationCodes) packet.OperationCode == OperationCodes.Join)
         {
@@ -33,9 +36,11 @@ internal sealed class TrackingGatheringLocationAccumulator
                 _index = raw;
                 _joins.Add(raw);
                 if (_joins.Count > MaximumJoins) { _joins.RemoveAt(0); _lost = true; }
+                _cachedSnapshot = null;
             }
         }
     }
 
-    public TrackingGatheringLocation Snapshot() => new(_index, _instance, _changeMap, _joins.ToArray(), _lost);
+    public TrackingGatheringLocation Snapshot() =>
+        _cachedSnapshot ??= new(_index, _instance, _changeMap, _joins.ToArray(), _lost);
 }

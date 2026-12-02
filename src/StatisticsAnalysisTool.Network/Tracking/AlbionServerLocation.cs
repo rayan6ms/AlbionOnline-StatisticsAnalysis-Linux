@@ -10,6 +10,28 @@ public enum AlbionServerLocation
 
 public static class AlbionServerLocationResolver
 {
+    public static AlbionServerLocation FromIPv4Bytes(ReadOnlySpan<byte> ipv4)
+    {
+        if (ipv4.Length < 4)
+        {
+            return AlbionServerLocation.Unknown;
+        }
+
+        if (ipv4[0] == 5 && ipv4[1] == 188 && ipv4[2] == 125)
+        {
+            return AlbionServerLocation.America;
+        }
+
+        if (ipv4[0] == 5 && ipv4[1] == 45 && ipv4[2] == 187)
+        {
+            return AlbionServerLocation.Asia;
+        }
+
+        return ipv4[0] == 193 && ipv4[1] == 169 && ipv4[2] == 238
+            ? AlbionServerLocation.Europe
+            : AlbionServerLocation.Unknown;
+    }
+
     public static AlbionServerLocation FromSourceIp(string sourceIp)
     {
         if (string.IsNullOrWhiteSpace(sourceIp))

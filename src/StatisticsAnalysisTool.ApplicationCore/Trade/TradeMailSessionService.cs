@@ -258,6 +258,11 @@ public sealed class TradeMailSessionService
 
         if (mailEvent.Kind == TrackingTradeMailEventKind.Metadata)
         {
+            if (_metadata.Count >= 2048 && !_metadata.ContainsKey(mailEvent.MailId))
+            {
+                _metadata.Clear();
+            }
+
             _metadata[mailEvent.MailId] = mailEvent;
             return;
         }

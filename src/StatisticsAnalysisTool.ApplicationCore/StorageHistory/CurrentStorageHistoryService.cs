@@ -222,11 +222,12 @@ public sealed class CurrentStorageHistoryService
     }
 
     private readonly List<CurrentVaultState> _vaults = [];
-    private readonly List<CurrentDiscoveredVaultItem> _discoveredItems = [];
+    private readonly Dictionary<long, CurrentDiscoveredVaultItem> _discoveredItems = [];
     private readonly List<StoredContainerRecord> _internalContainers = [];
     private ActiveInternalVault? _currentVault;
 
     public IReadOnlyList<CurrentVaultState> Vaults => _vaults;
+    public long PersistenceRevision { get; private set; }
 
     public void SetOrAddCurrentVault(
         CurrentVaultInfoEvent? info,
@@ -282,12 +283,7 @@ public sealed class CurrentStorageHistoryService
     public void AddDiscoveredItem(CurrentDiscoveredVaultItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (_discoveredItems.Exists(x => x.ObjectId == item.ObjectId))
-        {
-            return;
-        }
-
-        _discoveredItems.Add(item);
+        _discoveredItems.TryAdd(item.ObjectId, item);
     }
 
     public void AddContainer(
@@ -334,6 +330,7 @@ public sealed class CurrentStorageHistoryService
         var containerGuids = vault.Containers.Select(c => c.Guid).ToHashSet();
         _internalContainers.RemoveAll(x => containerGuids.Contains(x.PrivateContainerGuid));
         _vaults.RemoveAt(existingIndex);
+        PersistenceRevision++;
         return true;
     }
 
@@ -441,16 +438,16 @@ public sealed class CurrentStorageHistoryService
             return entries;
         }
 
-        var needle = searchText.ToLowerInvariant();
+        var needle = searchText;
         return entries
             .Where(x =>
                 (!string.IsNullOrEmpty(x.Location)
-                 && x.Location.ToLowerInvariant().Contains(needle, StringComparison.Ordinal))
-                || $"t{x.ItemTier}.{x.ItemLevel}".Contains(needle, StringComparison.Ordinal)
+                 && x.Location.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                || $"t{x.ItemTier}.{x.ItemLevel}".Contains(needle, StringComparison.OrdinalIgnoreCase)
                 || (!string.IsNullOrEmpty(x.MainLocation)
-                    && x.MainLocation.ToLowerInvariant().Contains(needle, StringComparison.Ordinal))
+                    && x.MainLocation.Contains(needle, StringComparison.OrdinalIgnoreCase))
                 || (!string.IsNullOrEmpty(x.ItemLocalizedName)
-                    && x.ItemLocalizedName.ToLowerInvariant().Contains(needle, StringComparison.Ordinal)))
+                    && x.ItemLocalizedName.Contains(needle, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
     }
 
@@ -487,6 +484,8 @@ public sealed class CurrentStorageHistoryService
                             .ToArray()))
                     .ToArray()));
         }
+
+        PersistenceRevision++;
     }
 
     public List<CurrentVaultDto> ToDtos()
@@ -527,11 +526,29 @@ public sealed class CurrentStorageHistoryService
             return 0d;
         }
 
+        var map = new Dictionary<long, CurrentDiscoveredVaultItem>(discoveredItems.Count);
+        foreach (var item in discoveredItems)
+        {
+            map.TryAdd(item.ObjectId, item);
+        }
+
+        return ComputeContainerRepairCosts(slotItemIds, map, resolveItemMetadata);
+    }
+
+    internal static double ComputeContainerRepairCosts(
+        IReadOnlyList<long> slotItemIds,
+        IReadOnlyDictionary<long, CurrentDiscoveredVaultItem> discoveredItems,
+        Func<int, CurrentVaultItemMetadata?>? resolveItemMetadata)
+    {
+        if (resolveItemMetadata is null)
+        {
+            return 0d;
+        }
+
         var totalCosts = 0d;
         foreach (var slotItemId in slotItemIds)
         {
-            var discovered = discoveredItems.FirstOrDefault(x => x.ObjectId == slotItemId);
-            if (discovered is null)
+            if (!discoveredItems.TryGetValue(slotItemId, out var discovered))
             {
                 continue;
             }
@@ -612,6 +629,7 @@ public sealed class CurrentStorageHistoryService
                 {
                     Containers = containers
                 };
+                PersistenceRevision++;
             }
 
             return;
@@ -644,6 +662,7 @@ public sealed class CurrentStorageHistoryService
         }
 
         _vaults.Insert(insertIndex, newVault);
+        PersistenceRevision++;
     }
 
     private List<CurrentVaultContainerState> BuildContainersForCurrentVault(string bankLabel)
@@ -701,9 +720,8 @@ public sealed class CurrentStorageHistoryService
                 repairCosts = matched.RepairCosts;
                 foreach (var slotItemId in matched.SlotItemIds)
                 {
-                    var discovered = _discoveredItems.FirstOrDefault(x =>
-                        x.ObjectId == slotItemId);
-                    if (discovered is null || discovered.ItemIndex == 0)
+                    if (!_discoveredItems.TryGetValue(slotItemId, out var discovered)
+                        || discovered.ItemIndex == 0)
                     {
                         items.Add(new CurrentContainerItemDto { ItemIndex = 0, Quantity = 0 });
                     }

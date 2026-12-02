@@ -56,6 +56,13 @@ public static class CurrentLossExplorerHistoryController
     {
         ArgumentNullException.ThrowIfNull(cache);
         var tz = localTimeZone ?? TimeZoneInfo.Local;
+        if (events is null || events.Count == 0)
+        {
+            NormalizeHistory(cache, utcNow, tz);
+            RebuildAverageItems(cache);
+            return;
+        }
+
         var itemsByKey = cache.DailyItems.ToDictionary(
             x => CreateDailyItemKey(x.Day, x.ItemUniqueName, x.QualityLevel),
             StringComparer.Ordinal);
@@ -66,7 +73,7 @@ public static class CurrentLossExplorerHistoryController
             .ToDictionary(x => x.EventId);
         var earliestRetainedDay = GetEarliestRetainedDay(utcNow, tz);
 
-        foreach (var lossEvent in events ?? [])
+        foreach (var lossEvent in events)
         {
             var eventDay = ToLocalDay(lossEvent.TimeStampUtc, tz);
             if (eventDay < earliestRetainedDay)

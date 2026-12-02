@@ -57,10 +57,10 @@ internal sealed class AlbionLossExplorerHttpDataSource : ICurrentLossExplorerDat
         }
 
         var url = CurrentLossExplorerApiParser.BuildEventsPageUrl(gameInfoBaseUrl, limit, offset);
-        using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return CurrentLossExplorerApiParser.ParseEventsJson(json);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await CurrentLossExplorerApiParser.ParseEventsJsonAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<CurrentLossExplorerMarketPrice>?> GetPricesAsync(
@@ -79,10 +79,18 @@ internal sealed class AlbionLossExplorerHttpDataSource : ICurrentLossExplorerDat
         }
 
         var url = CurrentLossExplorerApiParser.BuildPricesUrl(dataApiBaseUrl, itemUniqueNames);
-        using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParsePricesJson(json);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await ParsePricesJsonAsync(stream, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<IReadOnlyList<CurrentLossExplorerMarketPrice>> ParsePricesJsonAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return ParsePricesDocument(document);
     }
 
     internal static IReadOnlyList<CurrentLossExplorerMarketPrice> ParsePricesJson(string? json)
@@ -93,6 +101,11 @@ internal sealed class AlbionLossExplorerHttpDataSource : ICurrentLossExplorerDat
         }
 
         using var document = JsonDocument.Parse(json);
+        return ParsePricesDocument(document);
+    }
+
+    private static IReadOnlyList<CurrentLossExplorerMarketPrice> ParsePricesDocument(JsonDocument document)
+    {
         if (document.RootElement.ValueKind != JsonValueKind.Array)
         {
             return [];

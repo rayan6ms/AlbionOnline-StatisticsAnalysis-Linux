@@ -101,27 +101,45 @@ public sealed class DashboardRepairCostService
         }
 
         var currentLocal = TimeZoneInfo.ConvertTime(now, _timeZone).DateTime;
-        var matching = _repository.Snapshot()
-            .Where(x => x.CharacterGuid == characterGuid
-                        && x.Server == player.Server
-                        && x.ValueType == DashboardStatisticValueType.RepairCosts)
-            .Select(x => new
+        var today = currentLocal.Date;
+        var cutoff7 = currentLocal.AddDays(-7);
+        var cutoff30 = currentLocal.AddDays(-30);
+        double sumToday = 0;
+        double sum7 = 0;
+        double sum30 = 0;
+
+        var records = _repository.Snapshot();
+        for (var i = 0; i < records.Count; i++)
+        {
+            var record = records[i];
+            if (record.CharacterGuid != characterGuid
+                || record.Server != player.Server
+                || record.ValueType != DashboardStatisticValueType.RepairCosts)
             {
-                Date = TimeZoneInfo.ConvertTime(x.ObservedAt, _timeZone).Date,
-                x.Value
-            })
-            .ToArray();
+                continue;
+            }
+
+            var date = TimeZoneInfo.ConvertTime(record.ObservedAt, _timeZone).Date;
+            if (date == today)
+            {
+                sumToday += record.Value;
+            }
+
+            if (date > cutoff7)
+            {
+                sum7 += record.Value;
+            }
+
+            if (date > cutoff30)
+            {
+                sum30 += record.Value;
+            }
+        }
 
         return new DashboardRepairCostSnapshot(
-            ToWindowsIntegerValue(matching
-                .Where(x => x.Date == currentLocal.Date)
-                .Sum(x => x.Value)),
-            ToWindowsIntegerValue(matching
-                .Where(x => x.Date > currentLocal.AddDays(-7))
-                .Sum(x => x.Value)),
-            ToWindowsIntegerValue(matching
-                .Where(x => x.Date > currentLocal.AddDays(-30))
-                .Sum(x => x.Value)));
+            ToWindowsIntegerValue(sumToday),
+            ToWindowsIntegerValue(sum7),
+            ToWindowsIntegerValue(sum30));
     }
 
     private static long ToWindowsIntegerValue(double value)

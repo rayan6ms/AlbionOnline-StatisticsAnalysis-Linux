@@ -96,14 +96,23 @@ internal sealed class PcapPhotonProbe(
         Console.WriteLine("Capturing. Press Ctrl+C to stop.");
         statusChanged?.Invoke(TrackingSessionStatus.Capturing, $"Capturing on {opened} device(s).");
 
+        var idleDelayMs = 10;
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
-                var dispatched = dispatcher.Dispatch(50);
+                var dispatched = dispatcher.Dispatch(256);
                 if (dispatched <= 0)
                 {
-                    await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+                    await Task.Delay(idleDelayMs, cancellationToken).ConfigureAwait(false);
+                    if (idleDelayMs < 100)
+                    {
+                        idleDelayMs = Math.Min(100, idleDelayMs + 15);
+                    }
+                }
+                else
+                {
+                    idleDelayMs = 10;
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -159,38 +168,50 @@ internal sealed class PcapPhotonProbe(
         _stats.AddPacket();
 
         ReadOnlySpan<byte> payload;
-        string? sourceIp;
-        if (!TryGetUdpPayload(pcap.DataLink, packet.Data, out payload, out sourceIp))
+        AlbionServerLocation server;
+        byte[]? rentedReassembled = null;
+        if (!TryGetUdpPayload(pcap.DataLink, packet.Data, out payload, out server))
         {
-            if (!TryReassembleFragmentedIPv4UdpPayload(pcap.DataLink, packet.Data, out var reassembledUdp, out sourceIp))
+            if (!TryReassembleFragmentedIPv4UdpPayload(pcap.DataLink, packet.Data, out rentedReassembled, out var reassembledLength, out server)
+                || rentedReassembled is null)
             {
                 return;
             }
 
-            if (!TryGetUdpPayloadFromDatagram(reassembledUdp, out payload))
+            if (!TryGetUdpPayloadFromDatagram(rentedReassembled.AsSpan(0, reassembledLength), out payload))
             {
+                System.Buffers.ArrayPool<byte>.Shared.Return(rentedReassembled);
                 return;
             }
-        }
-
-        _stats.AddUdpPacket();
-        _stats.AddPhotonCandidate();
-        var server = AlbionServerLocationResolver.FromSourceIp(sourceIp ?? string.Empty);
-        if (server != AlbionServerLocation.Unknown)
-        {
-            serverDetected?.Invoke(server);
         }
 
         try
         {
-            var timestamp = DateTime.SpecifyKind(packet.Timestamp, DateTimeKind.Utc);
-            packetObserved?.Invoke(new DateTimeOffset(timestamp));
-            receiver.ReceivePacket(payload);
+            _stats.AddUdpPacket();
+            _stats.AddPhotonCandidate();
+            if (server != AlbionServerLocation.Unknown)
+            {
+                serverDetected?.Invoke(server);
+            }
+
+            try
+            {
+                var timestamp = DateTime.SpecifyKind(packet.Timestamp, DateTimeKind.Utc);
+                packetObserved?.Invoke(new DateTimeOffset(timestamp));
+                receiver.ReceivePacket(payload);
+            }
+            catch (Exception ex)
+            {
+                _stats.AddParserError();
+                Console.Error.WriteLine($"parser failed: {ex.Message}");
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            _stats.AddParserError();
-            Console.Error.WriteLine($"parser failed: {ex.Message}");
+            if (rentedReassembled is not null)
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(rentedReassembled);
+            }
         }
     }
 
@@ -198,30 +219,30 @@ internal sealed class PcapPhotonProbe(
         PcapDataLink dataLink,
         ReadOnlySpan<byte> frame,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         return dataLink switch
         {
-            PcapDataLink.DLT_EN10MB => TryGetEthernetUdpPayload(frame, out payload, out sourceIp),
-            PcapDataLink.DLT_RAW => TryGetRawIpUdpPayload(frame, out payload, out sourceIp),
-            PcapDataLink.DLT_LINUX_SLL => TryGetLinuxCookedV1UdpPayload(frame, out payload, out sourceIp),
-            PcapDataLink.DLT_LINUX_SLL2 => TryGetLinuxCookedV2UdpPayload(frame, out payload, out sourceIp),
-            _ => TryGetUdpPayload(frame, out payload, out sourceIp)
+            PcapDataLink.DLT_EN10MB => TryGetEthernetUdpPayload(frame, out payload, out server),
+            PcapDataLink.DLT_RAW => TryGetRawIpUdpPayload(frame, out payload, out server),
+            PcapDataLink.DLT_LINUX_SLL => TryGetLinuxCookedV1UdpPayload(frame, out payload, out server),
+            PcapDataLink.DLT_LINUX_SLL2 => TryGetLinuxCookedV2UdpPayload(frame, out payload, out server),
+            _ => TryGetUdpPayload(frame, out payload, out server)
         };
     }
 
     private static bool TryGetUdpPayload(
         ReadOnlySpan<byte> frame,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
-        if (TryGetRawIpUdpPayload(frame, out payload, out sourceIp)
-            || TryGetEthernetUdpPayload(frame, out payload, out sourceIp)
-            || TryGetLinuxCookedV1UdpPayload(frame, out payload, out sourceIp)
-            || TryGetLinuxCookedV2UdpPayload(frame, out payload, out sourceIp))
+        if (TryGetRawIpUdpPayload(frame, out payload, out server)
+            || TryGetEthernetUdpPayload(frame, out payload, out server)
+            || TryGetLinuxCookedV1UdpPayload(frame, out payload, out server)
+            || TryGetLinuxCookedV2UdpPayload(frame, out payload, out server))
         {
             return true;
         }
@@ -232,10 +253,10 @@ internal sealed class PcapPhotonProbe(
     private static bool TryGetRawIpUdpPayload(
         ReadOnlySpan<byte> frame,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
         if (frame.Length == 0)
         {
@@ -244,8 +265,8 @@ internal sealed class PcapPhotonProbe(
 
         return (frame[0] >> 4) switch
         {
-            4 => TryGetIPv4UdpPayload(frame, out payload, out sourceIp),
-            6 => TryGetIPv6UdpPayload(frame, out payload, out sourceIp),
+            4 => TryGetIPv4UdpPayload(frame, out payload, out server),
+            6 => TryGetIPv6UdpPayload(frame, out payload, out server),
             _ => false
         };
     }
@@ -253,10 +274,10 @@ internal sealed class PcapPhotonProbe(
     private static bool TryGetEthernetUdpPayload(
         ReadOnlySpan<byte> frame,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
         if (frame.Length < 14)
         {
@@ -279,8 +300,8 @@ internal sealed class PcapPhotonProbe(
 
         return etherType switch
         {
-            0x0800 => TryGetIPv4UdpPayload(frame[layer3Offset..], out payload, out sourceIp),
-            0x86DD => TryGetIPv6UdpPayload(frame[layer3Offset..], out payload, out sourceIp),
+            0x0800 => TryGetIPv4UdpPayload(frame[layer3Offset..], out payload, out server),
+            0x86DD => TryGetIPv6UdpPayload(frame[layer3Offset..], out payload, out server),
             _ => false
         };
     }
@@ -288,10 +309,10 @@ internal sealed class PcapPhotonProbe(
     private static bool TryGetLinuxCookedV1UdpPayload(
         ReadOnlySpan<byte> frame,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
         if (frame.Length < 16)
         {
@@ -301,8 +322,8 @@ internal sealed class PcapPhotonProbe(
         var protocol = BinaryPrimitives.ReadUInt16BigEndian(frame[14..16]);
         return protocol switch
         {
-            0x0800 => TryGetIPv4UdpPayload(frame[16..], out payload, out sourceIp),
-            0x86DD => TryGetIPv6UdpPayload(frame[16..], out payload, out sourceIp),
+            0x0800 => TryGetIPv4UdpPayload(frame[16..], out payload, out server),
+            0x86DD => TryGetIPv6UdpPayload(frame[16..], out payload, out server),
             _ => false
         };
     }
@@ -310,10 +331,10 @@ internal sealed class PcapPhotonProbe(
     private static bool TryGetLinuxCookedV2UdpPayload(
         ReadOnlySpan<byte> frame,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
         if (frame.Length < 20)
         {
@@ -323,8 +344,8 @@ internal sealed class PcapPhotonProbe(
         var protocol = BinaryPrimitives.ReadUInt16BigEndian(frame[0..2]);
         return protocol switch
         {
-            0x0800 => TryGetIPv4UdpPayload(frame[20..], out payload, out sourceIp),
-            0x86DD => TryGetIPv6UdpPayload(frame[20..], out payload, out sourceIp),
+            0x0800 => TryGetIPv4UdpPayload(frame[20..], out payload, out server),
+            0x86DD => TryGetIPv6UdpPayload(frame[20..], out payload, out server),
             _ => false
         };
     }
@@ -332,10 +353,10 @@ internal sealed class PcapPhotonProbe(
     private static bool TryGetIPv4UdpPayload(
         ReadOnlySpan<byte> packet,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
         if (packet.Length < 20 || packet[0] >> 4 != 4)
         {
@@ -359,17 +380,17 @@ internal sealed class PcapPhotonProbe(
             return false;
         }
 
-        sourceIp = new IPAddress(packet.Slice(12, 4)).ToString();
+        server = AlbionServerLocationResolver.FromIPv4Bytes(packet.Slice(12, 4));
         return true;
     }
 
     private static bool TryGetIPv6UdpPayload(
         ReadOnlySpan<byte> packet,
         out ReadOnlySpan<byte> payload,
-        out string? sourceIp)
+        out AlbionServerLocation server)
     {
         payload = default;
-        sourceIp = null;
+        server = AlbionServerLocation.Unknown;
 
         if (packet.Length < 40 || packet[0] >> 4 != 6)
         {
@@ -401,18 +422,19 @@ internal sealed class PcapPhotonProbe(
             return false;
         }
 
-        sourceIp = new IPAddress(packet.Slice(8, 16)).ToString();
         return true;
     }
 
     private bool TryReassembleFragmentedIPv4UdpPayload(
         PcapDataLink dataLink,
         ReadOnlySpan<byte> frame,
-        out byte[] reassembledUdp,
-        out string? sourceIp)
+        out byte[]? reassembledUdp,
+        out int reassembledLength,
+        out AlbionServerLocation server)
     {
-        reassembledUdp = [];
-        sourceIp = null;
+        reassembledUdp = null;
+        reassembledLength = 0;
+        server = AlbionServerLocation.Unknown;
 
         if (!TryExtractIPv4Layer(dataLink, frame, out var ipPacket)
             || ipPacket.Length < 20
@@ -471,7 +493,10 @@ internal sealed class PcapPhotonProbe(
                 {
                     foreach (var k in expired)
                     {
-                        _ipv4Fragments.Remove(k);
+                        if (_ipv4Fragments.Remove(k, out var expiredBuffer))
+                        {
+                            expiredBuffer.Dispose();
+                        }
                     }
                 }
             }
@@ -480,8 +505,21 @@ internal sealed class PcapPhotonProbe(
             {
                 if (_ipv4Fragments.Count >= MaxPendingIPv4Fragments)
                 {
-                    var oldestKey = _ipv4Fragments.MinBy(x => x.Value.LastSeenUtc).Key;
-                    _ipv4Fragments.Remove(oldestKey);
+                    IPv4FragmentKey oldestKey = default;
+                    DateTime oldestTime = DateTime.MaxValue;
+                    foreach (var kvp in _ipv4Fragments)
+                    {
+                        if (kvp.Value.LastSeenUtc < oldestTime)
+                        {
+                            oldestTime = kvp.Value.LastSeenUtc;
+                            oldestKey = kvp.Key;
+                        }
+                    }
+
+                    if (_ipv4Fragments.Remove(oldestKey, out var evicted))
+                    {
+                        evicted.Dispose();
+                    }
                 }
 
                 buffer = new IPv4FragmentBuffer();
@@ -495,26 +533,20 @@ internal sealed class PcapPhotonProbe(
             }
 
             fragmentPayload.CopyTo(buffer.Payload.AsSpan(fragmentOffset));
-            var end = fragmentOffset + fragmentPayload.Length;
-            for (var i = fragmentOffset; i < end; i++)
-            {
-                if (!buffer.ReceivedBytes[i])
-                {
-                    buffer.ReceivedBytes[i] = true;
-                    buffer.ReceivedCount++;
-                }
-            }
+            buffer.MarkReceived(fragmentOffset, fragmentPayload.Length);
 
             if (buffer.TotalLength is not { } expectedLength || buffer.ReceivedCount < expectedLength)
             {
                 return false;
             }
 
-            reassembledUdp = buffer.Payload.AsSpan(0, expectedLength).ToArray();
+            reassembledUdp = buffer.DetachPayload();
+            reassembledLength = expectedLength;
             _ipv4Fragments.Remove(key);
+            buffer.Dispose();
         }
 
-        sourceIp = new IPAddress(ipPacket.Slice(12, 4)).ToString();
+        server = AlbionServerLocationResolver.FromIPv4Bytes(ipPacket.Slice(12, 4));
         return true;
     }
 
@@ -587,13 +619,59 @@ internal sealed class PcapPhotonProbe(
 
     private readonly record struct IPv4FragmentKey(uint SourceIp, uint DestinationIp, ushort Identification, byte Protocol);
 
-    private sealed class IPv4FragmentBuffer
+    private sealed class IPv4FragmentBuffer : IDisposable
     {
-        public byte[] Payload { get; } = new byte[MaxIPv4PayloadLength];
-        public bool[] ReceivedBytes { get; } = new bool[MaxIPv4PayloadLength];
-        public int ReceivedCount { get; set; }
+        private const int BitsetLength = (MaxIPv4PayloadLength + 63) / 64;
+        private byte[]? _payload = System.Buffers.ArrayPool<byte>.Shared.Rent(MaxIPv4PayloadLength);
+        private ulong[]? _receivedBits = System.Buffers.ArrayPool<ulong>.Shared.Rent(BitsetLength);
+        private bool _payloadTransferred;
+
+        public IPv4FragmentBuffer()
+        {
+            Array.Clear(_receivedBits!, 0, BitsetLength);
+        }
+
+        public byte[] Payload => _payload!;
+        public int ReceivedCount { get; private set; }
         public int? TotalLength { get; set; }
         public DateTime LastSeenUtc { get; set; }
+
+        public void MarkReceived(int offset, int length)
+        {
+            var bits = _receivedBits!;
+            var end = offset + length;
+            for (var i = offset; i < end; i++)
+            {
+                var word = i >> 6;
+                var mask = 1UL << (i & 63);
+                if ((bits[word] & mask) == 0)
+                {
+                    bits[word] |= mask;
+                    ReceivedCount++;
+                }
+            }
+        }
+
+        public byte[] DetachPayload()
+        {
+            _payloadTransferred = true;
+            return _payload!;
+        }
+
+        public void Dispose()
+        {
+            if (!_payloadTransferred && _payload is not null)
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(_payload);
+            }
+
+            _payload = null;
+            if (_receivedBits is not null)
+            {
+                System.Buffers.ArrayPool<ulong>.Shared.Return(_receivedBits);
+                _receivedBits = null;
+            }
+        }
     }
 
     private static bool TryGetUdpPayloadFromDatagram(ReadOnlySpan<byte> datagram, out ReadOnlySpan<byte> payload)
@@ -642,50 +720,23 @@ internal sealed class PcapPhotonProbe(
 
     private sealed class ProbeStats
     {
-        private readonly object _sync = new();
         private long _packets;
         private long _udpPackets;
         private long _photonCandidates;
         private long _parserErrors;
 
-        public void AddPacket()
-        {
-            lock (_sync)
-            {
-                _packets++;
-            }
-        }
-
-        public void AddUdpPacket()
-        {
-            lock (_sync)
-            {
-                _udpPackets++;
-            }
-        }
-
-        public void AddPhotonCandidate()
-        {
-            lock (_sync)
-            {
-                _photonCandidates++;
-            }
-        }
-
-        public void AddParserError()
-        {
-            lock (_sync)
-            {
-                _parserErrors++;
-            }
-        }
+        public void AddPacket() => Interlocked.Increment(ref _packets);
+        public void AddUdpPacket() => Interlocked.Increment(ref _udpPackets);
+        public void AddPhotonCandidate() => Interlocked.Increment(ref _photonCandidates);
+        public void AddParserError() => Interlocked.Increment(ref _parserErrors);
 
         public TrackingCaptureSnapshot CreateSnapshot()
         {
-            lock (_sync)
-            {
-                return new TrackingCaptureSnapshot(_packets, _udpPackets, _photonCandidates, _parserErrors);
-            }
+            return new TrackingCaptureSnapshot(
+                Interlocked.Read(ref _packets),
+                Interlocked.Read(ref _udpPackets),
+                Interlocked.Read(ref _photonCandidates),
+                Interlocked.Read(ref _parserErrors));
         }
     }
 }

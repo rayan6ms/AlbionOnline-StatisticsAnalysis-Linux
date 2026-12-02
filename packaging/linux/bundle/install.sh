@@ -35,7 +35,11 @@ helper_source="$bundle_root/payload/capture/StatisticsAnalysisTool.LinuxProbe"
 unit_source="$bundle_root/systemd/$unit_name"
 desktop_entry_source="$bundle_root/applications/albion-statistics-analysis.desktop"
 icon_source="$bundle_root/icons/albion-statistics-analysis.png"
-system_libpcap="$(find_system_libpcap)"
+helper_needs_libpcap=false
+if [[ -f "$bundle_root/payload/capture/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
+  helper_needs_libpcap=true
+  system_libpcap="$(find_system_libpcap)"
+fi
 require_icu
 
 [[ -x "$desktop_source" ]] || die "Desktop apphost is missing or not executable."
@@ -109,12 +113,14 @@ run_root chmod 0755 \
   "$temporary_release/capture/StatisticsAnalysisTool.LinuxProbe" \
   "$temporary_release/management/rollback.sh" \
   "$temporary_release/management/uninstall.sh"
-run_root install -d -m 0755 \
-  "$temporary_release/capture/runtimes/linux-x64/lib/net7.0"
-run_root ln -s "$system_libpcap" "$temporary_release/capture/libpcap.so"
-run_root ln -s \
-  "$system_libpcap" \
-  "$temporary_release/capture/runtimes/linux-x64/lib/net7.0/libpcap.so"
+if [[ "$helper_needs_libpcap" == true ]]; then
+  run_root install -d -m 0755 \
+    "$temporary_release/capture/runtimes/linux-x64/lib/net7.0"
+  run_root ln -s "$system_libpcap" "$temporary_release/capture/libpcap.so"
+  run_root ln -s \
+    "$system_libpcap" \
+    "$temporary_release/capture/runtimes/linux-x64/lib/net7.0/libpcap.so"
+fi
 
 if [[ -z "$staging_root" ]]; then
   run_root chown -R root:root "$temporary_release"
