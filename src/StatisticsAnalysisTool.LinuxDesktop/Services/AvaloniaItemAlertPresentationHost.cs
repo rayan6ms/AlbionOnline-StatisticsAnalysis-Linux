@@ -29,13 +29,17 @@ internal sealed class AvaloniaItemAlertPresentationHost
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var loadTask = _resolveImage(notification.Item, cancellationToken);
+        var initialImage = loadTask.IsCompletedSuccessfully
+            ? loadTask.Result ?? _fallbackImage
+            : _fallbackImage;
         ItemAlertWindowViewModel? panel = null;
         void ShowCore()
         {
             panel = new ItemAlertWindowViewModel(
                 notification,
                 _translations,
-                _fallbackImage);
+                initialImage);
             var window = new ItemAlertWindow { DataContext = panel };
             window.Closed += (_, _) => _windows.Remove(window);
             _windows.Add(window);
@@ -51,28 +55,31 @@ internal sealed class AvaloniaItemAlertPresentationHost
             await Dispatcher.UIThread.InvokeAsync(ShowCore);
         }
 
-        if (panel is not null)
+        if (panel is not null && !loadTask.IsCompletedSuccessfully)
         {
-            _ = ResolveImageAsync(
-                notification.Item,
-                panel,
-                cancellationToken);
+            _ = AwaitImageAsync(loadTask, panel, cancellationToken);
         }
     }
 
-    private async Task ResolveImageAsync(
-        ItemCatalogEntry item,
+    private static async Task AwaitImageAsync(
+        Task<IImage?> loadTask,
         ItemAlertWindowViewModel panel,
         CancellationToken cancellationToken)
     {
         try
         {
-            var image = await _resolveImage(item, cancellationToken)
-                .ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !cancellationToken.IsCancellationRequested)
             {
-                await Dispatcher.UIThread.InvokeAsync(
-                    () => panel.SetItemImage(image));
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    panel.SetItemImage(image);
+                }
+                else
+                {
+                    await Dispatcher.UIThread.InvokeAsync(
+                        () => panel.SetItemImage(image));
+                }
             }
         }
         catch (OperationCanceledException) when (

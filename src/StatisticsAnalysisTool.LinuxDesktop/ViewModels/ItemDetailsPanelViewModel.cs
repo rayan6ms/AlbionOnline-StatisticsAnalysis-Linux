@@ -537,7 +537,29 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
     public void SelectItem(ItemCatalogEntry? entry, IImage? icon = null)
     {
         _selectedEntry = entry;
-        _icon = icon ?? _fallbackIcon;
+        Task<IImage?>? pendingIconTask = null;
+        if (icon is not null)
+        {
+            _icon = icon;
+        }
+        else if (entry is not null && _itemImageResolver is not null && !_cancellationToken.IsCancellationRequested)
+        {
+            var loadTask = _itemImageResolver(entry, _cancellationToken);
+            if (loadTask.IsCompletedSuccessfully)
+            {
+                _icon = loadTask.Result ?? _fallbackIcon;
+            }
+            else
+            {
+                _icon = _fallbackIcon;
+                pendingIconTask = loadTask;
+            }
+        }
+        else
+        {
+            _icon = _fallbackIcon;
+        }
+
         _rawPrices = [];
         _rawHistory = [];
         _canRefreshManually = entry is not null;
@@ -571,9 +593,9 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
         RefreshInformationTab();
         SyncMonitoringStateFromController();
 
-        if (entry is not null && icon is null && _itemImageResolver is not null)
+        if (entry is not null && pendingIconTask is not null)
         {
-            _ = LoadIconAsync(entry, _cancellationToken);
+            _ = AwaitIconAsync(entry, pendingIconTask, _cancellationToken);
         }
     }
 
@@ -1222,11 +1244,11 @@ internal sealed class ItemDetailsPanelViewModel : ViewModelBase
             TypeBadges: badges);
     }
 
-    private async Task LoadIconAsync(ItemCatalogEntry entry, CancellationToken cancellationToken)
+    private async Task AwaitIconAsync(ItemCatalogEntry entry, Task<IImage?> loadTask, CancellationToken cancellationToken)
     {
         try
         {
-            var image = await _itemImageResolver!(entry, cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !cancellationToken.IsCancellationRequested)
             {
                 await RunOnUiAsync(() =>

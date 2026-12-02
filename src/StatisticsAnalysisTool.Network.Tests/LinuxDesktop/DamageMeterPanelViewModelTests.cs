@@ -275,7 +275,89 @@ public class DamageMeterPanelViewModelTests
         }
     }
 
-    private static DamageMeterPanelViewModel CreatePanel(string directory)
+    [Test]
+    public async Task CachedItemIcons_ResolveSynchronouslyAcrossLiveMobAndSnapshotRows_WithoutBlinking()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var cachedIcon = new DrawingImage();
+            var pendingIcon = new DrawingImage();
+            var pendingTcs = new TaskCompletionSource<IImage?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var panel = CreatePanel(
+                directory,
+                itemImageResolver: (itemIndex, _) => itemIndex switch
+                {
+                    9_101 => Task.FromResult<IImage?>(cachedIcon),
+                    9_202 => pendingTcs.Task,
+                    9_303 => Task.FromResult<IImage?>(cachedIcon),
+                    _ => Task.FromResult<IImage?>(null)
+                },
+                itemIndexResolver: uniqueName => uniqueName switch
+                {
+                    "T6_MAIN_SWORD_FIXTURE" => 9_101,
+                    "T6_MAIN_HOLYSTAFF_FIXTURE" => 9_202,
+                    "T6_MAIN_MACE_FIXTURE" => 9_303,
+                    _ => null
+                });
+
+            var observedNullOnCachedRow = false;
+            panel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName is nameof(DamageMeterPanelViewModel.Rows)
+                    or nameof(DamageMeterPanelViewModel.LiveRows))
+                {
+                    var playerOne = panel.Rows.FirstOrDefault(x => x.Name == "PlayerOne");
+                    if (playerOne is not null && !ReferenceEquals(playerOne.ItemImage, cachedIcon))
+                    {
+                        observedNullOnCachedRow = true;
+                    }
+                }
+            };
+
+            panel.ApplyFixture("populated").Should().BeTrue();
+
+            // Live rows: cached icons are already populated synchronously (no blank frame)
+            panel.Rows.Single(x => x.Name == "PlayerOne").ItemImage.Should().BeSameAs(cachedIcon);
+            panel.Rows.Single(x => x.Name == "Tank").ItemImage.Should().BeSameAs(cachedIcon);
+            panel.LiveRows.Single(x => x.Name == "PlayerOne").ItemImage.Should().BeSameAs(cachedIcon);
+            // Pending async icon starts null until download completes
+            panel.Rows.Single(x => x.Name == "Healer").ItemImage.Should().BeNull();
+            // Mob rows: cached player icons also resolve synchronously
+            panel.MobRows.Should().NotBeEmpty();
+            panel.MobRows[0].Players.Single(x => x.Name == "PlayerOne").ItemImage.Should().BeSameAs(cachedIcon);
+            observedNullOnCachedRow.Should().BeFalse();
+
+            // Snapshot rows: switching to snapshots also resolves cached icons synchronously
+            panel.SelectedRootTabIndex = 1;
+            panel.Rows.Single(x => x.Name == "PlayerOne").ItemImage.Should().BeSameAs(cachedIcon);
+            observedNullOnCachedRow.Should().BeFalse();
+
+            // Switch back to live and complete pending icon download
+            panel.SelectedRootTabIndex = 0;
+            var healerRow = panel.Rows.Single(x => x.Name == "Healer");
+            healerRow.ItemImage.Should().BeNull();
+            pendingTcs.SetResult(pendingIcon);
+
+            var deadline = DateTime.UtcNow.AddSeconds(2);
+            while (!ReferenceEquals(healerRow.ItemImage, pendingIcon) && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+
+            healerRow.ItemImage.Should().BeSameAs(pendingIcon);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static DamageMeterPanelViewModel CreatePanel(
+        string directory,
+        Func<int, CancellationToken, Task<IImage?>>? itemImageResolver = null,
+        Func<string, int?>? itemIndexResolver = null)
     {
         var feature = new DamageMeterFeatureAdapter(
             new CompletedCommandClient(),
@@ -297,8 +379,8 @@ public class DamageMeterPanelViewModelTests
                 9_303 => "mace",
                 _ => null
             },
-            (_, _) => Task.FromResult<IImage?>(null),
-            _ => null,
+            itemImageResolver ?? ((_, _) => Task.FromResult<IImage?>(null)),
+            itemIndexResolver ?? (_ => null),
             CancellationToken.None,
             (_, _) => { });
     }

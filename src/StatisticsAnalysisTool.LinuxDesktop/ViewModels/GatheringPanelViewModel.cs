@@ -1001,10 +1001,9 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
 
         if (overview.BestResource is { } bestRes)
         {
-            BestResourceIcon = _fallbackIcon;
+            BestResourceIcon = ResolveItemIcon(bestRes.UniqueName, img => BestResourceIcon = img);
             BestResourceName = ResolveItemDisplayName(bestRes.UniqueName);
             BestResourceValueText = bestRes.TotalValue.ToString("N0", culture);
-            HydrateItemIcon(bestRes.UniqueName, img => BestResourceIcon = img);
         }
         else
         {
@@ -1015,14 +1014,13 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
 
         if (overview.MostGatheredResourceDetails is { } mostRes)
         {
-            MostGatheredIcon = _fallbackIcon;
+            MostGatheredIcon = ResolveItemIcon(mostRes.UniqueName, img => MostGatheredIcon = img);
             MostGatheredTierLevel = ResolveItemTierLevel(mostRes.UniqueName);
             MostGatheredName = ResolveItemDisplayName(mostRes.UniqueName);
             MostGatheredTimesText = mostRes.TimesGathered.ToString("N0", culture);
             MostGatheredAmountText = mostRes.TotalAmount.ToString("N0", culture);
             MostGatheredValueText = mostRes.TotalValue.ToString("N0", culture);
             MostGatheredAvgPerGatherText = Math.Round(mostRes.AverageValuePerGather).ToString("N0", culture);
-            HydrateItemIcon(mostRes.UniqueName, img => MostGatheredIcon = img);
         }
         else
         {
@@ -1323,8 +1321,8 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 item.TotalAmount.ToString("N0", culture),
                 item.TotalValue.ToString("N0", culture),
                 _fallbackIcon);
-            TopGatheredResources.Add(topRow);
             HydrateItemIcon(item.UniqueName, img => topRow.Icon = img);
+            TopGatheredResources.Add(topRow);
         }
 
         RecentGatherings.Clear();
@@ -1342,8 +1340,8 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 ResolveMapDisplayName(row.ClusterIndex ?? string.Empty, row.MapType, row.InstanceName ?? string.Empty),
                 localTime.ToString("g", culture),
                 _fallbackIcon);
-            RecentGatherings.Add(recentRow);
             HydrateItemIcon(uniqueName, img => recentRow.Icon = img);
+            RecentGatherings.Add(recentRow);
         }
     }
 
@@ -1401,39 +1399,81 @@ internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposa
                 r.TotalMarketValue.ToString("N0", culture),
                 ResolveMapDisplayName(r.ClusterIndex, GatheringMapType.Unknown, string.Empty),
                 _fallbackIcon);
-            tab.Rows.Add(groupedRow);
             HydrateItemIcon(r.UniqueName, img => groupedRow.Icon = img);
+            tab.Rows.Add(groupedRow);
         }
 
         tab.NotifyRowsChanged();
+    }
+
+    private IImage? ResolveItemIcon(string uniqueName, Action<IImage> applyAsync)
+    {
+        if (_itemImageResolver is null
+            || string.IsNullOrWhiteSpace(uniqueName)
+            || _cancellationToken.IsCancellationRequested
+            || !TryResolveCatalogEntry(uniqueName, out var entry))
+        {
+            return _fallbackIcon;
+        }
+
+        var loadTask = _itemImageResolver(entry, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            return loadTask.Result ?? _fallbackIcon;
+        }
+
+        _ = AwaitItemIconAsync(loadTask, applyAsync);
+        return _fallbackIcon;
     }
 
     private void HydrateItemIcon(string uniqueName, Action<IImage> apply)
     {
         if (_itemImageResolver is null
             || string.IsNullOrWhiteSpace(uniqueName)
-            || _cancellationToken.IsCancellationRequested)
+            || _cancellationToken.IsCancellationRequested
+            || !TryResolveCatalogEntry(uniqueName, out var entry))
         {
             return;
         }
 
-        if (!_itemCatalog.TryGet(uniqueName, out var entry) || entry is null)
+        var loadTask = _itemImageResolver(entry, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
         {
-            var atIndex = uniqueName.IndexOf('@', StringComparison.Ordinal);
-            if (atIndex <= 0 || !_itemCatalog.TryGet(uniqueName[..atIndex], out entry) || entry is null)
+            if (loadTask.Result is { } cached)
             {
-                return;
+                apply(cached);
             }
+
+            return;
         }
 
-        _ = HydrateItemIconAsync(entry, apply);
+        _ = AwaitItemIconAsync(loadTask, apply);
     }
 
-    private async Task HydrateItemIconAsync(ItemCatalogEntry entry, Action<IImage> apply)
+    private bool TryResolveCatalogEntry(string uniqueName, out ItemCatalogEntry entry)
+    {
+        if (_itemCatalog.TryGet(uniqueName, out var direct) && direct is not null)
+        {
+            entry = direct;
+            return true;
+        }
+
+        var atIndex = uniqueName.IndexOf('@', StringComparison.Ordinal);
+        if (atIndex > 0 && _itemCatalog.TryGet(uniqueName[..atIndex], out var baseEntry) && baseEntry is not null)
+        {
+            entry = baseEntry;
+            return true;
+        }
+
+        entry = null!;
+        return false;
+    }
+
+    private async Task AwaitItemIconAsync(Task<IImage?> loadTask, Action<IImage> apply)
     {
         try
         {
-            var image = await _itemImageResolver!(entry, _cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is null || _cancellationToken.IsCancellationRequested)
             {
                 return;

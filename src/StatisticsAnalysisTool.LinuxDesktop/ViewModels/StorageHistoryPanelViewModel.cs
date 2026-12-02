@@ -580,11 +580,12 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
                 icon,
                 _translations.Culture,
                 IsAveragePricesDisplayedOnItem);
-            ContainerItems.Add(itemVm);
             if (item.ItemIndex > 0 && _resolveItemImageAsync is not null)
             {
-                _ = HydrateIconAsync(item.ItemIndex, itemVm.SetIcon);
+                HydrateIcon(item.ItemIndex, itemVm.SetIcon);
             }
+
+            ContainerItems.Add(itemVm);
         }
 
         var (containerValue, vaultValue, containerWeight) = _resolveItemMetadata is null
@@ -618,24 +619,41 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
                 entry,
                 _translations,
                 icon);
-            SearchResults.Add(searchVm);
             if (entry.ItemIndex > 0 && _resolveItemImageAsync is not null)
             {
-                _ = HydrateIconAsync(entry.ItemIndex, searchVm.SetIcon);
+                HydrateIcon(entry.ItemIndex, searchVm.SetIcon);
             }
+
+            SearchResults.Add(searchVm);
         }
     }
 
-    private async Task HydrateIconAsync(int itemIndex, Action<IImage> apply)
+    private void HydrateIcon(int itemIndex, Action<IImage> apply)
     {
         if (_resolveItemImageAsync is null || _cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
+        var loadTask = _resolveItemImageAsync(itemIndex, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                apply(cached);
+            }
+
+            return;
+        }
+
+        _ = AwaitIconAsync(loadTask, apply);
+    }
+
+    private async Task AwaitIconAsync(Task<IImage?> loadTask, Action<IImage> apply)
+    {
         try
         {
-            var image = await _resolveItemImageAsync(itemIndex, _cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is null || _cancellationToken.IsCancellationRequested)
             {
                 return;

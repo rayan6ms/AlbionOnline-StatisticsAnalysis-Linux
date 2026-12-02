@@ -483,7 +483,10 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
 
     public void SelectItemDetails(ItemSearchRowViewModel? row)
     {
-        ItemDetails.SelectItem(row?.Result.Metadata, row?.Image);
+        var resolvedIcon = row is not null && !ReferenceEquals(row.Image, _fallbackImage)
+            ? row.Image
+            : null;
+        ItemDetails.SelectItem(row?.Result.Metadata, resolvedIcon);
         OnPropertyChanged(nameof(IsItemDetailsSelected));
     }
 
@@ -585,13 +588,31 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                 ShowOnlyFavorites),
             _translations.CultureName,
             _states);
+        var revision = ++_imageLoadRevision;
         var nextRows = new ItemSearchRowViewModel[snapshot.Items.Count];
+        var initialBatchCount = Math.Min(nextRows.Length, MaxInitialImageLoads);
+        List<(ItemSearchRowViewModel Row, Task<IImage?> LoadTask)>? pendingLoads = null;
         for (var i = 0; i < snapshot.Items.Count; i++)
         {
             var result = snapshot.Items[i];
-            nextRows[i] = new ItemSearchRowViewModel(
+            var initialImage = _fallbackImage;
+            Task<IImage?>? pendingTask = null;
+            if (i < initialBatchCount && !_cancellationToken.IsCancellationRequested)
+            {
+                var loadTask = _resolveImage(result.Metadata, _cancellationToken);
+                if (loadTask.IsCompletedSuccessfully)
+                {
+                    initialImage = loadTask.Result ?? _fallbackImage;
+                }
+                else
+                {
+                    pendingTask = loadTask;
+                }
+            }
+
+            var row = new ItemSearchRowViewModel(
                 result,
-                _fallbackImage,
+                initialImage,
                 result.EstimatedMarketValue <= 0
                     ? "-"
                     : result.EstimatedMarketValue.ToString(
@@ -602,6 +623,12 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                 $"{AlertText}: {result.DisplayName}",
                 $"{ThresholdText}: {result.DisplayName}",
                 $"{FavoriteText}: {result.DisplayName}");
+            nextRows[i] = row;
+            if (pendingTask is not null)
+            {
+                pendingLoads ??= [];
+                pendingLoads.Add((row, pendingTask));
+            }
         }
 
         Rows = nextRows;
@@ -612,11 +639,9 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(LocalImageCounterText));
         OnPropertyChanged(nameof(ItemCounterAutomationText));
         OnPropertyChanged(nameof(ImageCounterAutomationText));
-        var revision = ++_imageLoadRevision;
-        var initialBatchCount = Math.Min(nextRows.Length, MaxInitialImageLoads);
-        if (initialBatchCount > 0)
+        if (pendingLoads is { Count: > 0 })
         {
-            _ = LoadImagesAsync(nextRows.Take(initialBatchCount).ToArray(), revision);
+            _ = AwaitImagesAsync(pendingLoads, revision);
         }
     }
 
@@ -631,17 +656,28 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
             return;
         }
 
-        _ = LoadImagesAsync([row], _imageLoadRevision);
+        var loadTask = _resolveImage(row.Result.Metadata, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                row.SetImage(cached);
+                UpdateLocalImageCounter();
+            }
+
+            return;
+        }
+
+        _ = AwaitImagesAsync([(row, loadTask)], _imageLoadRevision);
     }
 
-    private async Task LoadImagesAsync(
-        IReadOnlyList<ItemSearchRowViewModel> rows,
+    private async Task AwaitImagesAsync(
+        IReadOnlyList<(ItemSearchRowViewModel Row, Task<IImage?> LoadTask)> loads,
         long revision)
     {
         try
         {
-            var lastCount = LocalImageCounterText;
-            foreach (var row in rows)
+            foreach (var (row, loadTask) in loads)
             {
                 if (revision != _imageLoadRevision
                     || _cancellationToken.IsCancellationRequested)
@@ -654,9 +690,7 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                     continue;
                 }
 
-                var image = await _resolveImage(
-                    row.Result.Metadata,
-                    _cancellationToken);
+                var image = await loadTask;
                 if (image is null
                     || revision != _imageLoadRevision
                     || _cancellationToken.IsCancellationRequested)
@@ -665,19 +699,23 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
                 }
 
                 row.SetImage(image);
-                var updatedCount = _getCachedImageCount().ToString("N0");
-                if (!string.Equals(updatedCount, lastCount, StringComparison.Ordinal))
-                {
-                    lastCount = updatedCount;
-                    LocalImageCounterText = updatedCount;
-                    OnPropertyChanged(nameof(LocalImageCounterText));
-                    OnPropertyChanged(nameof(ImageCounterAutomationText));
-                }
+                UpdateLocalImageCounter();
             }
         }
         catch (OperationCanceledException) when (
             _cancellationToken.IsCancellationRequested)
         {
+        }
+    }
+
+    private void UpdateLocalImageCounter()
+    {
+        var updatedCount = _getCachedImageCount().ToString("N0");
+        if (!string.Equals(updatedCount, LocalImageCounterText, StringComparison.Ordinal))
+        {
+            LocalImageCounterText = updatedCount;
+            OnPropertyChanged(nameof(LocalImageCounterText));
+            OnPropertyChanged(nameof(ImageCounterAutomationText));
         }
     }
 

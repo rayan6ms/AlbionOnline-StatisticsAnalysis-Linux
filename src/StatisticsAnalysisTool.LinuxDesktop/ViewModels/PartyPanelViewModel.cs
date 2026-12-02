@@ -72,15 +72,15 @@ internal sealed class PartyMemberRowViewModel : INotifyPropertyChanged
         SelectForDeathAlertToolTip = translations.SelectForDeathAlert;
 
         var eq = member.Equipment;
-        _mainHandIcon = ResolveSlotIcon(eq.MainHand, resolveItemImage, fallbackImage);
-        _offHandIcon = ResolveSlotIcon(eq.OffHand, resolveItemImage, fallbackImage);
-        _headIcon = ResolveSlotIcon(eq.Head, resolveItemImage, fallbackImage);
-        _chestIcon = ResolveSlotIcon(eq.Chest, resolveItemImage, fallbackImage);
-        _shoesIcon = ResolveSlotIcon(eq.Shoes, resolveItemImage, fallbackImage);
-        _capeIcon = ResolveSlotIcon(eq.Cape, resolveItemImage, fallbackImage);
-        _mountIcon = ResolveSlotIcon(eq.Mount, resolveItemImage, fallbackImage);
-        _buffFoodIcon = ResolveSlotIcon(eq.BuffFood, resolveItemImage, fallbackImage);
-        _potionIcon = ResolveSlotIcon(eq.Potion, resolveItemImage, fallbackImage);
+        _mainHandIcon = ResolveSlotIcon(eq.MainHand, resolveItemImage, resolveItemImageAsync, fallbackImage, img => MainHandIcon = img, cancellationToken);
+        _offHandIcon = ResolveSlotIcon(eq.OffHand, resolveItemImage, resolveItemImageAsync, fallbackImage, img => OffHandIcon = img, cancellationToken);
+        _headIcon = ResolveSlotIcon(eq.Head, resolveItemImage, resolveItemImageAsync, fallbackImage, img => HeadIcon = img, cancellationToken);
+        _chestIcon = ResolveSlotIcon(eq.Chest, resolveItemImage, resolveItemImageAsync, fallbackImage, img => ChestIcon = img, cancellationToken);
+        _shoesIcon = ResolveSlotIcon(eq.Shoes, resolveItemImage, resolveItemImageAsync, fallbackImage, img => ShoesIcon = img, cancellationToken);
+        _capeIcon = ResolveSlotIcon(eq.Cape, resolveItemImage, resolveItemImageAsync, fallbackImage, img => CapeIcon = img, cancellationToken);
+        _mountIcon = ResolveSlotIcon(eq.Mount, resolveItemImage, resolveItemImageAsync, fallbackImage, img => MountIcon = img, cancellationToken);
+        _buffFoodIcon = ResolveSlotIcon(eq.BuffFood, resolveItemImage, resolveItemImageAsync, fallbackImage, img => BuffFoodIcon = img, cancellationToken);
+        _potionIcon = ResolveSlotIcon(eq.Potion, resolveItemImage, resolveItemImageAsync, fallbackImage, img => PotionIcon = img, cancellationToken);
 
         MainHandSpells = BuildSpells(eq.MainHandSpells, resolveSpellName, fallbackImage);
         OffHandSpells = BuildSpells(eq.OffHandSpells, resolveSpellName, fallbackImage);
@@ -94,19 +94,6 @@ internal sealed class PartyMemberRowViewModel : INotifyPropertyChanged
         _isDeathAlertActive = member.IsDeathAlertActive;
         _isSpellsVisible = isSpellsVisible;
         _onDeathAlertChanged = onDeathAlertChanged;
-
-        if (resolveItemImageAsync is not null)
-        {
-            HydrateSlot(eq.MainHand, resolveItemImageAsync, img => MainHandIcon = img, cancellationToken);
-            HydrateSlot(eq.OffHand, resolveItemImageAsync, img => OffHandIcon = img, cancellationToken);
-            HydrateSlot(eq.Head, resolveItemImageAsync, img => HeadIcon = img, cancellationToken);
-            HydrateSlot(eq.Chest, resolveItemImageAsync, img => ChestIcon = img, cancellationToken);
-            HydrateSlot(eq.Shoes, resolveItemImageAsync, img => ShoesIcon = img, cancellationToken);
-            HydrateSlot(eq.Cape, resolveItemImageAsync, img => CapeIcon = img, cancellationToken);
-            HydrateSlot(eq.Mount, resolveItemImageAsync, img => MountIcon = img, cancellationToken);
-            HydrateSlot(eq.BuffFood, resolveItemImageAsync, img => BuffFoodIcon = img, cancellationToken);
-            HydrateSlot(eq.Potion, resolveItemImageAsync, img => PotionIcon = img, cancellationToken);
-        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -194,14 +181,33 @@ internal sealed class PartyMemberRowViewModel : INotifyPropertyChanged
     private static IImage? ResolveSlotIcon(
         CurrentPartyItemSlot? slot,
         Func<int, IImage?>? resolveItemImage,
-        IImage? fallbackImage)
+        Func<int, CancellationToken, Task<IImage?>>? resolveItemImageAsync,
+        IImage? fallbackImage,
+        Action<IImage> applyAsync,
+        CancellationToken cancellationToken)
     {
         if (slot is null || slot.ItemIndex <= 0)
         {
             return null;
         }
 
-        return resolveItemImage?.Invoke(slot.ItemIndex) ?? fallbackImage;
+        if (resolveItemImage?.Invoke(slot.ItemIndex) is { } direct)
+        {
+            return direct;
+        }
+
+        if (resolveItemImageAsync is not null && !cancellationToken.IsCancellationRequested)
+        {
+            var loadTask = resolveItemImageAsync(slot.ItemIndex, cancellationToken);
+            if (loadTask.IsCompletedSuccessfully)
+            {
+                return loadTask.Result ?? fallbackImage;
+            }
+
+            _ = AwaitSlotAsync(loadTask, applyAsync, cancellationToken);
+        }
+
+        return fallbackImage;
     }
 
     private static IReadOnlyList<PartySpellIconViewModel> BuildSpells(
@@ -234,29 +240,14 @@ internal sealed class PartyMemberRowViewModel : INotifyPropertyChanged
         OnPropertyChanged(propertyName);
     }
 
-    private static void HydrateSlot(
-        CurrentPartyItemSlot? slot,
-        Func<int, CancellationToken, Task<IImage?>> resolver,
-        Action<IImage> apply,
-        CancellationToken cancellationToken)
-    {
-        if (slot is null || slot.ItemIndex <= 0 || cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-
-        _ = HydrateSlotAsync(slot.ItemIndex, resolver, apply, cancellationToken);
-    }
-
-    private static async Task HydrateSlotAsync(
-        int itemIndex,
-        Func<int, CancellationToken, Task<IImage?>> resolver,
+    private static async Task AwaitSlotAsync(
+        Task<IImage?> loadTask,
         Action<IImage> apply,
         CancellationToken cancellationToken)
     {
         try
         {
-            var image = await resolver(itemIndex, cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is null || cancellationToken.IsCancellationRequested)
             {
                 return;

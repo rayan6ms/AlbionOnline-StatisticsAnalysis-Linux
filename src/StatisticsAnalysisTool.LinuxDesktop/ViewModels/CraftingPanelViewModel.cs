@@ -1161,6 +1161,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             }
         }
 
+        HydrateVisibleRowIcons(nextFiltered);
         FilteredItems = nextFiltered;
 
         ItemCounterText = $"{nextFiltered.Count:N0}/{_allRows.Count:N0}";
@@ -1168,11 +1169,9 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         {
             SelectedItem = nextFiltered.FirstOrDefault();
         }
-
-        HydrateVisibleRowIcons();
     }
 
-    private void HydrateVisibleRowIcons()
+    private void HydrateVisibleRowIcons(IReadOnlyList<BlackMarketItemRowViewModel> rows)
     {
         if (_itemImageResolver is null || _cancellationToken.IsCancellationRequested)
         {
@@ -1180,7 +1179,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         }
 
         var scheduled = 0;
-        foreach (var row in FilteredItems)
+        foreach (var row in rows)
         {
             if (scheduled >= MaxConcurrentBlackMarketIconHydrations)
             {
@@ -1203,38 +1202,49 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             return false;
         }
 
-        _ = HydrateItemRowIconAsync(item);
+        var loadTask = _itemImageResolver(item, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                ApplyRowIcon(item.UniqueName, cached);
+            }
+
+            return true;
+        }
+
+        _ = AwaitItemRowIconAsync(item.UniqueName, loadTask);
         return true;
     }
 
-    private async Task HydrateItemRowIconAsync(ItemCatalogEntry item)
+    private void ApplyRowIcon(string uniqueName, IImage image)
+    {
+        for (var quality = 1; quality <= 5; quality++)
+        {
+            if (_rowsByKey.TryGetValue((uniqueName, quality), out var row))
+            {
+                row.Icon = image;
+            }
+        }
+    }
+
+    private async Task AwaitItemRowIconAsync(string uniqueName, Task<IImage?> loadTask)
     {
         try
         {
-            var image = await _itemImageResolver!(item, _cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is null || _cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
-            void Apply()
-            {
-                for (var quality = 1; quality <= 5; quality++)
-                {
-                    if (_rowsByKey.TryGetValue((item.UniqueName, quality), out var row))
-                    {
-                        row.Icon = image;
-                    }
-                }
-            }
-
             if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
             {
-                Apply();
+                ApplyRowIcon(uniqueName, image);
             }
             else
             {
-                Dispatcher.UIThread.Post(Apply);
+                Dispatcher.UIThread.Post(() => ApplyRowIcon(uniqueName, image));
             }
         }
         catch (OperationCanceledException) when (_cancellationToken.IsCancellationRequested)
@@ -2632,8 +2642,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
                 };
                 resourceRow.UnitPrice = r.UnitPrice;
                 resourceRow.ValuesChanged = Recalculate;
-                Resources.Add(resourceRow);
                 HydrateItemIcon(r.UniqueName, img => resourceRow.Icon = img);
+                Resources.Add(resourceRow);
             }
 
             if (dto.Journal is not null)
@@ -2650,8 +2660,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
                 };
                 journalRow.EmptyJournalPrice = dto.Journal.EmptyJournalPrice;
                 journalRow.FullJournalPrice = dto.Journal.FullJournalPrice;
-                Journal = journalRow;
                 HydrateItemIcon(dto.Journal.EmptyJournalUniqueName, img => journalRow.Icon = img);
+                Journal = journalRow;
             }
             else
             {
@@ -3012,14 +3022,14 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
                     Icon = _fallbackIcon,
                     ValuesChanged = Recalculate
                 };
-                Resources.Add(row);
                 HydrateItemIcon(resolved.UniqueName, img => row.Icon = img);
+                Resources.Add(row);
             }
 
             var resolvedJournal = _recipeResolver.GetJournal(metadata, LookupCraftingMetadata);
-            Journal = resolvedJournal is null
-                ? null
-                : new CraftingJournalRowViewModel
+            if (resolvedJournal is not null)
+            {
+                var journalRow = new CraftingJournalRowViewModel
                 {
                     EmptyJournalUniqueName = resolvedJournal.EmptyJournalUniqueName,
                     FullJournalUniqueName = resolvedJournal.FullJournalUniqueName,
@@ -3029,10 +3039,12 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
                     UnitWeight = resolvedJournal.UnitWeight,
                     Icon = _fallbackIcon
                 };
-            if (Journal is not null && resolvedJournal is not null)
+                HydrateItemIcon(resolvedJournal.EmptyJournalUniqueName, img => journalRow.Icon = img);
+                Journal = journalRow;
+            }
+            else
             {
-                var journalRef = Journal;
-                HydrateItemIcon(resolvedJournal.EmptyJournalUniqueName, img => journalRef.Icon = img);
+                Journal = null;
             }
         }
         else
@@ -3170,8 +3182,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
 
         foreach (var candidate in candidates)
         {
-            ItemSearchResults.Add(candidate);
             HydrateItemIcon(candidate.UniqueName, img => candidate.Icon = img);
+            ItemSearchResults.Add(candidate);
         }
 
         IsItemSearchPopupOpen = openPopup && ItemSearchResults.Count > 0;
@@ -3378,14 +3390,25 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
             }
         }
 
-        _ = HydrateItemIconAsync(entry, apply);
+        var loadTask = _itemImageResolver(entry, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                apply(cached);
+            }
+
+            return;
+        }
+
+        _ = AwaitItemIconAsync(loadTask, apply);
     }
 
-    private async Task HydrateItemIconAsync(ItemCatalogEntry entry, Action<IImage> apply)
+    private async Task AwaitItemIconAsync(Task<IImage?> loadTask, Action<IImage> apply)
     {
         try
         {
-            var image = await _itemImageResolver!(entry, _cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is null || _cancellationToken.IsCancellationRequested)
             {
                 return;

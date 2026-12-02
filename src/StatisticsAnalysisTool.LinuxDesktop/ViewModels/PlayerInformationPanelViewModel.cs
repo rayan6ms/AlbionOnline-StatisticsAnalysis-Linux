@@ -84,17 +84,10 @@ internal sealed class PlayerProfileCardViewModel : INotifyPropertyChanged
         WoodOutlandsText = Short(l.Gathering.Wood.Outlands, culture);
         WoodTotalText = Short(l.Gathering.Wood.Total, culture);
 
-        if (avatarImageResolver is not null)
+        if (avatarImageResolver is not null && !cancellationToken.IsCancellationRequested)
         {
-            if (!string.IsNullOrWhiteSpace(AvatarImageUrl))
-            {
-                _ = HydrateAvatarAsync(AvatarImageUrl, avatarImageResolver, img => AvatarBitmap = img, cancellationToken);
-            }
-
-            if (!string.IsNullOrWhiteSpace(AvatarRingImageUrl))
-            {
-                _ = HydrateAvatarAsync(AvatarRingImageUrl, avatarImageResolver, img => AvatarRingBitmap = img, cancellationToken);
-            }
+            _avatarBitmap = ResolveAvatar(AvatarImageUrl, avatarImageResolver, img => AvatarBitmap = img, cancellationToken);
+            _avatarRingBitmap = ResolveAvatar(AvatarRingImageUrl, avatarImageResolver, img => AvatarRingBitmap = img, cancellationToken);
         }
     }
 
@@ -179,15 +172,35 @@ internal sealed class PlayerProfileCardViewModel : INotifyPropertyChanged
     public string WoodOutlandsText { get; } = "0";
     public string WoodTotalText { get; } = "0";
 
-    private static async Task HydrateAvatarAsync(
+    private static IImage? ResolveAvatar(
         string imageUrl,
         Func<string, CancellationToken, Task<IImage?>> resolver,
         Action<IImage> apply,
         CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(imageUrl))
+        {
+            return null;
+        }
+
+        var loadTask = resolver(imageUrl, cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            return loadTask.Result;
+        }
+
+        _ = AwaitAvatarAsync(loadTask, apply, cancellationToken);
+        return null;
+    }
+
+    private static async Task AwaitAvatarAsync(
+        Task<IImage?> loadTask,
+        Action<IImage> apply,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            var image = await resolver(imageUrl, cancellationToken).ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is null || cancellationToken.IsCancellationRequested)
             {
                 return;

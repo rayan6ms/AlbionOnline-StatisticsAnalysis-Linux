@@ -1291,7 +1291,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                     spells);
                 if (itemIndex > 0)
                 {
-                    _ = LoadItemImageAsync(row, itemIndex);
+                    AttachItemImage(row, itemIndex);
                 }
 
                 return row;
@@ -1375,7 +1375,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                     DamageMeterRowMode.Damage,
                     GetWeaponBrush(player.LastContributionWeaponItemIndex),
                     spells);
-                _ = LoadItemImageAsync(row, player.LastContributionWeaponItemIndex);
+                AttachItemImage(row, player.LastContributionWeaponItemIndex);
                 return row;
             }).ToArray();
 
@@ -1516,7 +1516,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                             player.Spells.Sum(x => x.Value)));
                 })
                     .ToArray());
-            _ = LoadItemImageAsync(row, mainHandItemIndex);
+            AttachItemImage(row, mainHandItemIndex);
             return row;
         });
 
@@ -1599,7 +1599,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 player.CauserMainHandItemUniqueName);
             if (itemIndex is > 0)
             {
-                _ = LoadItemImageAsync(row, itemIndex.Value);
+                AttachItemImage(row, itemIndex.Value);
             }
 
             return row;
@@ -2088,24 +2088,46 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(YourStats));
     }
 
-    private async Task LoadItemImageAsync(
+    private void AttachItemImage(
         DamageMeterPlayerRowViewModel row,
         int itemIndex)
     {
-        if (itemIndex <= 0)
+        if (itemIndex <= 0 || _cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
+        var loadTask = _itemImageResolver(itemIndex, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                row.ItemImage = cached;
+            }
+
+            return;
+        }
+
+        _ = AwaitItemImageAsync(row, loadTask);
+    }
+
+    private async Task AwaitItemImageAsync(
+        DamageMeterPlayerRowViewModel row,
+        Task<IImage?> loadTask)
+    {
         try
         {
-            var image = await _itemImageResolver(
-                    itemIndex,
-                    _cancellationToken)
-                .ConfigureAwait(false);
+            var image = await loadTask.ConfigureAwait(false);
             if (image is not null && !_cancellationToken.IsCancellationRequested)
             {
-                Dispatcher.UIThread.Post(() => row.ItemImage = image);
+                if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+                {
+                    row.ItemImage = image;
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => row.ItemImage = image);
+                }
             }
         }
         catch (OperationCanceledException) when (
