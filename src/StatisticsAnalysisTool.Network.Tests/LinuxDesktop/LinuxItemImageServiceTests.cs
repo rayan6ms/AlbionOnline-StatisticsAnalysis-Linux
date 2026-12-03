@@ -44,6 +44,11 @@ public sealed class LinuxItemImageServiceTests
                 allowDownloads: false);
             (await offline.GetAsync(Item, CancellationToken.None)).Should()
                 .NotBeNull("the deterministic cache must work offline");
+
+            // After loading once into memory, subsequent hits complete synchronously from LRU cache.
+            var cachedHitTask = offline.GetAsync(Item, CancellationToken.None);
+            cachedHitTask.IsCompletedSuccessfully.Should().BeTrue();
+            cachedHitTask.Result.Should().NotBeNull();
         }
         finally
         {

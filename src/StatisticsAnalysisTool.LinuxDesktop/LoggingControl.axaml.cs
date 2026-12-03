@@ -9,6 +9,17 @@ public partial class LoggingControl : UserControl
     public LoggingControl()
     {
         InitializeComponent();
+        LoggingNotificationList.ContainerPrepared += LoggingNotificationList_ContainerPrepared;
+    }
+
+    private static void LoggingNotificationList_ContainerPrepared(
+        object? sender,
+        ContainerPreparedEventArgs e)
+    {
+        if (e.Container.DataContext is LoggingNotificationRowViewModel row)
+        {
+            row.Loot?.Image.EnsureLoaded();
+        }
     }
 
     private void LoggingActivationToggle_Click(

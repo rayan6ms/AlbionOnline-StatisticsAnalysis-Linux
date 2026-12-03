@@ -607,40 +607,12 @@ internal sealed class LinuxSettingsViewModel : INotifyPropertyChanged
         var destinationDir = string.IsNullOrWhiteSpace(BackupStorageDirectoryPath)
             ? _defaultBackupDirectory
             : Path.GetFullPath(BackupStorageDirectoryPath);
+        var maxBackups = SelectedMaximumNumberOfBackups.Value;
 
         IsBackupNowEnabled = false;
         try
         {
-            Directory.CreateDirectory(destinationDir);
-            var archiveName = $"sat-backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.zip";
-            var archivePath = Path.Combine(destinationDir, archiveName);
-
-            using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
-            {
-                if (Directory.Exists(sourceDataDirectory))
-                {
-                    var normalizedDest = Path.GetFullPath(destinationDir).TrimEnd(Path.DirectorySeparatorChar)
-                                         + Path.DirectorySeparatorChar;
-                    foreach (var file in Directory.EnumerateFiles(sourceDataDirectory, "*.json", SearchOption.AllDirectories))
-                    {
-                        var fullFile = Path.GetFullPath(file);
-                        if (fullFile.StartsWith(normalizedDest, StringComparison.Ordinal))
-                        {
-                            continue;
-                        }
-
-                        var relative = Path.GetRelativePath(sourceDataDirectory, fullFile);
-                        archive.CreateEntryFromFile(fullFile, relative, CompressionLevel.Optimal);
-                    }
-                }
-            }
-
-            if (OperatingSystem.IsLinux())
-            {
-                File.SetUnixFileMode(archivePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            }
-
-            PruneOldBackups(destinationDir, SelectedMaximumNumberOfBackups.Value);
+            var archivePath = CreateBackupArchiveCore(sourceDataDirectory, destinationDir, maxBackups);
             createdArchivePath = archivePath;
             CompleteOperation($"Backup created: {Path.GetFileName(archivePath)}");
             return true;
@@ -654,6 +626,79 @@ internal sealed class LinuxSettingsViewModel : INotifyPropertyChanged
         {
             IsBackupNowEnabled = true;
         }
+    }
+
+    public async Task<string?> CreateBackupNowAsync(
+        string sourceDataDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        var destinationDir = string.IsNullOrWhiteSpace(BackupStorageDirectoryPath)
+            ? _defaultBackupDirectory
+            : Path.GetFullPath(BackupStorageDirectoryPath);
+        var maxBackups = SelectedMaximumNumberOfBackups.Value;
+
+        IsBackupNowEnabled = false;
+        try
+        {
+            var archivePath = await Task.Run(
+                () => CreateBackupArchiveCore(sourceDataDirectory, destinationDir, maxBackups, cancellationToken),
+                cancellationToken);
+            CompleteOperation($"Backup created: {Path.GetFileName(archivePath)}");
+            return archivePath;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            FailOperation($"Backup failed: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            IsBackupNowEnabled = true;
+        }
+    }
+
+    private static string CreateBackupArchiveCore(
+        string sourceDataDirectory,
+        string destinationDir,
+        int maxBackups,
+        CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(destinationDir);
+        var archiveName = $"sat-backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.zip";
+        var archivePath = Path.Combine(destinationDir, archiveName);
+
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            if (Directory.Exists(sourceDataDirectory))
+            {
+                var normalizedDest = Path.GetFullPath(destinationDir).TrimEnd(Path.DirectorySeparatorChar)
+                                     + Path.DirectorySeparatorChar;
+                foreach (var file in Directory.EnumerateFiles(sourceDataDirectory, "*.json", SearchOption.AllDirectories))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var fullFile = Path.GetFullPath(file);
+                    if (fullFile.StartsWith(normalizedDest, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var relative = Path.GetRelativePath(sourceDataDirectory, fullFile);
+                    archive.CreateEntryFromFile(fullFile, relative, CompressionLevel.Optimal);
+                }
+            }
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            File.SetUnixFileMode(archivePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        PruneOldBackups(destinationDir, maxBackups);
+        return archivePath;
     }
 
     public DashboardSettings BuildSettings(DashboardSettings baseline)

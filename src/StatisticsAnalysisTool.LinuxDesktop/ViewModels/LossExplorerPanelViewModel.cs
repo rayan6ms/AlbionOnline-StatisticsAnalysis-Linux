@@ -39,7 +39,19 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
     private static readonly IBrush Quality4Brush = new ImmutableSolidColorBrush(Color.Parse("#D98C3F"));
     private static readonly IBrush Quality5Brush = new ImmutableSolidColorBrush(Color.Parse("#E7C85B"));
 
+    private readonly DashboardTranslations _translations;
+    private readonly ItemCatalogEntry? _catalogEntry;
+    private readonly Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? _itemImageResolver;
+    private readonly CancellationToken _cancellationToken;
+
     private IImage? _icon;
+    private bool _iconLoadRequested;
+    private string? _tierText;
+    private string? _enchantmentText;
+    private string? _qualityName;
+    private string? _totalValueText;
+    private string? _unitValueText;
+    private string? _quantityText;
 
     public LossExplorerItemCardViewModel(
         CurrentLossExplorerItemRow row,
@@ -49,6 +61,12 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
         Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? itemImageResolver,
         CancellationToken cancellationToken)
     {
+        _translations = translations;
+        _catalogEntry = catalogEntry;
+        _itemImageResolver = itemImageResolver;
+        _cancellationToken = cancellationToken;
+        _icon = fallbackIcon;
+
         ItemUniqueName = row.ItemUniqueName;
         ItemName = row.ItemName;
         ShopCategory = row.ShopCategory;
@@ -59,21 +77,6 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
         Quantity = row.Quantity;
         UnitValue = row.UnitValue;
         TotalValue = row.TotalValue;
-        TierText = Tier is >= 1 and <= 8 ? $"T{Tier}" : "T?";
-        EnchantmentText = $".{Math.Max(0, EnchantmentLevel)}";
-        QualityName = QualityLevel switch
-        {
-            1 => translations.Normal,
-            2 => translations.Good,
-            3 => translations.Outstanding,
-            4 => translations.Excellent,
-            5 => translations.Masterpiece,
-            _ => translations.Translate("UNKNOWN")
-        };
-        TotalValueText = translations.FormatLossExplorerValuePerDay(TotalValue);
-        UnitValueText = translations.FormatLossExplorerUnitValue(UnitValue);
-        QuantityText = translations.FormatLossExplorerAmountPerDay(
-            decimal.Round(Quantity, 0, MidpointRounding.AwayFromZero));
 
         (TierBorderBrush, TierForegroundBrush) = Tier switch
         {
@@ -107,22 +110,6 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
             5 => (Quality5Brush, Quality5Brush),
             _ => (DefaultBadgeBorder, DefaultBadgeText)
         };
-
-        if (catalogEntry is not null && itemImageResolver is not null)
-        {
-            var loadTask = itemImageResolver(catalogEntry, cancellationToken);
-            if (loadTask.IsCompletedSuccessfully)
-            {
-                _icon = loadTask.Result ?? fallbackIcon;
-                return;
-            }
-
-            _icon = fallbackIcon;
-            _ = AwaitIconAsync(loadTask, cancellationToken);
-            return;
-        }
-
-        _icon = fallbackIcon;
     }
 
     public string ItemUniqueName { get; }
@@ -136,12 +123,27 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
     public ulong UnitValue { get; }
     public decimal TotalValue { get; }
 
-    public string TierText { get; }
-    public string EnchantmentText { get; }
-    public string QualityName { get; }
-    public string TotalValueText { get; }
-    public string UnitValueText { get; }
-    public string QuantityText { get; }
+    public string TierText =>
+        _tierText ??= Tier is >= 1 and <= 8 ? $"T{Tier}" : "T?";
+    public string EnchantmentText =>
+        _enchantmentText ??= $".{Math.Max(0, EnchantmentLevel)}";
+    public string QualityName =>
+        _qualityName ??= QualityLevel switch
+        {
+            1 => _translations.Normal,
+            2 => _translations.Good,
+            3 => _translations.Outstanding,
+            4 => _translations.Excellent,
+            5 => _translations.Masterpiece,
+            _ => _translations.Translate("UNKNOWN")
+        };
+    public string TotalValueText =>
+        _totalValueText ??= _translations.FormatLossExplorerValuePerDay(TotalValue);
+    public string UnitValueText =>
+        _unitValueText ??= _translations.FormatLossExplorerUnitValue(UnitValue);
+    public string QuantityText =>
+        _quantityText ??= _translations.FormatLossExplorerAmountPerDay(
+            decimal.Round(Quantity, 0, MidpointRounding.AwayFromZero));
 
     public IBrush TierBorderBrush { get; }
     public IBrush TierForegroundBrush { get; }
@@ -154,6 +156,31 @@ internal sealed class LossExplorerItemCardViewModel : ViewModelBase
     {
         get => _icon;
         private set => SetField(ref _icon, value);
+    }
+
+    internal void EnsureIconLoaded()
+    {
+        if (_iconLoadRequested
+            || _catalogEntry is null
+            || _itemImageResolver is null
+            || _cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _iconLoadRequested = true;
+        var loadTask = _itemImageResolver(_catalogEntry, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                Icon = cached;
+            }
+
+            return;
+        }
+
+        _ = AwaitIconAsync(loadTask, _cancellationToken);
     }
 
     private async Task AwaitIconAsync(
@@ -206,6 +233,11 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
     private bool _isBusy;
     private string _statusText;
     private long _storedEventCount;
+    private bool _isActive;
+    private bool _projectionDirty;
+    private IReadOnlyList<LossExplorerItemCardViewModel> _equipmentItems = Array.Empty<LossExplorerItemCardViewModel>();
+    private IReadOnlyList<LossExplorerItemCardViewModel> _inventoryItems = Array.Empty<LossExplorerItemCardViewModel>();
+    private IReadOnlyList<LossExplorerItemCardViewModel> _craftingItems = Array.Empty<LossExplorerItemCardViewModel>();
 
     public LossExplorerPanelViewModel(
         DashboardTranslations translations,
@@ -259,9 +291,54 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
 
     public DashboardTranslations Translations => _translations;
 
-    public ObservableCollection<LossExplorerItemCardViewModel> EquipmentItems { get; } = [];
-    public ObservableCollection<LossExplorerItemCardViewModel> InventoryItems { get; } = [];
-    public ObservableCollection<LossExplorerItemCardViewModel> CraftingItems { get; } = [];
+    public IReadOnlyList<LossExplorerItemCardViewModel> EquipmentItems
+    {
+        get
+        {
+            EnsureProjectionInitialized();
+            return _equipmentItems;
+        }
+        private set => SetField(ref _equipmentItems, value);
+    }
+
+    public IReadOnlyList<LossExplorerItemCardViewModel> InventoryItems
+    {
+        get
+        {
+            EnsureProjectionInitialized();
+            return _inventoryItems;
+        }
+        private set => SetField(ref _inventoryItems, value);
+    }
+
+    public IReadOnlyList<LossExplorerItemCardViewModel> CraftingItems
+    {
+        get
+        {
+            EnsureProjectionInitialized();
+            return _craftingItems;
+        }
+        private set => SetField(ref _craftingItems, value);
+    }
+
+    internal bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            if (_isActive == value)
+            {
+                return;
+            }
+
+            _isActive = value;
+            if (_isActive && _projectionDirty)
+            {
+                RefreshProjection();
+            }
+        }
+    }
+
     public ObservableCollection<CraftingCategoryOption> ItemShopCategories { get; } = [];
     public IReadOnlyList<CraftingIntOption> ItemTiers { get; }
     public IReadOnlyList<CraftingIntOption> ItemLevels { get; }
@@ -277,7 +354,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         {
             if (SetField(ref _searchText, value ?? string.Empty))
             {
-                RefreshProjection();
+                InvalidateOrRefreshProjection();
             }
         }
     }
@@ -289,7 +366,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         {
             if (SetField(ref _selectedShopCategory, value))
             {
-                RefreshProjection();
+                InvalidateOrRefreshProjection();
             }
         }
     }
@@ -301,7 +378,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         {
             if (SetField(ref _selectedTier, value ?? ItemTiers[0]))
             {
-                RefreshProjection();
+                InvalidateOrRefreshProjection();
             }
         }
     }
@@ -313,7 +390,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         {
             if (SetField(ref _selectedLevel, value ?? ItemLevels[0]))
             {
-                RefreshProjection();
+                InvalidateOrRefreshProjection();
             }
         }
     }
@@ -325,7 +402,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         {
             if (SetField(ref _selectedQuality, value ?? ItemQualities[0]))
             {
-                RefreshProjection();
+                InvalidateOrRefreshProjection();
             }
         }
     }
@@ -344,7 +421,11 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
 
     public long StoredEventCount
     {
-        get => _storedEventCount;
+        get
+        {
+            EnsureProjectionInitialized();
+            return _storedEventCount;
+        }
         private set
         {
             if (SetField(ref _storedEventCount, value))
@@ -365,23 +446,26 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
 
     public void SetItemCatalog(ItemCatalog itemCatalog)
     {
-        _itemCatalog = itemCatalog ?? ItemCatalog.Empty;
-        RebuildCategories();
-        RefreshProjection();
+        var nextCatalog = itemCatalog ?? ItemCatalog.Empty;
+        var sameCatalog = ReferenceEquals(_itemCatalog, nextCatalog);
+        _itemCatalog = nextCatalog;
+        if (!sameCatalog || ItemShopCategories.Count <= 1)
+        {
+            RebuildCategories();
+        }
+
+        InvalidateOrRefreshProjection();
     }
 
     public void ReleaseCatalogForMemory()
     {
+        _isActive = false;
         _itemCatalog = ItemCatalog.Empty;
-        EquipmentItems.Clear();
-        InventoryItems.Clear();
-        CraftingItems.Clear();
-        OnPropertyChanged(nameof(HasEquipmentItems));
-        OnPropertyChanged(nameof(HasInventoryItems));
-        OnPropertyChanged(nameof(HasCraftingItems));
-        OnPropertyChanged(nameof(IsEquipmentEmpty));
-        OnPropertyChanged(nameof(IsInventoryEmpty));
-        OnPropertyChanged(nameof(IsCraftingEmpty));
+        _projectionDirty = false;
+        _equipmentItems = Array.Empty<LossExplorerItemCardViewModel>();
+        _inventoryItems = Array.Empty<LossExplorerItemCardViewModel>();
+        _craftingItems = Array.Empty<LossExplorerItemCardViewModel>();
+        NotifyProjectionCollectionsChanged();
     }
 
     public void SwitchServer(AlbionServerLocation server, string? cacheFilePath)
@@ -391,7 +475,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         _cache = new CurrentLossExplorerCache();
         PostToUi(() =>
         {
-            RefreshProjection();
+            InvalidateOrRefreshProjection();
             StatusText = server == AlbionServerLocation.Unknown
                 ? _translations.LossExplorerServerUnavailable
                 : _translations.LossExplorerLoadHint;
@@ -403,7 +487,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         _cache = cache ?? new CurrentLossExplorerCache();
         PostToUi(() =>
         {
-            RefreshProjection();
+            InvalidateOrRefreshProjection();
             StatusText = _cache.Items.Count > 0
                 ? CreateReadyStatusText(_cache)
                 : _translations.LossExplorerLoadHint;
@@ -417,14 +501,20 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
             return;
         }
 
+        var cachePath = _cacheFilePath;
         CurrentLossExplorerCache? loaded;
         await _loadSemaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var service = new CurrentLossExplorerService(
-                _dataSource ?? new NullLossExplorerDataSource(),
-                _utcNowProvider);
-            loaded = await service.LoadCacheAsync(_cacheFilePath, cancellationToken).ConfigureAwait(false);
+            loaded = await Task.Run(
+                async () =>
+                {
+                    var service = new CurrentLossExplorerService(
+                        _dataSource ?? new NullLossExplorerDataSource(),
+                        _utcNowProvider);
+                    return await service.LoadCacheAsync(cachePath, cancellationToken).ConfigureAwait(false);
+                },
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -434,7 +524,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         await RunOnUiAsync(() =>
         {
             _cache = loaded ?? new CurrentLossExplorerCache();
-            RefreshProjection();
+            InvalidateOrRefreshProjection();
             StatusText = _cache.Items.Count > 0
                 ? CreateReadyStatusText(_cache)
                 : _translations.LossExplorerLoadHint;
@@ -512,7 +602,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         {
             await RunOnUiAsync(() =>
             {
-                RefreshProjection();
+                InvalidateOrRefreshProjection();
                 StatusText = CreateReadyStatusText(updated);
                 if (setBusy)
                 {
@@ -554,7 +644,7 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedTier));
         OnPropertyChanged(nameof(SelectedLevel));
         OnPropertyChanged(nameof(SelectedQuality));
-        RefreshProjection();
+        InvalidateOrRefreshProjection();
     }
 
     private void RebuildCategories()
@@ -591,8 +681,31 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
             : translated;
     }
 
+    private void InvalidateOrRefreshProjection()
+    {
+        if (_isActive)
+        {
+            RefreshProjection();
+        }
+        else
+        {
+            _projectionDirty = true;
+        }
+    }
+
+    private void EnsureProjectionInitialized()
+    {
+        if (!_projectionDirty)
+        {
+            return;
+        }
+
+        RefreshProjection();
+    }
+
     private void RefreshProjection()
     {
+        _projectionDirty = false;
         var filter = new CurrentLossExplorerQueryFilter(
             SearchText: _searchText,
             ShopCategory: _selectedShopCategory?.Id,
@@ -600,16 +713,61 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
             EnchantmentLevel: _selectedLevel.Key >= 0 ? _selectedLevel.Key : null,
             QualityLevel: _selectedQuality.Key > 0 ? _selectedQuality.Key : null);
 
+        var metadataCache = new Dictionary<string, CurrentLossExplorerItemMetadata?>(StringComparer.Ordinal);
+        var entryCache = new Dictionary<string, ItemCatalogEntry?>(StringComparer.Ordinal);
+
+        ItemCatalogEntry? GetEntryCached(string uniqueName)
+        {
+            if (entryCache.TryGetValue(uniqueName, out var cachedEntry))
+            {
+                return cachedEntry;
+            }
+
+            var resolved = ResolveCatalogEntry(uniqueName);
+            entryCache[uniqueName] = resolved;
+            return resolved;
+        }
+
+        CurrentLossExplorerItemMetadata? ResolveMetadataCached(string uniqueName)
+        {
+            if (metadataCache.TryGetValue(uniqueName, out var cachedMeta))
+            {
+                return cachedMeta;
+            }
+
+            var entry = GetEntryCached(uniqueName);
+            var meta = entry is null
+                ? null
+                : new CurrentLossExplorerItemMetadata(
+                    entry.GetLocalizedName(_translations.CultureName),
+                    entry.ShopCategory ?? string.Empty,
+                    entry.ShopSubCategory1 ?? string.Empty,
+                    entry.Tier,
+                    entry.EnchantmentLevel);
+            metadataCache[uniqueName] = meta;
+            return meta;
+        }
+
         var projection = CurrentLossExplorerQueryService.Project(
             _cache,
-            ResolveItemMetadata,
+            ResolveMetadataCached,
             filter);
 
-        StoredEventCount = projection.StoredEventCount;
-        ReplaceCards(EquipmentItems, projection.EquipmentItems);
-        ReplaceCards(InventoryItems, projection.InventoryItems);
-        ReplaceCards(CraftingItems, projection.CraftingItems);
+        _storedEventCount = projection.StoredEventCount;
+        _equipmentItems = CreateCards(projection.EquipmentItems, GetEntryCached);
+        _inventoryItems = CreateCards(projection.InventoryItems, GetEntryCached);
+        _craftingItems = CreateCards(projection.CraftingItems, GetEntryCached);
 
+        OnPropertyChanged(nameof(StoredEventCount));
+        OnPropertyChanged(nameof(StoredEventCountText));
+        NotifyProjectionCollectionsChanged();
+    }
+
+    private void NotifyProjectionCollectionsChanged()
+    {
+        OnPropertyChanged(nameof(EquipmentItems));
+        OnPropertyChanged(nameof(InventoryItems));
+        OnPropertyChanged(nameof(CraftingItems));
         OnPropertyChanged(nameof(HasEquipmentItems));
         OnPropertyChanged(nameof(HasInventoryItems));
         OnPropertyChanged(nameof(HasCraftingItems));
@@ -618,38 +776,29 @@ internal sealed class LossExplorerPanelViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsCraftingEmpty));
     }
 
-    private void ReplaceCards(
-        ObservableCollection<LossExplorerItemCardViewModel> target,
-        IReadOnlyList<CurrentLossExplorerItemRow> rows)
+    private LossExplorerItemCardViewModel[] CreateCards(
+        IReadOnlyList<CurrentLossExplorerItemRow> rows,
+        Func<string, ItemCatalogEntry?> resolveEntry)
     {
-        target.Clear();
-        foreach (var row in rows)
+        if (rows.Count == 0)
         {
-            var entry = ResolveCatalogEntry(row.ItemUniqueName);
-            target.Add(new LossExplorerItemCardViewModel(
+            return Array.Empty<LossExplorerItemCardViewModel>();
+        }
+
+        var cards = new LossExplorerItemCardViewModel[rows.Count];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            cards[i] = new LossExplorerItemCardViewModel(
                 row,
                 _translations,
-                entry,
+                resolveEntry(row.ItemUniqueName),
                 _fallbackIcon,
                 _itemImageResolver,
-                _cancellationToken));
-        }
-    }
-
-    private CurrentLossExplorerItemMetadata? ResolveItemMetadata(string uniqueName)
-    {
-        var entry = ResolveCatalogEntry(uniqueName);
-        if (entry is null)
-        {
-            return null;
+                _cancellationToken);
         }
 
-        return new CurrentLossExplorerItemMetadata(
-            entry.GetLocalizedName(_translations.CultureName),
-            entry.ShopCategory ?? string.Empty,
-            entry.ShopSubCategory1 ?? string.Empty,
-            entry.Tier,
-            entry.EnchantmentLevel);
+        return cards;
     }
 
     private ItemCatalogEntry? ResolveCatalogEntry(string uniqueName)

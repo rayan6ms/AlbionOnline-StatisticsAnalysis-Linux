@@ -50,29 +50,28 @@ internal sealed class LoggingFilterOptionViewModel : INotifyPropertyChanged
 
 internal sealed class LoggingItemImageViewModel : INotifyPropertyChanged
 {
+    private readonly ItemCatalogEntry? _item;
+    private readonly Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? _resolver;
+    private readonly CancellationToken _cancellationToken;
     private IImage? _icon;
+    private bool _loadRequested;
 
     public LoggingItemImageViewModel(
         ItemCatalogEntry? item,
         IImage? fallbackIcon,
         Func<ItemCatalogEntry, CancellationToken, Task<IImage?>>? resolver,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool deferLoad = false)
     {
-        if (item is not null && resolver is not null)
-        {
-            var loadTask = resolver(item, cancellationToken);
-            if (loadTask.IsCompletedSuccessfully)
-            {
-                _icon = loadTask.Result ?? fallbackIcon;
-                return;
-            }
-
-            _icon = fallbackIcon;
-            _ = AwaitLoadAsync(loadTask, cancellationToken);
-            return;
-        }
-
+        _item = item;
+        _resolver = resolver;
+        _cancellationToken = cancellationToken;
         _icon = fallbackIcon;
+
+        if (!deferLoad)
+        {
+            EnsureLoaded();
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -92,6 +91,31 @@ internal sealed class LoggingItemImageViewModel : INotifyPropertyChanged
                 this,
                 new PropertyChangedEventArgs(nameof(Icon)));
         }
+    }
+
+    internal void EnsureLoaded()
+    {
+        if (_loadRequested
+            || _item is null
+            || _resolver is null
+            || _cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _loadRequested = true;
+        var loadTask = _resolver(_item, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                Icon = cached;
+            }
+
+            return;
+        }
+
+        _ = AwaitLoadAsync(loadTask, _cancellationToken);
     }
 
     private async Task AwaitLoadAsync(
@@ -800,7 +824,7 @@ internal sealed class LoggingPanelViewModel : INotifyPropertyChanged
         return new LoggingPanelPresentation(
             source,
             source.Session.VisibleNotifications
-                .Select(CreateNotification)
+                .Select((notification, index) => CreateNotification(notification, deferImageLoad: index >= 24))
                 .ToArray(),
             CreateStatistics(source.Session.Statistics),
             source.Comparator.Players.Select(CreatePlayer).ToArray(),
@@ -853,7 +877,8 @@ internal sealed class LoggingPanelViewModel : INotifyPropertyChanged
     }
 
     private LoggingNotificationRowViewModel CreateNotification(
-        LoggingNotificationSnapshot notification)
+        LoggingNotificationSnapshot notification,
+        bool deferImageLoad = false)
     {
         var item = notification.Loot is { } loot
             ? _itemResolver(loot.ItemIndex)
@@ -924,7 +949,7 @@ internal sealed class LoggingPanelViewModel : INotifyPropertyChanged
                     lootDetails.LootedFromGuild,
                     lootDetails.LootedFromAlliance,
                     item,
-                    CreateItemImage(item))
+                    CreateItemImage(item, deferImageLoad))
                 : null,
             notification.Kill is { } kill
                 ? new LoggingKillNotificationViewModel(
@@ -1249,12 +1274,14 @@ internal sealed class LoggingPanelViewModel : INotifyPropertyChanged
     }
 
     private LoggingItemImageViewModel CreateItemImage(
-        ItemCatalogEntry? item) =>
+        ItemCatalogEntry? item,
+        bool deferLoad = false) =>
         new(
             item,
             _fallbackItemImage,
             _itemImageResolver,
-            _cancellationToken);
+            _cancellationToken,
+            deferLoad);
 
     private void SetCurrent(LoggingFeaturePresentation source)
     {

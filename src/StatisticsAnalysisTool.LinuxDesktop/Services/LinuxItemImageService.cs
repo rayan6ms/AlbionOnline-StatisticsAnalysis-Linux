@@ -21,6 +21,7 @@ internal sealed class LinuxItemImageService(
     private readonly ConcurrentDictionary<string, Lazy<Task<IImage?>>> _inFlight =
         new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _downloadSlots = new(4);
+    private readonly SemaphoreSlim _diskDecodeSlots = new(8);
     private int _cachedDiskImageCount = -1;
 
     private sealed record CacheEntry(string Key, IImage Image);
@@ -59,10 +60,15 @@ internal sealed class LinuxItemImageService(
             return Task.FromResult<IImage?>(cached);
         }
 
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<IImage?>(cancellationToken);
+        }
+
         var lazy = _inFlight.GetOrAdd(
             item.UniqueName,
             _ => new Lazy<Task<IImage?>>(
-                () => LoadAndCacheAsync(item, cancellationToken),
+                () => Task.Run(() => LoadAndCacheAsync(item, cancellationToken)),
                 LazyThreadSafetyMode.ExecutionAndPublication));
         return lazy.Value;
     }
@@ -146,6 +152,7 @@ internal sealed class LinuxItemImageService(
     {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var image = await LoadAsync(item, cancellationToken).ConfigureAwait(false);
             if (image is not null)
             {
@@ -171,7 +178,17 @@ internal sealed class LinuxItemImageService(
         }
 
         var cachePath = Path.Combine(cacheDirectory, $"{fileName}.png");
-        var cached = TryLoad(cachePath);
+        Bitmap? cached;
+        await _diskDecodeSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cached = TryLoad(cachePath);
+        }
+        finally
+        {
+            _diskDecodeSlots.Release();
+        }
+
         if (cached is not null || !allowDownloads)
         {
             return cached;

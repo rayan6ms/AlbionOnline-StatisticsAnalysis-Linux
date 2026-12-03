@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:layout="clr-namespace:Avalonia.Layout;assembly=Avalonia.Controls.ItemsRepeater"
+             xmlns:repeater="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.ItemsRepeater"
              xmlns:vm="using:StatisticsAnalysisTool.LinuxDesktop.ViewModels"
              x:Class="StatisticsAnalysisTool.LinuxDesktop.LossExplorerControl"
              x:DataType="vm:LossExplorerPanelViewModel"
@@ -221,15 +223,15 @@
       <TabItem x:Name="LossExplorerEquipmentTab" Header="{Binding Translations.Equipment}">
         <Grid Margin="0,10,0,0">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="LossExplorerEquipmentItems"
-                          ItemsSource="{Binding EquipmentItems}"
-                          ItemTemplate="{StaticResource LossExplorerItemCardTemplate}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <repeater:ItemsRepeater x:Name="LossExplorerEquipmentItems"
+                                    ItemsSource="{Binding EquipmentItems}"
+                                    ItemTemplate="{StaticResource LossExplorerItemCardTemplate}"
+                                    HorizontalCacheLength="0"
+                                    VerticalCacheLength="1">
+              <repeater:ItemsRepeater.Layout>
+                <layout:WrapLayout Orientation="Horizontal" />
+              </repeater:ItemsRepeater.Layout>
+            </repeater:ItemsRepeater>
           </ScrollViewer>
           <TextBlock x:Name="LossExplorerEquipmentEmpty"
                      Text="{Binding Translations.NoData}"
@@ -244,15 +246,15 @@
       <TabItem x:Name="LossExplorerInventoryTab" Header="{Binding Translations.Inventory}">
         <Grid Margin="0,10,0,0">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="LossExplorerInventoryItems"
-                          ItemsSource="{Binding InventoryItems}"
-                          ItemTemplate="{StaticResource LossExplorerItemCardTemplate}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <repeater:ItemsRepeater x:Name="LossExplorerInventoryItems"
+                                    ItemsSource="{Binding InventoryItems}"
+                                    ItemTemplate="{StaticResource LossExplorerItemCardTemplate}"
+                                    HorizontalCacheLength="0"
+                                    VerticalCacheLength="1">
+              <repeater:ItemsRepeater.Layout>
+                <layout:WrapLayout Orientation="Horizontal" />
+              </repeater:ItemsRepeater.Layout>
+            </repeater:ItemsRepeater>
           </ScrollViewer>
           <TextBlock x:Name="LossExplorerInventoryEmpty"
                      Text="{Binding Translations.NoData}"
@@ -267,15 +269,15 @@
       <TabItem x:Name="LossExplorerCraftingTab" Header="{Binding Translations.Crafting}">
         <Grid Margin="0,10,0,0">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="LossExplorerCraftingItems"
-                          ItemsSource="{Binding CraftingItems}"
-                          ItemTemplate="{StaticResource LossExplorerItemCardTemplate}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <repeater:ItemsRepeater x:Name="LossExplorerCraftingItems"
+                                    ItemsSource="{Binding CraftingItems}"
+                                    ItemTemplate="{StaticResource LossExplorerItemCardTemplate}"
+                                    HorizontalCacheLength="0"
+                                    VerticalCacheLength="1">
+              <repeater:ItemsRepeater.Layout>
+                <layout:WrapLayout Orientation="Horizontal" />
+              </repeater:ItemsRepeater.Layout>
+            </repeater:ItemsRepeater>
           </ScrollViewer>
           <TextBlock x:Name="LossExplorerCraftingEmpty"
                      Text="{Binding Translations.NoData}"

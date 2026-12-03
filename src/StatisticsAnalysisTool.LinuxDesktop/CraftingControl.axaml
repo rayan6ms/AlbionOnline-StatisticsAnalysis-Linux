@@ -777,7 +777,8 @@
     <TabItem x:Name="BlackMarketTab"
              Header="{Binding Translations.BlackMarket}"
              IsVisible="{Binding IsBlackMarketTabVisible}">
-      <Grid DataContext="{Binding BlackMarket}"
+      <Grid x:Name="BlackMarketTabRoot"
+            DataContext="{Binding ActiveBlackMarket}"
             RowDefinitions="2*,5,*"
             Margin="10">
         <Grid Grid.Row="0" RowDefinitions="Auto,Auto,*">
@@ -910,6 +911,11 @@
                    Background="#181B20"
                    BorderBrush="#323B43"
                    BorderThickness="1">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <Grid ColumnDefinitions="50,260,65,110,120,140,130,140,*" MinHeight="40">
@@ -1009,7 +1015,7 @@
              Header="{Binding Translations.LossExplorer}"
              IsVisible="{Binding IsLossExplorerTabVisible}">
       <local:LossExplorerControl x:Name="CraftingLossExplorerControl"
-                                 DataContext="{Binding LossExplorer}" />
+                                 DataContext="{Binding ActiveLossExplorer}" />
     </TabItem>
   </TabControl>
 </UserControl>

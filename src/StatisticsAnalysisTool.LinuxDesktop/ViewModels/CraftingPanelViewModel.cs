@@ -918,14 +918,25 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public void SetItemCatalog(ItemCatalog itemCatalog)
     {
-        _itemCatalog = itemCatalog ?? ItemCatalog.Empty;
+        var nextCatalog = itemCatalog ?? ItemCatalog.Empty;
+        var sameCatalog = ReferenceEquals(_itemCatalog, nextCatalog);
+        _itemCatalog = nextCatalog;
+        if (sameCatalog && _rowsDirty && ItemShopCategories.Count > 1)
+        {
+            return;
+        }
+
         _allRows.Clear();
         _rowsByKey.Clear();
         _hydratedUniqueNames.Clear();
         FilteredItems = Array.Empty<BlackMarketItemRowViewModel>();
         _selectedItem = null;
         _rowsDirty = true;
-        RebuildCategories();
+        if (!sameCatalog || ItemShopCategories.Count <= 1)
+        {
+            RebuildCategories();
+        }
+
         ItemCounterText = "0/0";
         RefreshSelectedItemDetails();
     }
@@ -940,12 +951,13 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         _rowsByKey.TrimExcess();
         _hydratedUniqueNames.Clear();
         _hydratedUniqueNames.TrimExcess();
+        _rowsDirty = false;
         FilteredItems = Array.Empty<BlackMarketItemRowViewModel>();
         _selectedItem = null;
-        _rowsDirty = true;
         _chartSeries = [];
         OnPropertyChanged(nameof(SelectedItem));
         OnPropertyChanged(nameof(ChartSeries));
+        _rowsDirty = true;
     }
 
     private void EnsureRowsInitialized()
@@ -971,7 +983,8 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
 
     public async Task LoadFromStoreAsync(CancellationToken cancellationToken = default)
     {
-        if (_store is null)
+        var store = _store;
+        if (store is null)
         {
             return;
         }
@@ -979,7 +992,9 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         IReadOnlyList<CurrentBlackMarketHistoryEntry> entries;
         try
         {
-            entries = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+            entries = await Task.Run(
+                () => store.LoadAsync(cancellationToken),
+                cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -1094,12 +1109,38 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         _rowsByKey.Clear();
         _hydratedUniqueNames.Clear();
         var now = _utcNowProvider();
+        var cultureName = _translations.CultureName;
 
-        foreach (var item in _itemCatalog.Entries
-                     .Where(IsEligibleCatalogEntry)
-                     .OrderBy(x => x.GetLocalizedName(_translations.CultureName), StringComparer.CurrentCultureIgnoreCase))
+        var eligible = new List<(ItemCatalogEntry Item, string DisplayName)>();
+        foreach (var item in _itemCatalog.Entries)
         {
-            var displayName = item.GetLocalizedName(_translations.CultureName);
+            if (IsEligibleCatalogEntry(item))
+            {
+                eligible.Add((item, item.GetLocalizedName(cultureName)));
+            }
+        }
+
+        eligible.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.DisplayName, b.DisplayName));
+
+        var totalRows = eligible.Count * 5;
+        if (_allRows.Capacity < totalRows)
+        {
+            _allRows.Capacity = totalRows;
+        }
+
+        _rowsByKey.EnsureCapacity(totalRows);
+        string[] qualityNames =
+        [
+            string.Empty,
+            GetQualityName(1),
+            GetQualityName(2),
+            GetQualityName(3),
+            GetQualityName(4),
+            GetQualityName(5)
+        ];
+
+        foreach (var (item, displayName) in eligible)
+        {
             for (var quality = 1; quality <= 5; quality++)
             {
                 var entry = _service.GetEntry(item.UniqueName, quality, now);
@@ -1107,7 +1148,7 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
                     item,
                     displayName,
                     quality,
-                    GetQualityName(quality),
+                    qualityNames[quality],
                     _fallbackIcon,
                     entry,
                     now);
@@ -1142,23 +1183,41 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
             BuildRows();
         }
 
-        var filter = new CurrentBlackMarketFilterCriteria(
-            SearchText: _searchText,
-            ShopCategory: string.IsNullOrWhiteSpace(_selectedShopCategory?.Id) ? null : _selectedShopCategory.Id,
-            ShopSubCategory1: string.IsNullOrWhiteSpace(_selectedShopSubCategory1?.Id) ? null : _selectedShopSubCategory1.Id,
-            ShopSubCategory2: string.IsNullOrWhiteSpace(_selectedShopSubCategory2?.Id) ? null : _selectedShopSubCategory2.Id,
-            ShopSubCategory3: string.IsNullOrWhiteSpace(_selectedShopSubCategory3?.Id) ? null : _selectedShopSubCategory3.Id,
-            Tier: _selectedTier.Key > 0 ? _selectedTier.Key : null,
-            EnchantmentLevel: _selectedLevel.Key >= 0 ? _selectedLevel.Key : null,
-            QualityLevel: _selectedQuality.Key);
+        var searchText = _searchText.Trim();
+        var shopCategory = string.IsNullOrWhiteSpace(_selectedShopCategory?.Id) ? null : _selectedShopCategory.Id;
+        var subCat1 = string.IsNullOrWhiteSpace(_selectedShopSubCategory1?.Id) ? null : _selectedShopSubCategory1.Id;
+        var subCat2 = string.IsNullOrWhiteSpace(_selectedShopSubCategory2?.Id) ? null : _selectedShopSubCategory2.Id;
+        var subCat3 = string.IsNullOrWhiteSpace(_selectedShopSubCategory3?.Id) ? null : _selectedShopSubCategory3.Id;
+        int? tier = _selectedTier.Key > 0 ? _selectedTier.Key : null;
+        int? enchantLevel = _selectedLevel.Key >= 0 ? _selectedLevel.Key : null;
+        var qualityLevel = _selectedQuality.Key;
 
-        var nextFiltered = new List<BlackMarketItemRowViewModel>();
-        foreach (var row in _allRows)
+        IReadOnlyList<BlackMarketItemRowViewModel> nextFiltered;
+        var isUnfiltered = searchText.Length == 0
+                           && shopCategory is null
+                           && subCat1 is null
+                           && subCat2 is null
+                           && subCat3 is null
+                           && !tier.HasValue
+                           && !enchantLevel.HasValue
+                           && qualityLevel <= 0;
+
+        if (isUnfiltered)
         {
-            if (CurrentBlackMarketHistoryService.MatchesFilter(row.ToDescriptor(), filter))
+            nextFiltered = _allRows.ToArray();
+        }
+        else
+        {
+            var matches = new List<BlackMarketItemRowViewModel>();
+            foreach (var row in _allRows)
             {
-                nextFiltered.Add(row);
+                if (MatchesRowFilter(row, searchText, shopCategory, subCat1, subCat2, subCat3, tier, enchantLevel, qualityLevel))
+                {
+                    matches.Add(row);
+                }
             }
+
+            nextFiltered = matches;
         }
 
         HydrateVisibleRowIcons(nextFiltered);
@@ -1169,6 +1228,73 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         {
             SelectedItem = nextFiltered.FirstOrDefault();
         }
+    }
+
+    private static bool MatchesRowFilter(
+        BlackMarketItemRowViewModel row,
+        string searchText,
+        string? shopCategory,
+        string? subCat1,
+        string? subCat2,
+        string? subCat3,
+        int? tier,
+        int? enchantLevel,
+        int qualityLevel)
+    {
+        if (qualityLevel > 0 && row.QualityLevel != qualityLevel)
+        {
+            return false;
+        }
+
+        if (tier.HasValue && row.Tier != tier.Value)
+        {
+            return false;
+        }
+
+        if (enchantLevel.HasValue && row.EnchantmentLevel != enchantLevel.Value)
+        {
+            return false;
+        }
+
+        var item = row.Item;
+        if (shopCategory is not null
+            && !string.Equals(item.ShopCategory, shopCategory, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (subCat1 is not null
+            && !string.Equals(item.ShopSubCategory1, subCat1, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (subCat2 is not null
+            && !string.Equals(item.ShopSubCategory2, subCat2, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (subCat3 is not null
+            && !string.Equals(item.ShopSubCategory3, subCat3, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (searchText.Length > 0
+            && !row.ItemName.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            && !row.ItemUniqueName.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    internal void EnsureRowIconLoaded(BlackMarketItemRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        HydrateItemRowIcon(row.Item);
     }
 
     private void HydrateVisibleRowIcons(IReadOnlyList<BlackMarketItemRowViewModel> rows)
@@ -1682,6 +1808,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
     public DashboardTranslations Translations => _translations;
     public BlackMarketPanelViewModel BlackMarket { get; }
     public LossExplorerPanelViewModel LossExplorer { get; }
+    public BlackMarketPanelViewModel? ActiveBlackMarket => _selectedInnerTabIndex == 1 ? BlackMarket : null;
+    public LossExplorerPanelViewModel? ActiveLossExplorer => _selectedInnerTabIndex == 2 ? LossExplorer : null;
 
     public IReadOnlyList<CraftingDailyBonusOptionViewModel> DailyBonusOptions { get; }
     public ObservableCollection<CraftingHideoutBonusOptionViewModel> HideoutBonusOptions { get; }
@@ -1693,7 +1821,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
     public ObservableCollection<CraftingCategoryOption> ItemSubCategories1 { get; } = [];
     public ObservableCollection<CraftingCategoryOption> ItemSubCategories2 { get; } = [];
     public ObservableCollection<CraftingItemSearchResultViewModel> ItemSearchResults { get; } = [];
-    public ObservableCollection<CraftingLocationOptionViewModel> CraftingLocations { get; } = [];
+    private IReadOnlyList<CraftingLocationOptionViewModel> _craftingLocations = Array.Empty<CraftingLocationOptionViewModel>();
+    public IReadOnlyList<CraftingLocationOptionViewModel> CraftingLocations => _craftingLocations;
     public ObservableCollection<CraftingLocationOptionViewModel> CraftingLocationSuggestions { get; } = [];
     public ObservableCollection<CraftingPriceOptionViewModel> SellPriceOptions { get; } = [];
     public ObservableCollection<CraftingResourceRowViewModel> Resources { get; } = [];
@@ -1708,7 +1837,15 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
     public int SelectedInnerTabIndex
     {
         get => _selectedInnerTabIndex;
-        set => SetField(ref _selectedInnerTabIndex, value);
+        set
+        {
+            if (SetField(ref _selectedInnerTabIndex, value))
+            {
+                LossExplorer.IsActive = _selectedInnerTabIndex == 2;
+                OnPropertyChanged(nameof(ActiveBlackMarket));
+                OnPropertyChanged(nameof(ActiveLossExplorer));
+            }
+        }
     }
 
     public bool IsBlackMarketTabVisible
@@ -2334,6 +2471,7 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         RebuildItemCategories();
         RefreshCraftingLocations(_selectedItem?.Metadata, SelectedCraftingLocation?.ClusterId);
         BlackMarket.SetItemCatalog(_itemCatalog);
+        LossExplorer.IsActive = _selectedInnerTabIndex == 2;
         LossExplorer.SetItemCatalog(_itemCatalog);
     }
 
@@ -2342,7 +2480,12 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
     {
         _craftingMetadata = craftingMetadata ?? new Dictionary<string, CurrentCraftingItemMetadata>(StringComparer.OrdinalIgnoreCase);
         RebuildItemCategories();
-        UpdateItemSearchResults(openPopup: false);
+        if (IsItemSearchPopupOpen
+            || !string.IsNullOrWhiteSpace(_itemSearchText)
+            || ItemSearchResults.Count > 0)
+        {
+            UpdateItemSearchResults(openPopup: IsItemSearchPopupOpen);
+        }
     }
 
     public void ReleaseCatalogForMemory()
@@ -2901,7 +3044,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
             _craftingLocationSearchText = string.Empty;
             OnPropertyChanged(nameof(CraftingLocationSearchText));
             IsCraftingLocationPopupOpen = false;
-            CraftingLocations.Clear();
+            _craftingLocations = Array.Empty<CraftingLocationOptionViewModel>();
+            OnPropertyChanged(nameof(CraftingLocations));
             CraftingLocationSuggestions.Clear();
             SelectedCraftingLocation = null;
             Resources.Clear();
@@ -2989,7 +3133,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         {
             Resources.Clear();
             Journal = null;
-            CraftingLocations.Clear();
+            _craftingLocations = Array.Empty<CraftingLocationOptionViewModel>();
+            OnPropertyChanged(nameof(CraftingLocations));
             CraftingLocationSuggestions.Clear();
             SelectedCraftingLocation = null;
             _craftingLocationSearchText = string.Empty;
@@ -3111,14 +3256,18 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         }
 
         var locations = _craftingModifierCatalog.GetCraftingLocations(modifierKeys, _worldCatalog);
-        CraftingLocations.Clear();
-        foreach (var location in locations)
+        var nextLocations = new CraftingLocationOptionViewModel[locations.Count];
+        for (var i = 0; i < locations.Count; i++)
         {
+            var location = locations[i];
             var bonusText = location.TotalProductionBonusPercent > 0m
                 ? $"+{location.TotalProductionBonusPercent:N0}% ({location.ClusterId})"
                 : location.ClusterId;
-            CraftingLocations.Add(new CraftingLocationOptionViewModel(location, bonusText));
+            nextLocations[i] = new CraftingLocationOptionViewModel(location, bonusText);
         }
+
+        _craftingLocations = nextLocations;
+        OnPropertyChanged(nameof(CraftingLocations));
 
         SelectedCraftingLocation =
             CraftingLocations.FirstOrDefault(x => string.Equals(x.ClusterId, selectedClusterId, StringComparison.OrdinalIgnoreCase))
@@ -3171,17 +3320,82 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
     {
         ItemSearchResults.Clear();
         var query = _itemSearchText.Trim();
+        var hasQuery = query.Length > 0;
+        var selectedCategory = _selectedShopCategory?.Id;
+        var selectedSub1 = _selectedShopSubCategory1?.Id;
+        var selectedSub2 = _selectedShopSubCategory2?.Id;
+        var selectedTier = _selectedTier.Key;
+        var selectedLevel = _selectedLevel.Key;
+        var cultureName = _translations.CultureName;
 
-        var candidates = GetCraftableCatalogCandidates()
-            .Where(MatchesItemFilters)
-            .Where(x => string.IsNullOrWhiteSpace(query)
-                        || x.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                        || x.UniqueName.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Take(50);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var matches = new List<(string UniqueName, string Name, ItemCatalogEntry? Entry, CurrentCraftingItemMetadata? Metadata)>();
 
-        foreach (var candidate in candidates)
+        if (_craftingMetadata.Count > 0)
         {
+            foreach (var metadata in _craftingMetadata.Values)
+            {
+                if (!_recipeResolver.IsCraftable(metadata) || !seen.Add(metadata.UniqueName))
+                {
+                    continue;
+                }
+
+                _itemCatalog.TryGet(metadata.UniqueName, out var entry);
+                if (!MatchesRawItemFilters(entry, metadata.Tier, metadata.EnchantmentLevel, selectedCategory, selectedSub1, selectedSub2, selectedTier, selectedLevel))
+                {
+                    continue;
+                }
+
+                var displayName = entry is not null
+                    ? entry.GetLocalizedName(cultureName)
+                    : metadata.UniqueName;
+                if (hasQuery
+                    && !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    && !metadata.UniqueName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                matches.Add((metadata.UniqueName, displayName, entry, metadata));
+            }
+        }
+
+        foreach (var entry in _itemCatalog.Entries)
+        {
+            if (ExcludedShopCategories.Contains(entry.ShopCategory)
+                || !IsCraftableCatalogType(entry.ItemType)
+                || !seen.Add(entry.UniqueName))
+            {
+                continue;
+            }
+
+            if (!MatchesRawItemFilters(entry, entry.Tier, entry.EnchantmentLevel, selectedCategory, selectedSub1, selectedSub2, selectedTier, selectedLevel))
+            {
+                continue;
+            }
+
+            var displayName = entry.GetLocalizedName(cultureName);
+            if (hasQuery
+                && !displayName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                && !entry.UniqueName.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            matches.Add((entry.UniqueName, displayName, entry, null));
+        }
+
+        matches.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name));
+        var limit = Math.Min(matches.Count, 50);
+        for (var i = 0; i < limit; i++)
+        {
+            var m = matches[i];
+            var candidate = new CraftingItemSearchResultViewModel(
+                m.UniqueName,
+                m.Name,
+                _fallbackIcon,
+                m.Entry,
+                m.Metadata);
             HydrateItemIcon(candidate.UniqueName, img => candidate.Icon = img);
             ItemSearchResults.Add(candidate);
         }
@@ -3189,83 +3403,48 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         IsItemSearchPopupOpen = openPopup && ItemSearchResults.Count > 0;
     }
 
-    private IEnumerable<CraftingItemSearchResultViewModel> GetCraftableCatalogCandidates()
+    private static bool IsCraftableCatalogType(ItemCatalogType itemType) =>
+        itemType is ItemCatalogType.Weapon
+            or ItemCatalogType.TransformationWeapon
+            or ItemCatalogType.Equipment
+            or ItemCatalogType.Mount
+            or ItemCatalogType.Consumable
+            or ItemCatalogType.TrackingItem;
+
+    private static bool MatchesRawItemFilters(
+        ItemCatalogEntry? entry,
+        int tier,
+        int level,
+        string? selectedCategory,
+        string? selectedSub1,
+        string? selectedSub2,
+        int selectedTier,
+        int selectedLevel)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (_craftingMetadata.Count > 0)
-        {
-            foreach (var metadata in _craftingMetadata.Values.Where(_recipeResolver.IsCraftable))
-            {
-                if (!seen.Add(metadata.UniqueName))
-                {
-                    continue;
-                }
-
-                _itemCatalog.TryGet(metadata.UniqueName, out var entry);
-                yield return new CraftingItemSearchResultViewModel(
-                    metadata.UniqueName,
-                    ResolveItemDisplayName(metadata.UniqueName),
-                    _fallbackIcon,
-                    entry,
-                    metadata);
-            }
-        }
-
-        foreach (var entry in _itemCatalog.Entries)
-        {
-            if (ExcludedShopCategories.Contains(entry.ShopCategory)
-                || !seen.Add(entry.UniqueName))
-            {
-                continue;
-            }
-
-            if (entry.ItemType is ItemCatalogType.Weapon
-                or ItemCatalogType.TransformationWeapon
-                or ItemCatalogType.Equipment
-                or ItemCatalogType.Mount
-                or ItemCatalogType.Consumable
-                or ItemCatalogType.TrackingItem)
-            {
-                yield return new CraftingItemSearchResultViewModel(
-                    entry.UniqueName,
-                    entry.GetLocalizedName(_translations.CultureName),
-                    _fallbackIcon,
-                    entry,
-                    null);
-            }
-        }
-    }
-
-    private bool MatchesItemFilters(CraftingItemSearchResultViewModel item)
-    {
-        var entry = item.CatalogEntry;
-        var tier = item.Metadata?.Tier ?? entry?.Tier ?? 0;
-        var level = item.Metadata?.EnchantmentLevel ?? entry?.EnchantmentLevel ?? 0;
-
-        if (!string.IsNullOrWhiteSpace(_selectedShopCategory?.Id)
-            && !string.Equals(entry?.ShopCategory, _selectedShopCategory.Id, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(selectedCategory)
+            && !string.Equals(entry?.ShopCategory, selectedCategory, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(_selectedShopSubCategory1?.Id)
-            && !string.Equals(entry?.ShopSubCategory1, _selectedShopSubCategory1.Id, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(selectedSub1)
+            && !string.Equals(entry?.ShopSubCategory1, selectedSub1, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(_selectedShopSubCategory2?.Id)
-            && !string.Equals(entry?.ShopSubCategory2, _selectedShopSubCategory2.Id, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(selectedSub2)
+            && !string.Equals(entry?.ShopSubCategory2, selectedSub2, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        if (_selectedTier.Key > 0 && tier != _selectedTier.Key)
+        if (selectedTier > 0 && tier != selectedTier)
         {
             return false;
         }
 
-        if (_selectedLevel.Key >= 0 && level != _selectedLevel.Key)
+        if (selectedLevel >= 0 && level != selectedLevel)
         {
             return false;
         }
@@ -3452,18 +3631,36 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
     private void RebuildItemCategories()
     {
         var previousCategoryId = _selectedShopCategory?.Id;
-        var entries = GetCraftableCatalogCandidates()
-            .Select(x => x.CatalogEntry)
-            .Where(x => x is not null)
-            .Cast<ItemCatalogEntry>()
-            .ToList();
+        var categorySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (_craftingMetadata.Count > 0)
+        {
+            foreach (var metadata in _craftingMetadata.Values)
+            {
+                if (_recipeResolver.IsCraftable(metadata)
+                    && _itemCatalog.TryGet(metadata.UniqueName, out var entry)
+                    && entry is not null
+                    && !string.IsNullOrWhiteSpace(entry.ShopCategory)
+                    && !ExcludedShopCategories.Contains(entry.ShopCategory))
+                {
+                    categorySet.Add(entry.ShopCategory);
+                }
+            }
+        }
+
+        foreach (var entry in _itemCatalog.Entries)
+        {
+            if (!string.IsNullOrWhiteSpace(entry.ShopCategory)
+                && !ExcludedShopCategories.Contains(entry.ShopCategory)
+                && IsCraftableCatalogType(entry.ItemType))
+            {
+                categorySet.Add(entry.ShopCategory);
+            }
+        }
 
         ItemShopCategories.Clear();
         ItemShopCategories.Add(new CraftingCategoryOption(string.Empty, string.Empty));
-        foreach (var id in entries.Select(x => x.ShopCategory)
-                     .Where(x => !string.IsNullOrWhiteSpace(x) && !ExcludedShopCategories.Contains(x))
-                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                     .OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+        foreach (var id in categorySet.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
         {
             ItemShopCategories.Add(new CraftingCategoryOption(
                 id,

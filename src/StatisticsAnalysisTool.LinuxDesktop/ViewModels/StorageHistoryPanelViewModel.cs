@@ -120,6 +120,19 @@ internal sealed class StorageContainerItemViewModel : INotifyPropertyChanged
         ShowAveragePriceOverlay = isEnabled && TotalAvgEstMarketValue > 0;
     }
 
+    private bool _iconHydrationRequested;
+
+    internal bool TryBeginIconHydration()
+    {
+        if (_iconHydrationRequested)
+        {
+            return false;
+        }
+
+        _iconHydrationRequested = true;
+        return true;
+    }
+
     internal void SetIcon(IImage image)
     {
         Icon = image;
@@ -202,6 +215,19 @@ internal sealed class StorageSearchItemViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool _iconHydrationRequested;
+
+    internal bool TryBeginIconHydration()
+    {
+        if (_iconHydrationRequested)
+        {
+            return false;
+        }
+
+        _iconHydrationRequested = true;
+        return true;
+    }
+
     internal void SetIcon(IImage image)
     {
         Icon = image;
@@ -226,6 +252,8 @@ internal sealed class StorageSearchItemViewModel : INotifyPropertyChanged
 
 internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
 {
+    private const int MaxInitialStorageIconHydrations = 24;
+
     private readonly DashboardTranslations _translations;
     private readonly CurrentStorageHistoryService _service = new();
     private readonly CurrentStorageHistoryCaptureAdapter _captureAdapter;
@@ -558,6 +586,7 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
             return;
         }
 
+        var hydratedCount = 0;
         foreach (var item in _selectedContainer.Container.Items)
         {
             var meta = item.ItemIndex > 0 ? _resolveItemMetadata?.Invoke(item.ItemIndex) : null;
@@ -580,9 +609,10 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
                 icon,
                 _translations.Culture,
                 IsAveragePricesDisplayedOnItem);
-            if (item.ItemIndex > 0 && _resolveItemImageAsync is not null)
+            if (item.ItemIndex > 0 && _resolveItemImageAsync is not null && hydratedCount < MaxInitialStorageIconHydrations)
             {
-                HydrateIcon(item.ItemIndex, itemVm.SetIcon);
+                hydratedCount++;
+                EnsureContainerItemIconLoaded(itemVm);
             }
 
             ContainerItems.Add(itemVm);
@@ -610,6 +640,7 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
             SearchText,
             _resolveItemMetadata,
             _resolveMainLocation);
+        var hydratedCount = 0;
         foreach (var entry in entries)
         {
             var icon = entry.ItemIndex > 0
@@ -619,13 +650,34 @@ internal sealed class StorageHistoryPanelViewModel : INotifyPropertyChanged
                 entry,
                 _translations,
                 icon);
-            if (entry.ItemIndex > 0 && _resolveItemImageAsync is not null)
+            if (entry.ItemIndex > 0 && _resolveItemImageAsync is not null && hydratedCount < MaxInitialStorageIconHydrations)
             {
-                HydrateIcon(entry.ItemIndex, searchVm.SetIcon);
+                hydratedCount++;
+                EnsureSearchItemIconLoaded(searchVm);
             }
 
             SearchResults.Add(searchVm);
         }
+    }
+
+    internal void EnsureContainerItemIconLoaded(StorageContainerItemViewModel item)
+    {
+        if (item.ItemIndex <= 0 || !item.TryBeginIconHydration())
+        {
+            return;
+        }
+
+        HydrateIcon(item.ItemIndex, item.SetIcon);
+    }
+
+    internal void EnsureSearchItemIconLoaded(StorageSearchItemViewModel item)
+    {
+        if (item.ItemIndex <= 0 || !item.TryBeginIconHydration())
+        {
+            return;
+        }
+
+        HydrateIcon(item.ItemIndex, item.SetIcon);
     }
 
     private void HydrateIcon(int itemIndex, Action<IImage> apply)

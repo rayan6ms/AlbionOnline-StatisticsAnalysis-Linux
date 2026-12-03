@@ -717,6 +717,11 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _startInTrayArg = args.Contains(
             "--start-in-tray",
             StringComparer.Ordinal);
+        if (!IsFixtureMode)
+        {
+            _ = Task.Run(() => _itemImageService.GetCachedImageCount());
+        }
+
         _sessionService = new TrackingSessionService(_ipcClient);
         _sessionService.Updated += OnSessionUpdated;
         ItemSearchPanel.ItemDetails.AlertTriggered += OnItemDetailsAlertTriggered;
@@ -4123,8 +4128,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         try
         {
-            var catalog = await _combatMetadataService.LoadCachedDashboardMobCatalogAsync(
-                    _mobCatalogOverride,
+            var catalog = await Task.Run(
+                    () => _combatMetadataService.LoadCachedDashboardMobCatalogAsync(
+                        _mobCatalogOverride,
+                        cancellationToken),
                     cancellationToken)
                 .ConfigureAwait(false);
             if (catalog is null || !catalog.HasDashboardMetadata)
@@ -4185,14 +4192,15 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _itemSearchCatalogApplied = true;
-        ItemSearchPanel.SetCatalog(_itemCatalog);
+        var initialStates = _itemSearchUserStateService.CreateItemStates(
+            _itemCatalog,
+            _estimatedMarketValueService);
+        ItemSearchPanel.SetCatalog(_itemCatalog, initialStates);
         ItemSearchPanel.SetSpellCatalog(_spellCatalog);
         if (_loadedItemsMetadata is { ItemDetailsMetadata.Count: > 0 } detailsCatalog)
         {
             ItemSearchPanel.RegisterDetailsMetadata(detailsCatalog.ItemDetailsMetadata);
         }
-
-        RefreshItemSearchStates();
     }
 
     internal Task EnsureItemsMetadataLoadedAsync(CancellationToken cancellationToken)
@@ -4209,10 +4217,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         try
         {
-            var itemsMetadataResult = await _itemsMetadataService.PrepareAsync(
-                    _itemsMetadataCatalogOverride,
-                    _resolvedGameFolder ?? _mainGameFolderPath,
-                    progress: null,
+            var itemsMetadataResult = await Task.Run(
+                    () => _itemsMetadataService.PrepareAsync(
+                        _itemsMetadataCatalogOverride,
+                        _resolvedGameFolder ?? _mainGameFolderPath,
+                        progress: null,
+                        cancellationToken),
                     cancellationToken)
                 .ConfigureAwait(false);
             var catalog = itemsMetadataResult.Catalog;

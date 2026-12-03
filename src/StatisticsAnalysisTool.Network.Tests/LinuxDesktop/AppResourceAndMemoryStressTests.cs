@@ -8,6 +8,7 @@ using NUnit.Framework;
 using SkiaSharp;
 using StatisticsAnalysisTool.ApplicationCore.Dashboard;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
+using StatisticsAnalysisTool.ApplicationCore.LossExplorer;
 using StatisticsAnalysisTool.LinuxDesktop;
 using StatisticsAnalysisTool.LinuxDesktop.Services;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
@@ -41,6 +42,7 @@ public sealed class AppResourceAndMemoryStressTests
                 CraftingModifierCatalog.Empty,
                 HideoutPowerLevelCatalog.Empty,
                 ItemsMetadataCatalog.Empty.CraftingMetadata);
+            viewModel.CraftingPanel.LossExplorer.ApplyCache(CreateSyntheticLossExplorerCache(largeItems, 2_000));
             viewModel.ItemSearchPanel.SetCatalog(largeItems);
             viewModel.ItemSearchPanel.SetSpellCatalog(largeSpells);
 
@@ -440,6 +442,126 @@ public sealed class AppResourceAndMemoryStressTests
         adapter.Apply(snapshot);
 
         adapter.SnapshotMobs().Count.Should().BeLessThanOrEqualTo(512);
+    }
+
+    [AvaloniaTest]
+    public void CraftingTab_LargeCatalogAndLossExplorerCache_DefersHiddenSubTabsAndVirtualizesLossExplorer()
+    {
+        var largeItems = CreateSyntheticItems(4_000);
+        var largeWorld = CreateSyntheticWorlds(400);
+        var largeLossCache = CreateSyntheticLossExplorerCache(largeItems, 12_000);
+        var imageRequests = 0;
+
+        var translations = DashboardTranslations.Load("en-US");
+        var craftingVm = new CraftingPanelViewModel(
+            translations,
+            itemImageResolver: (_, _) =>
+            {
+                Interlocked.Increment(ref imageRequests);
+                return Task.FromResult<Avalonia.Media.IImage?>(null);
+            });
+
+        var swSetGameData = System.Diagnostics.Stopwatch.StartNew();
+        craftingVm.LossExplorer.ApplyCache(largeLossCache);
+        craftingVm.SetGameData(
+            largeItems,
+            largeWorld,
+            CraftingModifierCatalog.Empty,
+            HideoutPowerLevelCatalog.Empty,
+            ItemsMetadataCatalog.Empty.CraftingMetadata);
+        swSetGameData.Stop();
+
+        // Tab 0 (Item Crafting) activation must not eagerly project 12k Loss Explorer cards or fire an image storm.
+        Volatile.Read(ref imageRequests).Should().Be(0,
+            "activating Item Crafting must not eagerly request icons for hidden Black Market or Loss Explorer tabs");
+        craftingVm.ActiveBlackMarket.Should().BeNull();
+        craftingVm.ActiveLossExplorer.Should().BeNull();
+
+        var control = new CraftingControl { DataContext = craftingVm };
+        var window = new Window
+        {
+            Width = 1400,
+            Height = 900,
+            Content = control
+        };
+
+        try
+        {
+            var swMount = System.Diagnostics.Stopwatch.StartNew();
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            swMount.Stop();
+
+            Volatile.Read(ref imageRequests).Should().Be(0,
+                "mounting CraftingControl on Tab 0 must keep hidden sub-tabs unbound");
+
+            // Switch to Inner Tab 1 (Black Market): virtualized ListBox + bounded initial icon hydrations.
+            craftingVm.SelectedInnerTabIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            craftingVm.ActiveBlackMarket.Should().NotBeNull();
+            var bmList = control.FindControl<ListBox>("BlackMarketItemsListBox");
+            bmList.Should().NotBeNull();
+            bmList!.GetVisualDescendants().OfType<ListBoxItem>().Count().Should().BeLessThan(60,
+                "Black Market list must remain virtualized even with 20,000 rows");
+            var requestsAfterBm = Volatile.Read(ref imageRequests);
+            requestsAfterBm.Should().BeLessThan(80,
+                "Black Market must only hydrate visible/bounded rows instead of all 4,000 items");
+
+            // Switch to Inner Tab 2 (Loss Explorer): virtualized ItemsRepeater + lazy ElementPrepared icons.
+            craftingVm.SelectedInnerTabIndex = 2;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            craftingVm.ActiveLossExplorer.Should().NotBeNull();
+            craftingVm.LossExplorer.EquipmentItems.Count.Should().Be(12_000);
+            var lossControl = control.FindControl<LossExplorerControl>("CraftingLossExplorerControl");
+            lossControl.Should().NotBeNull();
+            lossControl!.GetVisualDescendants().Count().Should().BeLessThan(1_500,
+                "Loss Explorer with 12,000 items must be virtualized via ItemsRepeater");
+
+            var requestsFromLossExplorer = Volatile.Read(ref imageRequests) - requestsAfterBm;
+            requestsFromLossExplorer.Should().BeLessThan(100,
+                "Loss Explorer must only hydrate icons for realized viewport cards, never all 12,000 items");
+        }
+        finally
+        {
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static CurrentLossExplorerCache CreateSyntheticLossExplorerCache(ItemCatalog catalog, int count)
+    {
+        var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var entries = catalog.Entries;
+        var items = new List<CurrentLossExplorerCachedItem>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = entries[i % entries.Count];
+            var quality = (i % 5) + 1;
+            items.Add(new CurrentLossExplorerCachedItem
+            {
+                ItemUniqueName = entry.UniqueName,
+                QualityLevel = quality,
+                EquipmentQuantity = 1m + (i % 10),
+                InventoryQuantity = (i % 2) == 0 ? 2m : 0m,
+                UnitValue = (ulong)(10_000 + (i * 13)),
+                HasPrice = true
+            });
+        }
+
+        return new CurrentLossExplorerCache
+        {
+            CreatedUtc = now,
+            LastSuccessfulSyncUtc = now,
+            ObservedDays = [DateOnly.FromDateTime(now)],
+            DailyEventCounts = [new CurrentLossExplorerDailyEventCount { Day = DateOnly.FromDateTime(now), EventCount = 500 }],
+            Items = items
+        };
     }
 
     private static int WalkAllTabsAndSubTabs(Window window, TabControl mainTabs)

@@ -11,6 +11,16 @@ public partial class CraftingControl : UserControl
     public CraftingControl()
     {
         InitializeComponent();
+        BlackMarketItemsListBox.ContainerPrepared += BlackMarketItemsListBox_ContainerPrepared;
+    }
+
+    private void BlackMarketItemsListBox_ContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (DataContext is CraftingPanelViewModel vm
+            && e.Container.DataContext is BlackMarketItemRowViewModel row)
+        {
+            vm.BlackMarket.EnsureRowIconLoaded(row);
+        }
     }
 
     private void CraftingItemSearchTextBox_GotFocus(object? sender, FocusChangedEventArgs e)

@@ -788,7 +788,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SettingsBackupNow_Click(
+    private async void SettingsBackupNow_Click(
         object? sender,
         RoutedEventArgs e)
     {
@@ -799,7 +799,7 @@ public partial class MainWindow : Window
 
         var dataDirectory = Path.GetDirectoryName(LinuxDesktopPaths.GetDashboardStatisticsPath())
                             ?? AppContext.BaseDirectory;
-        viewModel.SettingsPanel.CreateBackupNow(dataDirectory, out _);
+        await viewModel.SettingsPanel.CreateBackupNowAsync(dataDirectory, viewModel.ShutdownToken);
     }
 
     private void SettingsOpenDebugConsole_Click(

@@ -377,13 +377,19 @@ internal sealed class ItemSearchPanelViewModel : INotifyPropertyChanged
         private set => SetField(ref _showInformation, value);
     }
 
-    public void SetCatalog(ItemCatalog catalog)
+    public void SetCatalog(
+        ItemCatalog catalog,
+        IReadOnlyDictionary<string, ItemSearchItemState>? states = null)
     {
         var previousCategory = _selectedCategory?.Value;
         var previousSubCategory1 = _selectedSubCategory1?.Value;
         var previousSubCategory2 = _selectedSubCategory2?.Value;
         var previousSubCategory3 = _selectedSubCategory3?.Value;
         _catalog = catalog ?? ItemCatalog.Empty;
+        if (states is not null)
+        {
+            _states = states;
+        }
         ItemDetails.SetCatalog(_catalog);
         if (IsFixture && _states.Count == 0)
         {
