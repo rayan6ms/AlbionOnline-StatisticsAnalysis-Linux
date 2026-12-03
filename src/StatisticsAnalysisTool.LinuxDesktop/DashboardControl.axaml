@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
              xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
              x:Class="StatisticsAnalysisTool.LinuxDesktop.DashboardControl"
              Background="Transparent">
@@ -545,7 +546,7 @@
                               <StackPanel Grid.Column="2" HorizontalAlignment="Center">
                                 <Grid Width="36" Height="36">
                                   <Image Width="{Binding ChestIconSize}" Height="{Binding ChestIconSize}" Source="{Binding ChestIcon}" Stretch="Uniform" />
-                                  <Image Width="36" Height="36" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/green_glow.png" Opacity="0.65" />
+                                  <Image Width="36" Height="36" Source="{x:Static local:DashboardControl.CommonChestGlow}" Opacity="0.65" />
                                 </Grid>
                                 <TextBlock Text="{Binding Common}" Margin="0,3,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" HorizontalAlignment="Center" />
                               </StackPanel>
@@ -553,7 +554,7 @@
                               <StackPanel Grid.Column="3" HorizontalAlignment="Center">
                                 <Grid Width="36" Height="36">
                                   <Image Width="{Binding ChestIconSize}" Height="{Binding ChestIconSize}" Source="{Binding ChestIcon}" Stretch="Uniform" />
-                                  <Image Width="36" Height="36" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/blue_glow.png" Opacity="0.65" />
+                                  <Image Width="36" Height="36" Source="{x:Static local:DashboardControl.UncommonChestGlow}" Opacity="0.65" />
                                 </Grid>
                                 <TextBlock Text="{Binding Uncommon}" Margin="0,3,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" HorizontalAlignment="Center" />
                               </StackPanel>
@@ -561,7 +562,7 @@
                               <StackPanel Grid.Column="4" HorizontalAlignment="Center">
                                 <Grid Width="36" Height="36">
                                   <Image Width="{Binding ChestIconSize}" Height="{Binding ChestIconSize}" Source="{Binding ChestIcon}" Stretch="Uniform" />
-                                  <Image Width="36" Height="36" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/purple_glow.png" Opacity="0.65" />
+                                  <Image Width="36" Height="36" Source="{x:Static local:DashboardControl.RareChestGlow}" Opacity="0.65" />
                                 </Grid>
                                 <TextBlock Text="{Binding Rare}" Margin="0,3,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" HorizontalAlignment="Center" />
                               </StackPanel>
@@ -569,7 +570,7 @@
                               <StackPanel Grid.Column="5" HorizontalAlignment="Center">
                                 <Grid Width="36" Height="36">
                                   <Image Width="{Binding ChestIconSize}" Height="{Binding ChestIconSize}" Source="{Binding ChestIcon}" Stretch="Uniform" />
-                                  <Image Width="36" Height="36" Source="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/gold_glow.png" Opacity="0.65" />
+                                  <Image Width="36" Height="36" Source="{x:Static local:DashboardControl.LegendaryChestGlow}" Opacity="0.65" />
                                 </Grid>
                                 <TextBlock Text="{Binding Legendary}" Margin="0,3,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SolidColorBrush.Text.1}" HorizontalAlignment="Center" />
                               </StackPanel>

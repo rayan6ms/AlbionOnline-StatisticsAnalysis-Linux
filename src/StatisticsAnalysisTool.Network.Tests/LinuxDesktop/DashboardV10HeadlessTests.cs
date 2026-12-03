@@ -21,6 +21,63 @@ namespace StatisticsAnalysisTool.Network.Tests.LinuxDesktop;
 public sealed class DashboardV10HeadlessTests
 {
     [AvaloniaTest]
+    public void DashboardControl_ReusesLiveRowsAndChestGlowsAcrossRefreshes()
+    {
+        var nowUtc = new DateTime(2026, 11, 26, 18, 0, 0, DateTimeKind.Utc);
+        using var panel = new DashboardPanelViewModel(LoadTranslations(), timeZone: TimeZoneInfo.Utc);
+        var snapshot = CreateRichHostSnapshot(nowUtc);
+        panel.ApplyHostSnapshot(snapshot, nowUtc);
+
+        var control = new DashboardControl { DataContext = panel };
+        var window = new Window { Width = 1280, Height = 860, Content = control };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var originalChestCards = panel.LootedChestCards.ToArray();
+            var originalRankingRow = panel.FameRankingItems[0];
+            var originalSessionFilter = panel.SessionFilters[0];
+            var originalLootRow = panel.RecentLootItems[0];
+            var glowImages = GetGlowImages();
+
+            for (var update = 0; update < 12; update++)
+            {
+                panel.ApplyHostSnapshot(snapshot with { }, nowUtc.AddMilliseconds(update * 350));
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            GetGlowImages().Should().Equal(glowImages);
+            glowImages.Should().HaveCount(originalChestCards.Length * 4);
+            glowImages.Select(image => image.Source).Should().NotContainNulls();
+            glowImages.Select(image => image.Source).Distinct().Should().HaveCount(4);
+            panel.FameRankingItems[0].Should().BeSameAs(originalRankingRow);
+            panel.SessionFilters[0].Should().BeSameAs(originalSessionFilter);
+            panel.RecentLootItems[0].Should().BeSameAs(originalLootRow);
+
+            var record = snapshot.Files.Single();
+            var chest = record.Entries.First(entry => entry.ValueType == 11);
+            panel.ApplyHostSnapshot(snapshot with
+            {
+                Files = [record with { Entries = [.. record.Entries, chest with { OccurredAtUtc = nowUtc.AddMinutes(-1) }] }]
+            }, nowUtc);
+            Dispatcher.UIThread.RunJobs();
+
+            panel.LootedChestCards[0].TotalText.Should().Be("3");
+            panel.LootedChestCards[1].Should().BeSameAs(originalChestCards[1]);
+            GetGlowImages().Select(image => image.Source).Distinct().Should().HaveCount(4);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Image[] GetGlowImages() => control.GetVisualDescendants().OfType<Image>()
+            .Where(image => image.Opacity == 0.65)
+            .ToArray();
+    }
+
+    [AvaloniaTest]
     public void DashboardControl_RendersAllFiveV10Tabs_Filters_Chart_And_Projections()
     {
         var translations = LoadTranslations();

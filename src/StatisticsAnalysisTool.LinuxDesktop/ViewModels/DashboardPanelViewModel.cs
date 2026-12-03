@@ -46,7 +46,7 @@ internal sealed class DashboardContentFilterItem
     public override string ToString() => DisplayName;
 }
 
-internal sealed class DashboardSessionFilterItem
+internal sealed record DashboardSessionFilterItem
 {
     public DashboardSessionFilterItem(Guid? sessionId, string displayName, bool canDelete)
     {
@@ -85,7 +85,7 @@ internal sealed class DashboardFactionOptionItem
     public override string ToString() => DisplayName;
 }
 
-internal sealed class DashboardSummaryCardViewModel
+internal sealed record DashboardSummaryCardViewModel
 {
     public DashboardSummaryCardViewModel(
         string title,
@@ -128,7 +128,7 @@ internal sealed class DashboardSummaryCardViewModel
     public bool HasPerHour => !string.IsNullOrWhiteSpace(FormattedPerHour);
 }
 
-internal sealed class DashboardContentRankingRowViewModel
+internal sealed record DashboardContentRankingRowViewModel
 {
     public DashboardContentRankingRowViewModel(
         DashboardContentType content,
@@ -154,7 +154,7 @@ internal sealed class DashboardContentRankingRowViewModel
     public string BarColorHex { get; }
 }
 
-internal sealed class DashboardLootedChestCardViewModel
+internal sealed record DashboardLootedChestCardViewModel
 {
     public DashboardLootedChestCardViewModel(
         DashboardContentType contentType,
@@ -245,7 +245,7 @@ internal sealed class DashboardChartSeriesFilterItem : INotifyPropertyChanged
     }
 }
 
-internal sealed class DashboardLootBreakdownRowViewModel
+internal sealed record DashboardLootBreakdownRowViewModel
 {
     public DashboardLootBreakdownRowViewModel(
         string name,
@@ -268,7 +268,7 @@ internal sealed class DashboardLootBreakdownRowViewModel
     public string BarColorHex { get; }
 }
 
-internal sealed class DashboardLootAreaRowViewModel
+internal sealed record DashboardLootAreaRowViewModel
 {
     public DashboardLootAreaRowViewModel(
         string name,
@@ -300,7 +300,7 @@ internal sealed class DashboardLootAreaRowViewModel
     public string ShareText { get; }
 }
 
-internal sealed class DashboardLootItemRowViewModel
+internal sealed record DashboardLootItemRowViewModel
 {
     public DashboardLootItemRowViewModel(
         string name,
@@ -326,7 +326,7 @@ internal sealed class DashboardLootItemRowViewModel
     public string TimeText { get; }
 }
 
-internal sealed class DashboardCombatLocationRowViewModel
+internal sealed record DashboardCombatLocationRowViewModel
 {
     public DashboardCombatLocationRowViewModel(
         string name,
@@ -355,7 +355,7 @@ internal sealed class DashboardCombatLocationRowViewModel
     public string EstimatedLootText { get; }
 }
 
-internal sealed class DashboardCombatEventRowViewModel
+internal sealed record DashboardCombatEventRowViewModel
 {
     public DashboardCombatEventRowViewModel(
         string relativeTime,
@@ -389,7 +389,7 @@ internal sealed class DashboardCombatEventRowViewModel
     public string EstimatedValueText { get; }
 }
 
-internal sealed class DashboardQualityRerollRowViewModel
+internal sealed record DashboardQualityRerollRowViewModel
 {
     public DashboardQualityRerollRowViewModel(
         string qualityName,
@@ -851,8 +851,10 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         get => _selectedSessionFilter;
         set
         {
-            if (SetField(ref _selectedSessionFilter, value))
+            if (!ReferenceEquals(_selectedSessionFilter, value))
             {
+                _selectedSessionFilter = value;
+                OnPropertyChanged();
                 OnPropertyChanged(nameof(CanDeleteSelectedSession));
                 _deleteSessionCommand.RaiseCanExecuteChanged();
                 if (!_suppressSelectionCallbacks)
@@ -1528,12 +1530,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         TotalFameByContentText = FormatShort(snapshot.TotalFameByContent, culture);
         TotalSilverByContentText = FormatShort(snapshot.TotalSilverByContent, culture);
-        ReplaceCollection(FameRankingItems, snapshot.FameRanking.Select(x => BuildRankingRow(x, culture)));
-        ReplaceCollection(SilverRankingItems, snapshot.SilverRanking.Select(x => BuildRankingRow(x, culture)));
+        UpdateCollection(FameRankingItems, snapshot.FameRanking.Select(x => BuildRankingRow(x, culture)));
+        UpdateCollection(SilverRankingItems, snapshot.SilverRanking.Select(x => BuildRankingRow(x, culture)));
         OnPropertyChanged(nameof(HasFameRanking));
         OnPropertyChanged(nameof(HasSilverRanking));
 
-        ReplaceCollection(LootedChestCards, snapshot.LootedChests.Select(x => BuildChestCard(x, culture)));
+        UpdateCollection(LootedChestCards, snapshot.LootedChests.Select(x => BuildChestCard(x, culture)));
         UpdateHistoryChart(snapshot);
         UpdateLootTab(snapshot.Loot, culture);
         UpdateCombatTab(snapshot.Combat, culture);
@@ -1553,27 +1555,14 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         _suppressSelectionCallbacks = true;
         try
         {
-            SessionFilters.Clear();
-            if (labels.Count == 0)
-            {
-                SessionFilters.Add(new DashboardSessionFilterItem(null, Translations.AllSessions, false));
-            }
-            else
-            {
-                foreach (var label in labels)
-                {
-                    SessionFilters.Add(new DashboardSessionFilterItem(
-                        label.Choice.SessionId,
-                        label.Label,
-                        label.Choice.CanDelete));
-                }
-            }
-
+            IEnumerable<DashboardSessionFilterItem> options = labels.Count == 0
+                ? [new DashboardSessionFilterItem(null, Translations.AllSessions, false)]
+                : labels.Select(label => new DashboardSessionFilterItem(
+                    label.Choice.SessionId, label.Label, label.Choice.CanDelete));
+            UpdateCollection(SessionFilters, options);
             var match = SessionFilters.FirstOrDefault(x => x.SessionId == selectedSessionId)
                 ?? SessionFilters[0];
-            SetField(ref _selectedSessionFilter, match, nameof(SelectedSessionFilter));
-            OnPropertyChanged(nameof(CanDeleteSelectedSession));
-            _deleteSessionCommand.RaiseCanExecuteChanged();
+            SelectedSessionFilter = match;
         }
         finally
         {
@@ -1659,12 +1648,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             LootAverageValueText = "0";
             LootPerHourText = $"0/{Translations.HourAbbreviation}";
             OnPropertyChanged(nameof(LootPerHourInline));
-            ValueDistribution.Clear();
-            TierDistribution.Clear();
-            EnchantmentDistribution.Clear();
-            TopLootAreas.Clear();
-            RecentLootItems.Clear();
-            MostValuableLootItems.Clear();
+            UpdateCollection(ValueDistribution, []);
+            UpdateCollection(TierDistribution, []);
+            UpdateCollection(EnchantmentDistribution, []);
+            UpdateCollection(TopLootAreas, []);
+            UpdateCollection(RecentLootItems, []);
+            UpdateCollection(MostValuableLootItems, []);
         }
         else
         {
@@ -1675,7 +1664,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             LootPerHourText = $"{FormatShort(loot.LootPerHour, culture)}/{Translations.HourAbbreviation}";
             OnPropertyChanged(nameof(LootPerHourInline));
 
-            ReplaceCollection(ValueDistribution, loot.ValueDistribution.Select(x =>
+            UpdateCollection(ValueDistribution, loot.ValueDistribution.Select(x =>
                 new DashboardLootBreakdownRowViewModel(
                     x.Name,
                     x.ItemCount.ToString("N0", culture),
@@ -1683,7 +1672,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                     Math.Clamp(x.SharePercentage * 1.8, 0, 180),
                     "#3498DB")));
 
-            ReplaceCollection(TierDistribution, loot.TierDistribution.Select(x =>
+            UpdateCollection(TierDistribution, loot.TierDistribution.Select(x =>
                 new DashboardLootBreakdownRowViewModel(
                     x.Name,
                     x.ItemCount.ToString("N0", culture),
@@ -1691,7 +1680,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                     Math.Clamp(x.SharePercentage * 1.8, 0, 180),
                     "#9B59B6")));
 
-            ReplaceCollection(EnchantmentDistribution, loot.EnchantmentDistribution.Select(x =>
+            UpdateCollection(EnchantmentDistribution, loot.EnchantmentDistribution.Select(x =>
                 new DashboardLootBreakdownRowViewModel(
                     x.Name,
                     x.ItemCount.ToString("N0", culture),
@@ -1699,7 +1688,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                     Math.Clamp(x.SharePercentage * 1.8, 0, 180),
                     "#2ECC71")));
 
-            ReplaceCollection(TopLootAreas, loot.TopAreas.Select(x =>
+            UpdateCollection(TopLootAreas, loot.TopAreas.Select(x =>
                 new DashboardLootAreaRowViewModel(
                     x.Name,
                     TryLoadRelativeAsset(x.IconSource),
@@ -1710,8 +1699,8 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                     x.VisitCount.ToString("N0", culture),
                     $"{x.SharePercentage.ToString("0.0", culture)}%")));
 
-            ReplaceCollection(RecentLootItems, loot.RecentItems.Select(x => BuildLootItemRow(x, culture)));
-            ReplaceCollection(MostValuableLootItems, loot.MostValuableItems.Select(x => BuildLootItemRow(x, culture)));
+            UpdateCollection(RecentLootItems, loot.RecentItems.Select(x => BuildLootItemRow(x, culture)));
+            UpdateCollection(MostValuableLootItems, loot.MostValuableItems.Select(x => BuildLootItemRow(x, culture)));
         }
 
         OnPropertyChanged(nameof(HasTopLootAreas));
@@ -1731,9 +1720,9 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             CombatPlayerCorpseLootText = "0";
             CombatKillLootValueText = "0";
             CombatDeathLootValueText = "0";
-            TopKillLocations.Clear();
-            TopDeathLocations.Clear();
-            RecentCombatEvents.Clear();
+            UpdateCollection(TopKillLocations, []);
+            UpdateCollection(TopDeathLocations, []);
+            UpdateCollection(RecentCombatEvents, []);
         }
         else
         {
@@ -1746,7 +1735,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             CombatDeathLootValueText = FormatShort(combat.TotalDeathLootValue, culture);
             CombatPlayerCorpseLootText = $"{CombatKillLootValueText} / {CombatDeathLootValueText}";
 
-            ReplaceCollection(TopKillLocations, combat.TopKillLocations.Select(x =>
+            UpdateCollection(TopKillLocations, combat.TopKillLocations.Select(x =>
                 new DashboardCombatLocationRowViewModel(
                     x.Name,
                     TryLoadRelativeAsset(x.IconSource),
@@ -1756,7 +1745,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                     "#2ECC71",
                     FormatShort(x.EstimatedLootValue, culture))));
 
-            ReplaceCollection(TopDeathLocations, combat.TopDeathLocations.Select(x =>
+            UpdateCollection(TopDeathLocations, combat.TopDeathLocations.Select(x =>
                 new DashboardCombatLocationRowViewModel(
                     x.Name,
                     TryLoadRelativeAsset(x.IconSource),
@@ -1766,7 +1755,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                     "#E74C3C",
                     FormatShort(x.EstimatedLootValue, culture))));
 
-            ReplaceCollection(RecentCombatEvents, combat.RecentEvents.Select(x =>
+            UpdateCollection(RecentCombatEvents, combat.RecentEvents.Select(x =>
                 new DashboardCombatEventRowViewModel(
                     x.RelativeTime,
                     x.Result,
@@ -1808,7 +1797,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             EconomyRepairDeltaText = "→ 0 (0.0%)";
             EconomyQualityDeltaText = "→ 0 (0.0%)";
             OnPropertyChanged(nameof(EconomyReSpecDetailColumns));
-            QualityRerollRows.Clear();
+            UpdateCollection(QualityRerollRows, []);
             return;
         }
 
@@ -1833,7 +1822,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         EconomyTotalRerollCountText = economy.TotalItemQualityRerollCount.ToString("N0", culture);
         EconomyQualityDeltaText = FormatDeltaWithAmount(summaries.GetValueOrDefault(12), culture);
 
-        ReplaceCollection(QualityRerollRows, economy.QualityRerolls.Select(q =>
+        UpdateCollection(QualityRerollRows, economy.QualityRerolls.Select(q =>
         {
             var (label, color, borderImage) = q.ItemQuality switch
             {
@@ -1899,7 +1888,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             if (!string.Equals(_lastMobTypeFiltersFingerprint, typeFiltersFingerprint, StringComparison.Ordinal))
             {
                 _lastMobTypeFiltersFingerprint = typeFiltersFingerprint;
-                ReplaceCollection(MobTypeCategoryFilters, mobs.MobTypeCategoryFilters);
+                UpdateCollection(MobTypeCategoryFilters, mobs.MobTypeCategoryFilters);
             }
 
             var selectedType = MobTypeCategoryFilters.FirstOrDefault(x =>
@@ -1911,7 +1900,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             if (!string.Equals(_lastMobFactionFiltersFingerprint, factionFiltersFingerprint, StringComparison.Ordinal))
             {
                 _lastMobFactionFiltersFingerprint = factionFiltersFingerprint;
-                ReplaceCollection(MobFactionFilters, mobs.FactionFilters);
+                UpdateCollection(MobFactionFilters, mobs.FactionFilters);
             }
 
             var selectedFaction = MobFactionFilters.FirstOrDefault(x =>
@@ -2304,12 +2293,26 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         return LinuxAssetBitmapCache.TryGetOrLoad(uri, decodeWidth: 64);
     }
 
-    private static void ReplaceCollection<T>(ObservableCollection<T> target, IEnumerable<T> items)
+    private static void UpdateCollection<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {
-        target.Clear();
+        var index = 0;
         foreach (var item in items)
         {
-            target.Add(item);
+            if (index == target.Count)
+            {
+                target.Add(item);
+            }
+            else if (!EqualityComparer<T>.Default.Equals(target[index], item))
+            {
+                target[index] = item;
+            }
+
+            index++;
+        }
+
+        while (target.Count > index)
+        {
+            target.RemoveAt(target.Count - 1);
         }
     }
 
