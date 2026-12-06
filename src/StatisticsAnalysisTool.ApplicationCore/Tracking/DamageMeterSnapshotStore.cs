@@ -206,8 +206,10 @@ public sealed class DamageMeterSnapshotFactory(
         var combatTime = GetCombatTime(player, timestamp);
         var dps = GetPerSecond(player.Damage, player, timestamp);
         var hps = GetPerSecond(player.Heal, player, timestamp);
-        var mainHand = _metadataResolver.GetItem(
-            player.Equipment?.MainHand ?? 0);
+        var mainHandIndex = player.LastContributionWeaponItemIndex > 0
+            ? player.LastContributionWeaponItemIndex
+            : player.Equipment?.MainHand ?? 0;
+        var mainHand = _metadataResolver.GetItem(mainHandIndex);
         var spells = player.Spells ?? [];
         return new DamageMeterStoredPlayer
         {
@@ -360,13 +362,7 @@ public sealed class DamageMeterSnapshotFactory(
         DamageMeterPlayerSnapshot player,
         DateTimeOffset timestamp)
     {
-        var active = (player.CombatIntervals ?? [])
-            .Where(x => x.EndTime is null && timestamp > x.StartTime)
-            .Aggregate(
-                TimeSpan.Zero,
-                (sum, interval) =>
-                    sum + (timestamp - interval.StartTime));
-        return player.CombatTime + active;
+        return DamageMeterSessionService.GetEffectiveCombatTime(player, timestamp);
     }
 
     private static double GetPerSecond(

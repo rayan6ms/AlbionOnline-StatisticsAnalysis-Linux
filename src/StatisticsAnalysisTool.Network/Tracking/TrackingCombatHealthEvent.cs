@@ -147,6 +147,9 @@ internal sealed class TrackingCombatHealthEventAccumulator
             case EventCodes.PartyJoined:
                 SetParty(packet.Parameters, observedAt);
                 break;
+            case EventCodes.PartyDisbanded:
+                DisbandParty();
+                break;
             case EventCodes.PartyPlayerJoined:
                 AddPartyPlayer(packet.Parameters, observedAt);
                 break;
@@ -621,15 +624,34 @@ internal sealed class TrackingCombatHealthEventAccumulator
         Dictionary<byte, object> parameters,
         DateTimeOffset observedAt)
     {
+        var guids = TrackingPacketValueConverter.ToGuids(Get(parameters, 8));
+        var names = ToStrings(Get(parameters, 9));
+        var validCount = 0;
+        for (var index = 0; index < guids.Count; index++)
+        {
+            if (guids[index] != Guid.Empty)
+            {
+                validCount++;
+            }
+        }
+
+        if (validCount == 0)
+        {
+            return;
+        }
+
         foreach (var player in _players.Values)
         {
             player.IsInParty = false;
         }
 
-        var guids = TrackingPacketValueConverter.ToGuids(Get(parameters, 8));
-        var names = ToStrings(Get(parameters, 9));
         for (var index = 0; index < guids.Count; index++)
         {
+            if (guids[index] == Guid.Empty)
+            {
+                continue;
+            }
+
             AddOrUpdatePlayer(
                 guids[index],
                 null,
@@ -641,6 +663,15 @@ internal sealed class TrackingCombatHealthEventAccumulator
             {
                 EmitEquipment(player, observedAt);
             }
+        }
+    }
+
+    private void DisbandParty()
+    {
+        foreach (var player in _players.Values)
+        {
+            player.IsInParty = _localPlayerGuid.HasValue
+                               && player.CharacterGuid == _localPlayerGuid.Value;
         }
     }
 
@@ -794,7 +825,7 @@ internal sealed class TrackingCombatHealthEventAccumulator
             AddHealthUpdate(
                 affectedObjectId,
                 ReadDoubleAt(healthChangesRaw, index),
-                index < newHealthValuesLen ? ReadDoubleAt(newHealthValuesRaw, index) : null,
+                index < newHealthValuesLen ? ReadNullableDoubleAt(newHealthValuesRaw, index) : null,
                 ReadIntAt(effectTypesRaw, index),
                 index < effectOriginsLen ? ReadIntAt(effectOriginsRaw, index) : 9,
                 causerObjectId,
@@ -811,6 +842,29 @@ internal sealed class TrackingCombatHealthEventAccumulator
         IList list => list.Count,
         _ => 0
     };
+
+    private static double? ReadNullableDoubleAt(object sequence, int index)
+    {
+        return sequence switch
+        {
+            float[] a when index < a.Length => a[index],
+            double[] a when index < a.Length => a[index],
+            int[] a when index < a.Length => a[index],
+            long[] a when index < a.Length => a[index],
+            short[] a when index < a.Length => a[index],
+            byte[] a when index < a.Length => a[index],
+            Array a when index < a.Length => a.GetValue(index) is { } val
+                ? TrackingPacketValueConverter.ToDouble(val)
+                : null,
+            IReadOnlyList<object> l when index < l.Count => l[index] is { } val
+                ? TrackingPacketValueConverter.ToDouble(val)
+                : null,
+            IList l when index < l.Count => l[index] is { } val
+                ? TrackingPacketValueConverter.ToDouble(val)
+                : null,
+            _ => null
+        };
+    }
 
     private static double ReadDoubleAt(object sequence, int index)
     {
@@ -963,7 +1017,9 @@ internal sealed class TrackingCombatHealthEventAccumulator
             _players.Add(characterGuid, player);
         }
 
-        if (!string.IsNullOrWhiteSpace(name))
+        if (!string.IsNullOrWhiteSpace(name)
+            && !(string.Equals(name, "PA", StringComparison.Ordinal)
+                 && !string.IsNullOrWhiteSpace(player.Name)))
         {
             player.Name = name;
         }

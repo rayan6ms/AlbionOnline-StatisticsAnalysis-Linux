@@ -8,10 +8,12 @@ internal static class TrackingPacketValueConverter
         {
             byte x => x,
             short x => x,
+            ushort x => x,
             int x => x,
-            long x => checked((int) x),
-            float x => checked((int) x),
-            double x => checked((int) x),
+            uint x when x <= int.MaxValue => (int) x,
+            long x when x is >= int.MinValue and <= int.MaxValue => (int) x,
+            float x when !float.IsNaN(x) && !float.IsInfinity(x) && x is >= int.MinValue and <= int.MaxValue => (int) x,
+            double x when !double.IsNaN(x) && !double.IsInfinity(x) && x is >= int.MinValue and <= int.MaxValue => (int) x,
             _ => 0
         };
     }
@@ -22,10 +24,12 @@ internal static class TrackingPacketValueConverter
         {
             byte x => x,
             short x => x,
+            ushort x => x,
             int x => x,
+            uint x => x,
             long x => x,
-            float x => checked((long) x),
-            double x => checked((long) x),
+            float x when !float.IsNaN(x) && !float.IsInfinity(x) => (long) x,
+            double x when !double.IsNaN(x) && !double.IsInfinity(x) => (long) x,
             _ => 0
         };
     }
@@ -36,7 +40,9 @@ internal static class TrackingPacketValueConverter
         {
             byte x => x,
             short x => x,
+            ushort x => x,
             int x => x,
+            uint x => x,
             long x => x,
             float x => x,
             double x => x,

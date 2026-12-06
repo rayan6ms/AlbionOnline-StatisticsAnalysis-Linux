@@ -73,6 +73,34 @@ internal sealed class LinuxItemImageService(
         return lazy.Value;
     }
 
+    public Task<IImage?> GetSpellAsync(
+        string spellUniqueName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(spellUniqueName))
+        {
+            return Task.FromResult<IImage?>(null);
+        }
+
+        var cacheKey = $"spell:{spellUniqueName}";
+        if (TryGetCached(cacheKey, out var cached))
+        {
+            return Task.FromResult<IImage?>(cached);
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<IImage?>(cancellationToken);
+        }
+
+        var lazy = _inFlight.GetOrAdd(
+            cacheKey,
+            _ => new Lazy<Task<IImage?>>(
+                () => Task.Run(() => LoadAndCacheSpellAsync(cacheKey, spellUniqueName, cancellationToken)),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+        return lazy.Value;
+    }
+
     public int GetCachedImageCount()
     {
         var current = Volatile.Read(ref _cachedDiskImageCount);
@@ -164,6 +192,107 @@ internal sealed class LinuxItemImageService(
         finally
         {
             _inFlight.TryRemove(item.UniqueName, out _);
+        }
+    }
+
+    private async Task<IImage?> LoadAndCacheSpellAsync(
+        string cacheKey,
+        string spellUniqueName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var image = await LoadSpellAsync(spellUniqueName, cancellationToken).ConfigureAwait(false);
+            if (image is not null)
+            {
+                PutCached(cacheKey, image);
+            }
+
+            return image;
+        }
+        finally
+        {
+            _inFlight.TryRemove(cacheKey, out _);
+        }
+    }
+
+    private async Task<IImage?> LoadSpellAsync(
+        string spellUniqueName,
+        CancellationToken cancellationToken)
+    {
+        var fileName = GetSafeFileName(spellUniqueName);
+        if (fileName is null)
+        {
+            return null;
+        }
+
+        var cachePath = Path.Combine(cacheDirectory, "spells", $"{fileName}.png");
+        Bitmap? cached;
+        await _diskDecodeSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cached = TryLoad(cachePath);
+        }
+        finally
+        {
+            _diskDecodeSlots.Release();
+        }
+
+        if (cached is not null || !allowDownloads)
+        {
+            return cached;
+        }
+
+        await _downloadSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cached = TryLoad(cachePath);
+            if (cached is not null)
+            {
+                return cached;
+            }
+
+            var renderUri = new Uri(
+                $"https://render.albiononline.com/v1/spell/{Uri.EscapeDataString(spellUniqueName)}");
+            using var response = await httpClient.GetAsync(
+                    renderUri,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength is > MaximumImageBytes)
+            {
+                return null;
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (bytes.Length == 0 || bytes.Length > MaximumImageBytes)
+            {
+                return null;
+            }
+
+            using var imageStream = new MemoryStream(bytes, writable: false);
+            var image = DecodeScaledBitmap(imageStream);
+            Persist(cachePath, bytes);
+            return image;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or NotSupportedException
+                                       or ArgumentException)
+        {
+            return null;
+        }
+        finally
+        {
+            _downloadSlots.Release();
         }
     }
 

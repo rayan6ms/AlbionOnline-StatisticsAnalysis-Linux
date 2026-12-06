@@ -322,10 +322,13 @@ internal sealed class PartyPanelViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler<IReadOnlyList<string>>? DeathAlertTriggered;
+    public event EventHandler? PartyHeaderChanged;
 
     public DashboardTranslations Translations => _translations;
     public CurrentPartyService Service => _service;
     public ObservableCollection<PartyMemberRowViewModel> Members { get; } = [];
+    public IReadOnlyList<CurrentPartyMemberState> HeaderMembers => _headerMembers;
+    private IReadOnlyList<CurrentPartyMemberState> _headerMembers = [];
 
     public string AverageIpLabel => $"{_translations.AverageIp}:";
     public string AverageBasicIpLabel => $"{_translations.AverageBasicIp}:";
@@ -422,10 +425,13 @@ internal sealed class PartyPanelViewModel : INotifyPropertyChanged
         var result = _captureAdapter.Apply(snapshot);
         if (result.ProcessedEntityEventCount > 0)
         {
+            var partySnapshot = _service.CreateSnapshot();
+            UpdateHeaderMembers(partySnapshot.Members);
+
             if (_isHostVisible)
             {
                 _refreshPending = false;
-                Refresh();
+                RefreshFromSnapshot(partySnapshot);
             }
             else
             {
@@ -462,6 +468,41 @@ internal sealed class PartyPanelViewModel : INotifyPropertyChanged
     public void Refresh()
     {
         var snapshot = _service.CreateSnapshot();
+        UpdateHeaderMembers(snapshot.Members);
+        RefreshFromSnapshot(snapshot);
+    }
+
+    private void UpdateHeaderMembers(IReadOnlyList<CurrentPartyMemberState> members)
+    {
+        var ordered = members
+            .OrderByDescending(m => m.IsLocalPlayer)
+            .ThenBy(m => m.Username, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var changed = ordered.Length != _headerMembers.Count;
+        if (!changed)
+        {
+            for (var i = 0; i < ordered.Length; i++)
+            {
+                if (ordered[i].Guid != _headerMembers[i].Guid
+                    || !string.Equals(ordered[i].Username, _headerMembers[i].Username, StringComparison.Ordinal)
+                    || ordered[i].IsLocalPlayer != _headerMembers[i].IsLocalPlayer)
+                {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            _headerMembers = ordered;
+            OnPropertyChanged(nameof(HeaderMembers));
+            PartyHeaderChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void RefreshFromSnapshot(CurrentPartySnapshot snapshot)
+    {
 
         if (_expandedSpellsMembers.Count > 0)
         {

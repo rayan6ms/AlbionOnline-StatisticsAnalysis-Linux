@@ -1,4 +1,5 @@
 using StatisticsAnalysisTool.ApplicationCore.Dashboard;
+using StatisticsAnalysisTool.ApplicationCore.Tracking;
 using StatisticsAnalysisTool.Network;
 using StatisticsAnalysisTool.Network.Tracking;
 
@@ -32,9 +33,13 @@ public sealed class CurrentDamageMeterCaptureAdapter
     private readonly Func<int, CurrentDamageMeterSpellMetadata?>? _resolveSpellMetadata;
     private readonly Func<int, double, int, CurrentCombatMobMetadata?>? _resolveMobMetadata;
     private readonly Dictionary<Guid, int> _mainHandByPlayerGuid = [];
+    private readonly Dictionary<Guid, double> _lastPlayerHealthByGuid = [];
+    private readonly Dictionary<DashboardContentType, CurrentDamageStatsTracker> _statsTrackersByContent = [];
+    private readonly Dictionary<DashboardContentType, Dictionary<Guid, ContentPlayerState>> _playersByContent = [];
     private readonly Dictionary<long, CurrentCombatMobMetadata> _mobMetadataByObjectId = [];
     private readonly Dictionary<long, CurrentCombatMobDamageStats> _mobsByObjectId = [];
     private CurrentDamageMeterZoneContext _currentZone = new(string.Empty, string.Empty, DashboardContentType.Others, -1);
+    private bool _combatModeWasCombatOver;
     private long _mobVersion;
     private DateTimeOffset? _lastCaptureStartedAt;
     private long _lastHealthSequence;
@@ -63,14 +68,67 @@ public sealed class CurrentDamageMeterCaptureAdapter
     public IReadOnlyList<CurrentCombatMobDamageStats> SnapshotMobs() =>
         _mobsByObjectId.Values.Select(m => m.Clone()).ToArray();
 
-    public void Reset()
+    public CurrentDamageStatsSnapshotDto CreateStatsSnapshot(
+        DashboardContentType? contentType = null,
+        IEnumerable<Guid>? activePlayerGuids = null,
+        IEnumerable<Guid>? healingPlayerGuids = null,
+        Func<int, int>? resolvePresentationSpellIndex = null,
+        Func<int, string?>? resolveSpellUniqueName = null)
+    {
+        var tracker = contentType.HasValue
+            ? _statsTrackersByContent.GetValueOrDefault(contentType.Value)
+            : _statsTracker;
+        if (tracker is null)
+        {
+            return new CurrentDamageStatsSnapshotDto();
+        }
+
+        return tracker.CreateSnapshot(
+            activePlayerGuids,
+            healingPlayerGuids,
+            resolvePresentationSpellIndex,
+            resolveSpellUniqueName);
+    }
+
+    public IReadOnlyList<DamageMeterPlayerSnapshot> SnapshotContentPlayers(
+        DashboardContentType contentType)
+    {
+        if (!_playersByContent.TryGetValue(contentType, out var players)
+            || players.Count == 0)
+        {
+            return [];
+        }
+
+        return players.Values
+            .Where(x => x.Damage > 0 || x.Heal > 0 || x.Overheal > 0 || x.TakenDamage > 0)
+            .Select(x => x.ToSnapshot(_mainHandByPlayerGuid.GetValueOrDefault(x.CharacterGuid)))
+            .OrderByDescending(x => x.Damage)
+            .ThenBy(x => x.Name, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    public void ClearSessionStats()
     {
         _statsTracker.Clear();
+        foreach (var tracker in _statsTrackersByContent.Values)
+        {
+            tracker.Clear();
+        }
+
+        _statsTrackersByContent.Clear();
+        _playersByContent.Clear();
+        _lastPlayerHealthByGuid.Clear();
+        _mobsByObjectId.Clear();
+        _mobVersion = 0;
+    }
+
+    public void Reset()
+    {
+        ClearSessionStats();
         _mainHandByPlayerGuid.Clear();
         _mobMetadataByObjectId.Clear();
-        _mobsByObjectId.Clear();
         _currentZone = new(string.Empty, string.Empty, DashboardContentType.Others, -1);
-        _mobVersion = 0;
+        _combatModeWasCombatOver = false;
         _lastCaptureStartedAt = null;
         _lastHealthSequence = 0;
         _lastLifecycleSequence = 0;
@@ -80,7 +138,10 @@ public sealed class CurrentDamageMeterCaptureAdapter
 
     public CurrentDamageMeterCaptureReplayResult Apply(
         TrackingPacketSnapshot? snapshot,
-        bool onlyDamageToPlayersCounts = false)
+        bool onlyDamageToPlayersCounts = false,
+        bool isTrackingActive = true,
+        bool resetByMapChange = false,
+        bool resetBeforeCombat = false)
     {
         if (snapshot is null)
         {
@@ -106,7 +167,10 @@ public sealed class CurrentDamageMeterCaptureAdapter
         var processedMobCache = ApplyMobCacheEvents(snapshot);
         var (processedHealth, processedLifecycle) = ApplyInterleavedCombatEvents(
             snapshot,
-            onlyDamageToPlayersCounts);
+            onlyDamageToPlayersCounts,
+            isTrackingActive,
+            resetByMapChange,
+            resetBeforeCombat);
 
         return new CurrentDamageMeterCaptureReplayResult(
             processedHealth,
@@ -187,7 +251,10 @@ public sealed class CurrentDamageMeterCaptureAdapter
 
     private (int ProcessedHealth, int ProcessedLifecycle) ApplyInterleavedCombatEvents(
         TrackingPacketSnapshot snapshot,
-        bool onlyDamageToPlayersCounts)
+        bool onlyDamageToPlayersCounts,
+        bool isTrackingActive,
+        bool resetByMapChange,
+        bool resetBeforeCombat)
     {
         var healthEvents = snapshot.CombatHealthEvents ?? [];
         var latestHealthSeq = snapshot.LatestCombatHealthEventSequence ?? 0;
@@ -236,14 +303,18 @@ public sealed class CurrentDamageMeterCaptureAdapter
             if (canTakeLifecycle)
             {
                 var lc = unseenLifecycle[lIdx++];
-                ApplyLifecycleEvent(lc);
+                ApplyLifecycleEvent(lc, resetByMapChange, resetBeforeCombat);
                 _lastLifecycleSequence = lc.Sequence;
                 processedLifecycle++;
             }
             else
             {
                 var he = unseenHealth[hIdx++];
-                ApplyHealthEvent(he, onlyDamageToPlayersCounts);
+                if (isTrackingActive)
+                {
+                    ApplyHealthEvent(he, onlyDamageToPlayersCounts);
+                }
+
                 _lastHealthSequence = he.Sequence;
                 processedHealth++;
             }
@@ -264,11 +335,64 @@ public sealed class CurrentDamageMeterCaptureAdapter
         return (processedHealth, processedLifecycle);
     }
 
-    private void ApplyLifecycleEvent(TrackingCombatLifecycleEvent lc)
+    private void ApplyLifecycleEvent(
+        TrackingCombatLifecycleEvent lc,
+        bool resetByMapChange,
+        bool resetBeforeCombat)
     {
         if (lc.Kind == TrackingCombatLifecycleEventKind.ZoneChanged)
         {
+            foreach (var contentMap in _playersByContent.Values)
+            {
+                foreach (var player in contentMap.Values)
+                {
+                    player.CloseActiveCombatInterval(lc.OccurredAt);
+                }
+            }
+
             _currentZone = _resolveZone(lc.Zone);
+            if (resetByMapChange)
+            {
+                ClearSessionStats();
+            }
+
+            return;
+        }
+
+        if (lc.Kind == TrackingCombatLifecycleEventKind.CombatStateChanged
+            && lc.Participant is
+            {
+                Type: TrackingCombatParticipantType.Player,
+                IsInParty: true,
+                CharacterGuid: { } combatGuid
+            }
+            && combatGuid != Guid.Empty)
+        {
+            var isInCombat = lc.InActiveCombat || lc.InPassiveCombat;
+            if (_combatModeWasCombatOver && isInCombat && resetBeforeCombat)
+            {
+                ClearSessionStats();
+                _combatModeWasCombatOver = false;
+            }
+
+            if (isInCombat)
+            {
+                var contentPlayer = GetOrAddContentPlayer(_currentZone.ContentType, combatGuid, lc.Participant.Name);
+                contentPlayer.UpdateCombatTime(true, lc.OccurredAt);
+            }
+            else
+            {
+                foreach (var contentMap in _playersByContent.Values)
+                {
+                    if (contentMap.TryGetValue(combatGuid, out var existing))
+                    {
+                        existing.UpdateCombatTime(false, lc.OccurredAt);
+                    }
+                }
+
+                _combatModeWasCombatOver = true;
+            }
+
             return;
         }
 
@@ -294,81 +418,323 @@ public sealed class CurrentDamageMeterCaptureAdapter
             return;
         }
 
-        if (he.Causer.Type != TrackingCombatParticipantType.Player
-            || !he.Causer.IsInParty
-            || he.Causer.CharacterGuid is not { } causerGuid
-            || causerGuid == Guid.Empty)
-        {
-            return;
-        }
-
         var timestampUtc = he.OccurredAt.UtcDateTime;
+        var contentType = _currentZone.ContentType;
 
-        if (he.HealthChange < 0)
+        if (he.Causer is
+            {
+                Type: TrackingCombatParticipantType.Player,
+                IsInParty: true,
+                CharacterGuid: { } causerGuid
+            }
+            && causerGuid != Guid.Empty)
         {
-            var isMobTarget = he.Affected.Type == TrackingCombatParticipantType.Mob;
-            if (onlyDamageToPlayersCounts && isMobTarget)
+            var contentTracker = GetOrAddContentTracker(contentType);
+
+            if (he.HealthChange < 0)
+            {
+                var isMobTarget = he.Affected.Type != TrackingCombatParticipantType.Player;
+                if (onlyDamageToPlayersCounts && isMobTarget)
+                {
+                    return;
+                }
+
+                if (he.Affected.ObjectId == he.Causer.ObjectId)
+                {
+                    return;
+                }
+
+                var damage = (long)Math.Round(Math.Abs(he.HealthChange), MidpointRounding.AwayFromZero);
+                if (damage > 0)
+                {
+                    var effectType = he.EffectType switch
+                    {
+                        1 => CurrentDamageEffectType.Physical,
+                        2 => CurrentDamageEffectType.Magic,
+                        _ => CurrentDamageEffectType.Unknown
+                    };
+                    var spellMeta = _resolveSpellMetadata?.Invoke(he.CausingSpellIndex);
+                    var damageType = CurrentDamageMeterRules.ResolveDamageType(
+                        effectType,
+                        spellMeta?.IgnoresArmorAgainstPlayers,
+                        spellMeta?.IgnoresArmorAgainstMobs,
+                        isMobTarget);
+
+                    _statsTracker.RecordDamage(
+                        causerGuid,
+                        he.Causer.Name,
+                        he.Affected.ObjectId,
+                        damage,
+                        he.NewHealthValue ?? 1d,
+                        isMobTarget,
+                        he.CausingSpellIndex,
+                        damageType,
+                        timestampUtc);
+                    contentTracker.RecordDamage(
+                        causerGuid,
+                        he.Causer.Name,
+                        he.Affected.ObjectId,
+                        damage,
+                        he.NewHealthValue ?? 1d,
+                        isMobTarget,
+                        he.CausingSpellIndex,
+                        damageType,
+                        timestampUtc);
+
+                    var weaponItemIndex = _mainHandByPlayerGuid.GetValueOrDefault(causerGuid);
+                    var contentPlayer = GetOrAddContentPlayer(contentType, causerGuid, he.Causer.Name);
+                    contentPlayer.RecordContributionWeapon(weaponItemIndex);
+                    contentPlayer.Damage += damage;
+                    contentPlayer.CombatStart ??= he.OccurredAt;
+                    contentPlayer.AddSpell(he.CausingSpellIndex, DamageMeterContributionType.Damage, damage, weaponItemIndex);
+
+                    if (he.Affected.Type == TrackingCombatParticipantType.Mob && he.Affected.ObjectId > 0)
+                    {
+                        var mobStats = GetOrCreateMobStats(he.Affected, timestampUtc);
+                        mobStats.RecordDamage(
+                            causerGuid,
+                            he.Causer.Name,
+                            he.CausingSpellIndex,
+                            weaponItemIndex,
+                            damage,
+                            timestampUtc);
+                        mobStats.MarkUpdated(++_mobVersion);
+                    }
+                }
+            }
+            else if (he.HealthChange > 0)
+            {
+                if (onlyDamageToPlayersCounts && he.Affected.Type != TrackingCombatParticipantType.Player)
+                {
+                    return;
+                }
+
+                var heal = (long)Math.Round(he.HealthChange, MidpointRounding.AwayFromZero);
+                if (heal > 0)
+                {
+                    var weaponItemIndex = _mainHandByPlayerGuid.GetValueOrDefault(causerGuid);
+                    var contentPlayer = GetOrAddContentPlayer(contentType, causerGuid, he.Causer.Name);
+                    contentPlayer.RecordContributionWeapon(weaponItemIndex);
+                    contentPlayer.CombatStart ??= he.OccurredAt;
+
+                    if (IsMaxHealthReached(he))
+                    {
+                        _statsTracker.RecordOverheal(causerGuid, he.Causer.Name, heal);
+                        contentTracker.RecordOverheal(causerGuid, he.Causer.Name, heal);
+                        contentPlayer.Overheal += heal;
+                    }
+                    else
+                    {
+                        _statsTracker.RecordHeal(causerGuid, he.Causer.Name, heal);
+                        contentTracker.RecordHeal(causerGuid, he.Causer.Name, heal);
+                        contentPlayer.Heal += heal;
+                        contentPlayer.AddSpell(he.CausingSpellIndex, DamageMeterContributionType.Heal, heal, weaponItemIndex);
+                    }
+                }
+            }
+        }
+
+        if (he.HealthChange < 0
+            && he.Affected.ObjectId != he.Causer.ObjectId
+            && he.Affected is
+            {
+                Type: TrackingCombatParticipantType.Player,
+                IsInParty: true,
+                CharacterGuid: { } affectedGuid
+            }
+            && affectedGuid != Guid.Empty)
+        {
+            var taken = (long)Math.Round(Math.Abs(he.HealthChange), MidpointRounding.AwayFromZero);
+            if (taken > 0)
+            {
+                GetOrAddContentPlayer(contentType, affectedGuid, he.Affected.Name).TakenDamage += taken;
+            }
+        }
+    }
+
+    private bool IsMaxHealthReached(TrackingCombatHealthEvent combatEvent)
+    {
+        if (combatEvent.Affected.CharacterGuid is not { } affectedGuid
+            || combatEvent.NewHealthValue is not { } newHealth)
+        {
+            return false;
+        }
+
+        if (_lastPlayerHealthByGuid.TryGetValue(affectedGuid, out var previousHealth)
+            && previousHealth.CompareTo(newHealth) == 0)
+        {
+            return true;
+        }
+
+        _lastPlayerHealthByGuid[affectedGuid] = newHealth;
+        return false;
+    }
+
+    private CurrentDamageStatsTracker GetOrAddContentTracker(DashboardContentType contentType)
+    {
+        if (!_statsTrackersByContent.TryGetValue(contentType, out var tracker))
+        {
+            tracker = new CurrentDamageStatsTracker();
+            _statsTrackersByContent[contentType] = tracker;
+        }
+
+        return tracker;
+    }
+
+    private ContentPlayerState GetOrAddContentPlayer(
+        DashboardContentType contentType,
+        Guid characterGuid,
+        string name)
+    {
+        if (!_playersByContent.TryGetValue(contentType, out var byGuid))
+        {
+            byGuid = [];
+            _playersByContent[contentType] = byGuid;
+        }
+
+        if (!byGuid.TryGetValue(characterGuid, out var player))
+        {
+            player = new ContentPlayerState(characterGuid, name);
+            byGuid[characterGuid] = player;
+        }
+        else if (!string.IsNullOrWhiteSpace(name))
+        {
+            player.Name = name;
+        }
+
+        return player;
+    }
+
+    private sealed class ContentPlayerState(Guid characterGuid, string name)
+    {
+        private readonly Dictionary<(int SpellIndex, DamageMeterContributionType Type), ContentSpellState> _spells = [];
+        public Guid CharacterGuid { get; } = characterGuid;
+        public string Name { get; set; } = name ?? string.Empty;
+        public long Damage { get; set; }
+        public long Heal { get; set; }
+        public long Overheal { get; set; }
+        public long TakenDamage { get; set; }
+        public DateTimeOffset? CombatStart { get; set; }
+        public TimeSpan CombatTime { get; private set; }
+        public List<DamageMeterCombatInterval> CombatIntervals { get; } = [];
+        public int LastContributionWeaponItemIndex { get; private set; }
+
+        public void RecordContributionWeapon(int weaponItemIndex)
+        {
+            if (weaponItemIndex > 0)
+            {
+                LastContributionWeaponItemIndex = weaponItemIndex;
+            }
+        }
+
+        public void AddSpell(int spellIndex, DamageMeterContributionType type, long value, int itemIndex)
+        {
+            var normalized = Math.Max(0, spellIndex);
+            var key = (normalized, type);
+            if (!_spells.TryGetValue(key, out var spell))
+            {
+                spell = new ContentSpellState(normalized, type);
+                _spells[key] = spell;
+            }
+
+            if (itemIndex > 0)
+            {
+                spell.ItemIndex = itemIndex;
+            }
+
+            spell.Value += value;
+            spell.Ticks++;
+        }
+
+        public void UpdateCombatTime(bool isInCombat, DateTimeOffset occurredAt)
+        {
+            if (isInCombat && CombatIntervals.Any(x => x.EndTime is null))
             {
                 return;
             }
 
-            if (he.Affected.ObjectId == he.Causer.ObjectId)
+            if (isInCombat)
             {
+                FoldCompleted();
+                CombatIntervals.Add(new DamageMeterCombatInterval(occurredAt, null));
                 return;
             }
 
-            var damage = (long)Math.Round(Math.Abs(he.HealthChange), MidpointRounding.AwayFromZero);
-            if (damage <= 0)
+            CloseActiveCombatInterval(occurredAt);
+        }
+
+        public void CloseActiveCombatInterval(DateTimeOffset endTime)
+        {
+            var active = CombatIntervals.FirstOrDefault(x => x.EndTime is null);
+            if (active is not null)
             {
-                return;
+                var idx = CombatIntervals.IndexOf(active);
+                CombatIntervals[idx] = active with
+                {
+                    EndTime = endTime >= active.StartTime ? endTime : active.StartTime
+                };
             }
 
-            var effectType = he.EffectType switch
+            FoldCompleted();
+        }
+
+        private void FoldCompleted()
+        {
+            for (var i = CombatIntervals.Count - 1; i >= 0; i--)
             {
-                1 => CurrentDamageEffectType.Physical,
-                2 => CurrentDamageEffectType.Magic,
-                _ => CurrentDamageEffectType.Unknown
+                var interval = CombatIntervals[i];
+                if (interval.EndTime is not { } endTime)
+                {
+                    continue;
+                }
+
+                if (endTime > interval.StartTime)
+                {
+                    CombatTime += endTime - interval.StartTime;
+                }
+
+                CombatIntervals.RemoveAt(i);
+            }
+        }
+
+        public DamageMeterPlayerSnapshot ToSnapshot(int fallbackMainHand)
+        {
+            var weapon = LastContributionWeaponItemIndex > 0
+                ? LastContributionWeaponItemIndex
+                : fallbackMainHand;
+            return new DamageMeterPlayerSnapshot(
+                CharacterGuid,
+                Name,
+                Damage,
+                Heal,
+                Overheal,
+                TakenDamage,
+                CombatStart,
+                CombatTime,
+                CombatIntervals.ToArray(),
+                _spells.Values
+                    .OrderByDescending(x => x.Value)
+                    .ThenBy(x => x.SpellIndex)
+                    .ThenBy(x => x.Type)
+                    .Select(x => new DamageMeterSpellSnapshot(x.SpellIndex, x.Type, x.Value, x.Ticks)
+                    {
+                        ItemIndex = x.ItemIndex
+                    })
+                    .ToArray())
+            {
+                LastContributionWeaponItemIndex = weapon,
+                Equipment = weapon > 0 ? new TrackingCombatEquipment(weapon, 0, 0, 0, 0, 0, 0, 0, 0, 0) : null
             };
-            var spellMeta = _resolveSpellMetadata?.Invoke(he.CausingSpellIndex);
-            var damageType = CurrentDamageMeterRules.ResolveDamageType(
-                effectType,
-                spellMeta?.IgnoresArmorAgainstPlayers,
-                spellMeta?.IgnoresArmorAgainstMobs,
-                isMobTarget);
-
-            _statsTracker.RecordDamage(
-                causerGuid,
-                he.Causer.Name,
-                he.Affected.ObjectId,
-                damage,
-                he.NewHealthValue ?? 1d,
-                isMobTarget,
-                he.CausingSpellIndex,
-                damageType,
-                timestampUtc);
-
-            if (isMobTarget && he.Affected.ObjectId > 0)
-            {
-                var mobStats = GetOrCreateMobStats(he.Affected, timestampUtc);
-                var weaponItemIndex = _mainHandByPlayerGuid.GetValueOrDefault(causerGuid);
-                mobStats.RecordDamage(
-                    causerGuid,
-                    he.Causer.Name,
-                    he.CausingSpellIndex,
-                    weaponItemIndex,
-                    damage,
-                    timestampUtc);
-                mobStats.MarkUpdated(++_mobVersion);
-            }
         }
-        else if (he.HealthChange > 0 && he.Affected.Type == TrackingCombatParticipantType.Player)
-        {
-            var heal = (long)Math.Round(he.HealthChange, MidpointRounding.AwayFromZero);
-            if (heal > 0)
-            {
-                _statsTracker.RecordHeal(causerGuid, he.Causer.Name, heal);
-            }
-        }
+    }
+
+    private sealed class ContentSpellState(int spellIndex, DamageMeterContributionType type)
+    {
+        public int SpellIndex { get; } = spellIndex;
+        public DamageMeterContributionType Type { get; } = type;
+        public long Value { get; set; }
+        public long Ticks { get; set; }
+        public int ItemIndex { get; set; }
     }
 
     private CurrentCombatMobDamageStats GetOrCreateMobStats(

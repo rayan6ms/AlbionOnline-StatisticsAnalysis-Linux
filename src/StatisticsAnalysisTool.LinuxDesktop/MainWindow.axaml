@@ -461,24 +461,67 @@
                      IsVisible="{Binding IsLocationDetected}" />
         </StackPanel>
 
-        <!-- Party counter row matching WPF MainWindow.xaml Row 2 -->
-        <StackPanel Margin="10,58,0,0"
-                    Height="28"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    Orientation="Horizontal"
-                    Spacing="6">
-          <TextBlock Text="{Binding PartyMemberCount}"
+        <!-- Party counter & member circles row matching WPF MainWindow.xaml Row 2 -->
+        <Grid Margin="10,58,295,0"
+              Height="28"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top"
+              ColumnDefinitions="Auto,Auto,*">
+          <TextBlock Grid.Column="0"
+                     x:Name="HeaderPartyMemberCountText"
+                     Text="{Binding PartyMemberCount}"
+                     MinWidth="16"
                      Foreground="#F3F6F8"
                      FontSize="14"
                      FontWeight="Bold"
-                     VerticalAlignment="Center" />
-          <TextBlock Text="&#xF0C0;"
-                     FontFamily="{StaticResource FontAwesomeSolid}"
-                     FontSize="16"
-                     Foreground="#F3F6F8"
-                     VerticalAlignment="Center" />
-        </StackPanel>
+                     VerticalAlignment="Center"
+                     Margin="0,0,4,0" />
+          <Button Grid.Column="1"
+                  x:Name="HeaderPartyCopyButton"
+                  Width="24"
+                  Height="24"
+                  Padding="0"
+                  Margin="0,0,6,0"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Cursor="Hand"
+                  VerticalAlignment="Center"
+                  ToolTip.Tip="{Binding Translations.CopyToClipboard}"
+                  AutomationProperties.Name="Copy party members to clipboard"
+                  Click="CopyPartyToClipboard_Click">
+            <TextBlock Text="&#xF0C0;"
+                       FontFamily="{StaticResource FontAwesomeSolid}"
+                       FontSize="16"
+                       Foreground="#F3F6F8"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Button>
+          <ItemsControl Grid.Column="2"
+                        x:Name="HeaderPartyMemberCircles"
+                        ItemsSource="{Binding PartyMemberCircles}"
+                        VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="2" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Width="20"
+                      Height="20"
+                      VerticalAlignment="Center"
+                      ToolTip.Tip="{Binding ToolTipText}">
+                  <TextBlock Text="{Binding IconGlyph}"
+                             FontFamily="{StaticResource FontAwesomeSolid}"
+                             FontSize="16"
+                             Foreground="{Binding IconBrush}"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
 
         <!-- Center stats dropdown chevron matching WPF MainWindow.xaml -->
         <Button x:Name="StatsDropDownToggleButton"

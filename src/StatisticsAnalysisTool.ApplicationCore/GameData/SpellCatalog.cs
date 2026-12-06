@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -9,7 +10,12 @@ public sealed record SpellCatalogEntry(
     string Target,
     string Category,
     string NameLocatag,
-    string DescriptionLocatag);
+    string DescriptionLocatag)
+{
+    public bool HasIcon { get; init; }
+    public bool? IgnoresArmorAgainstPlayers { get; init; }
+    public bool? IgnoresArmorAgainstMobs { get; init; }
+}
 
 public sealed class SpellCatalog
 {
@@ -64,7 +70,8 @@ public sealed class SpellCatalog
         return ResolveLocalization(
             uniqueName,
             translate,
-            entry => entry.NameLocatag);
+            entry => entry.NameLocatag,
+            name => $"@SPELLS_{name}");
     }
 
     public string ResolveLocalizedDescription(
@@ -74,7 +81,8 @@ public sealed class SpellCatalog
         return ResolveLocalization(
             uniqueName,
             translate,
-            entry => entry.DescriptionLocatag);
+            entry => entry.DescriptionLocatag,
+            fallbackKeyFactory: null);
     }
 
     public static async Task<SpellCatalog> LoadAsync(
@@ -133,6 +141,41 @@ public sealed class SpellCatalog
         var index = 0;
         var activeHasChanneling = false;
         SpellCatalogEntry? pendingActive = null;
+        int? currentSpellListIndex = null;
+        int? currentChannelingListIndex = null;
+        var currentDamageTracker = new DamageIgnoreArmorTracker();
+
+        void FinalizePendingDamageMetadata()
+        {
+            if (currentSpellListIndex is null)
+            {
+                return;
+            }
+
+            if (currentDamageTracker.HasAny)
+            {
+                var ignoresPlayers = currentDamageTracker.GetIgnoresArmor(isPlayerTarget: true);
+                var ignoresMobs = currentDamageTracker.GetIgnoresArmor(isPlayerTarget: false);
+                var updated = spells[currentSpellListIndex.Value] with
+                {
+                    IgnoresArmorAgainstPlayers = ignoresPlayers,
+                    IgnoresArmorAgainstMobs = ignoresMobs
+                };
+                spells[currentSpellListIndex.Value] = updated;
+                if (currentChannelingListIndex is { } chIdx)
+                {
+                    spells[chIdx] = spells[chIdx] with
+                    {
+                        IgnoresArmorAgainstPlayers = ignoresPlayers,
+                        IgnoresArmorAgainstMobs = ignoresMobs
+                    };
+                }
+            }
+
+            currentSpellListIndex = null;
+            currentChannelingListIndex = null;
+            currentDamageTracker.Reset();
+        }
 
         while (await reader.ReadAsync().ConfigureAwait(false))
         {
@@ -140,6 +183,8 @@ public sealed class SpellCatalog
 
             if (reader.NodeType == XmlNodeType.Element && reader.Depth == rootDepth + 1)
             {
+                FinalizePendingDamageMetadata();
+
                 var name = reader.LocalName;
                 if (name == "colortag")
                 {
@@ -153,7 +198,8 @@ public sealed class SpellCatalog
 
                 if (name is "passivespell" or "togglespell")
                 {
-                    AddSpellFromReader(spells, index++, reader, Pool);
+                    var addedIndex = AddSpellFromReader(spells, index++, reader, Pool);
+                    currentSpellListIndex = addedIndex;
                     continue;
                 }
 
@@ -164,6 +210,7 @@ public sealed class SpellCatalog
                     var category = Pool(reader.GetAttribute("category"));
                     var nameLocatag = reader.GetAttribute("namelocatag") ?? string.Empty;
                     var descriptionLocatag = reader.GetAttribute("descriptionlocatag") ?? string.Empty;
+                    var hasIcon = !string.IsNullOrWhiteSpace(reader.GetAttribute("uisprite"));
 
                     if (!string.IsNullOrEmpty(uniqueName))
                     {
@@ -173,12 +220,17 @@ public sealed class SpellCatalog
                             target,
                             category,
                             nameLocatag,
-                            descriptionLocatag);
+                            descriptionLocatag)
+                        {
+                            HasIcon = hasIcon
+                        };
+                        currentSpellListIndex = spells.Count;
                         spells.Add(pendingActive);
                     }
                     else
                     {
                         pendingActive = null;
+                        currentSpellListIndex = null;
                     }
 
                     index++;
@@ -189,20 +241,36 @@ public sealed class SpellCatalog
                 throw new FormatException($"Unsupported spell element '{name}'.");
             }
 
-            if (reader.NodeType == XmlNodeType.Element
-                && reader.Depth == rootDepth + 2
-                && !activeHasChanneling
-                && reader.LocalName == "channelingspell")
+            if (reader.NodeType == XmlNodeType.Element && reader.Depth > rootDepth + 1)
             {
-                activeHasChanneling = true;
-                if (pendingActive is not null)
+                if (reader.Depth == rootDepth + 2
+                    && !activeHasChanneling
+                    && reader.LocalName == "channelingspell")
                 {
-                    spells.Add(pendingActive with { Index = index });
+                    activeHasChanneling = true;
+                    if (pendingActive is not null)
+                    {
+                        currentChannelingListIndex = spells.Count;
+                        spells.Add(pendingActive with { Index = index });
+                    }
+
+                    index++;
                 }
 
-                index++;
+                if (currentSpellListIndex is not null
+                    && (reader.LocalName == "directattributechange"
+                        || reader.LocalName == "attributechangeovertime")
+                    && string.Equals(reader.GetAttribute("attribute"), "health", StringComparison.Ordinal)
+                    && IsNegativeValue(reader.GetAttribute("change")))
+                {
+                    currentDamageTracker.Add(
+                        reader.GetAttribute("target"),
+                        string.Equals(reader.GetAttribute("ignorearmor"), "true", StringComparison.OrdinalIgnoreCase));
+                }
             }
         }
+
+        FinalizePendingDamageMetadata();
 
         if (spells.Count == 0)
         {
@@ -213,8 +281,8 @@ public sealed class SpellCatalog
         return new SpellCatalog(spells);
     }
 
-    private static void AddSpellFromReader(
-        ICollection<SpellCatalogEntry> spells,
+    private static int? AddSpellFromReader(
+        IList<SpellCatalogEntry> spells,
         int index,
         XmlReader reader,
         Func<string?, string> pool)
@@ -222,16 +290,21 @@ public sealed class SpellCatalog
         var uniqueName = reader.GetAttribute("uniquename") ?? string.Empty;
         if (string.IsNullOrEmpty(uniqueName))
         {
-            return;
+            return null;
         }
 
+        var listIndex = spells.Count;
         spells.Add(new SpellCatalogEntry(
             index,
             uniqueName,
             pool(reader.GetAttribute("target")),
             pool(reader.GetAttribute("category")),
             reader.GetAttribute("namelocatag") ?? string.Empty,
-            reader.GetAttribute("descriptionlocatag") ?? string.Empty));
+            reader.GetAttribute("descriptionlocatag") ?? string.Empty)
+        {
+            HasIcon = !string.IsNullOrWhiteSpace(reader.GetAttribute("uisprite"))
+        });
+        return listIndex;
     }
 
     public static SpellCatalog FromElements(
@@ -290,6 +363,20 @@ public sealed class SpellCatalog
             return;
         }
 
+        var tracker = new DamageIgnoreArmorTracker();
+        foreach (var descendant in element.Descendants())
+        {
+            if ((descendant.Name.LocalName == "directattributechange"
+                 || descendant.Name.LocalName == "attributechangeovertime")
+                && string.Equals(descendant.Attribute("attribute")?.Value, "health", StringComparison.Ordinal)
+                && IsNegativeValue(descendant.Attribute("change")?.Value))
+            {
+                tracker.Add(
+                    descendant.Attribute("target")?.Value,
+                    string.Equals(descendant.Attribute("ignorearmor")?.Value, "true", StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
         spells.Add(new SpellCatalogEntry(
             index,
             uniqueName,
@@ -297,13 +384,82 @@ public sealed class SpellCatalog
             element.Attribute("category")?.Value ?? string.Empty,
             element.Attribute("namelocatag")?.Value ?? string.Empty,
             element.Attribute("descriptionlocatag")?.Value
-            ?? string.Empty));
+            ?? string.Empty)
+        {
+            HasIcon = !string.IsNullOrWhiteSpace(element.Attribute("uisprite")?.Value),
+            IgnoresArmorAgainstPlayers = tracker.GetIgnoresArmor(isPlayerTarget: true),
+            IgnoresArmorAgainstMobs = tracker.GetIgnoresArmor(isPlayerTarget: false)
+        });
+    }
+
+    private static bool IsNegativeValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed < 0
+            : value.StartsWith("-", StringComparison.Ordinal);
+    }
+
+    private struct DamageIgnoreArmorTracker
+    {
+        private byte _playerMask;
+        private byte _mobMask;
+        private byte _genericMask;
+
+        public readonly bool HasAny => (_playerMask | _mobMask | _genericMask) != 0;
+
+        public void Add(string? target, bool ignoreArmor)
+        {
+            var bit = (byte)(ignoreArmor ? 2 : 1);
+            var isPlayer = !string.IsNullOrEmpty(target)
+                           && target.Contains("player", StringComparison.OrdinalIgnoreCase);
+            var isMob = !string.IsNullOrEmpty(target)
+                        && target.Contains("mob", StringComparison.OrdinalIgnoreCase);
+            if (isPlayer)
+            {
+                _playerMask |= bit;
+            }
+
+            if (isMob)
+            {
+                _mobMask |= bit;
+            }
+
+            if (!isPlayer && !isMob)
+            {
+                _genericMask |= bit;
+            }
+        }
+
+        public readonly bool? GetIgnoresArmor(bool isPlayerTarget)
+        {
+            var specific = isPlayerTarget ? _playerMask : _mobMask;
+            var mask = specific != 0 ? specific : _genericMask;
+            return mask switch
+            {
+                1 => false,
+                2 => true,
+                _ => null
+            };
+        }
+
+        public void Reset()
+        {
+            _playerMask = 0;
+            _mobMask = 0;
+            _genericMask = 0;
+        }
     }
 
     private string ResolveLocalization(
         string? uniqueName,
         Func<string, string> translate,
-        Func<SpellCatalogEntry, string> selectKey)
+        Func<SpellCatalogEntry, string> selectKey,
+        Func<string, string>? fallbackKeyFactory)
     {
         ArgumentNullException.ThrowIfNull(translate);
         if (string.IsNullOrEmpty(uniqueName))
@@ -318,8 +474,28 @@ public sealed class SpellCatalog
         }
 
         var key = selectKey(entry);
-        return string.IsNullOrEmpty(key)
-            ? uniqueName
-            : translate(key);
+        if (string.IsNullOrEmpty(key))
+        {
+            if (fallbackKeyFactory is null)
+            {
+                return uniqueName;
+            }
+
+            var fallbackKey = fallbackKeyFactory(uniqueName);
+            var fallbackTranslated = translate(fallbackKey);
+            return !string.IsNullOrWhiteSpace(fallbackTranslated)
+                   && !string.Equals(fallbackTranslated, fallbackKey, StringComparison.Ordinal)
+                ? fallbackTranslated
+                : uniqueName;
+        }
+
+        var translated = translate(key);
+        if (string.IsNullOrWhiteSpace(translated)
+            || (key.StartsWith('@') && string.Equals(translated, key, StringComparison.Ordinal)))
+        {
+            return uniqueName;
+        }
+
+        return translated;
     }
 }

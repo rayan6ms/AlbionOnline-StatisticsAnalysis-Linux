@@ -69,10 +69,56 @@
                 Margin="5,0" />
       </Grid>
 
-      <local:DamageMeterRowsControl
-          Grid.Row="1"
-          ItemsSource="{Binding LiveRows}"
-          Translations="{Binding Translations}" />
+      <Grid Grid.Row="1">
+        <local:DamageMeterRowsControl
+            ItemsSource="{Binding LiveRows}"
+            Translations="{Binding Translations}"
+            IsVisible="{Binding IsPlayerMode}" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      IsVisible="{Binding IsMobMode}"
+                      Padding="6,4">
+          <ItemsControl ItemsSource="{Binding LiveMobRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Margin="0,0,0,6"
+                        Padding="10,8"
+                        Background="#181E24"
+                        BorderBrush="#242C33"
+                        BorderThickness="1"
+                        CornerRadius="5">
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding Name}"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding DamageText}"
+                               FontSize="13"
+                               FontWeight="Bold"
+                               Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding DpsText}"
+                               Foreground="#35DB6C"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3"
+                               Text="{Binding CombatTimeText}"
+                               FontSize="12"
+                               Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
     </Grid>
   </Border>
 </Window>

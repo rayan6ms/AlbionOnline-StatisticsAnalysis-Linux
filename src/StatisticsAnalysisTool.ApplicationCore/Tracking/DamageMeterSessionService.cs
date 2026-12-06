@@ -33,6 +33,7 @@ public sealed record DamageMeterPlayerSnapshot(
     IReadOnlyList<DamageMeterSpellSnapshot> Spells)
 {
     public TrackingCombatEquipment? Equipment { get; init; }
+    public int LastContributionWeaponItemIndex { get; init; }
 }
 
 public sealed record DamageMeterCombatInterval(
@@ -485,6 +486,52 @@ public sealed class DamageMeterSessionService
         ObserveLocalPlayer(lifecycleEvent.Participant);
     }
 
+    public static TimeSpan GetEffectiveCombatTime(
+        DamageMeterPlayerSnapshot player,
+        DateTimeOffset currentTime)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var total = player.CombatTime;
+        foreach (var interval in player.CombatIntervals ?? [])
+        {
+            var end = interval.EndTime ?? currentTime;
+            if (end > interval.StartTime)
+            {
+                total += end - interval.StartTime;
+            }
+        }
+
+        return total;
+    }
+
+    public static double CalculateRate(
+        long value,
+        DamageMeterPlayerSnapshot player,
+        DateTimeOffset currentTime)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        var combatTime = GetEffectiveCombatTime(player, currentTime);
+        if (combatTime.Ticks <= 1 && player.CombatStart is { } combatStart)
+        {
+            var fallbackSeconds = (currentTime - combatStart).TotalSeconds;
+            if (fallbackSeconds <= 0)
+            {
+                return MaximumDps;
+            }
+
+            return Math.Min(value / fallbackSeconds, MaximumDps);
+        }
+
+        return combatTime.TotalSeconds > 0
+            ? Math.Min(value / combatTime.TotalSeconds, MaximumDps)
+            : 0;
+    }
+
     private void ApplyCombatState(
         TrackingCombatLifecycleEvent lifecycleEvent)
     {
@@ -498,27 +545,27 @@ public sealed class DamageMeterSessionService
             return;
         }
 
-        var player = GetOrAdd(
-            characterGuid,
-            lifecycleEvent.Participant.Name);
-        ObserveLocalPlayer(lifecycleEvent.Participant);
         var isInCombat = lifecycleEvent.InActiveCombat
                          || lifecycleEvent.InPassiveCombat;
 
-        // Preserve the current WPF callback order: timer, last-mode flag,
-        // then optional reset-before-combat.
-        player.UpdateCombatTime(isInCombat, lifecycleEvent.OccurredAt);
-        if (!isInCombat)
-        {
-            _combatModeWasCombatOver = true;
-        }
-
+        // Match current Windows CombatController callback order:
+        // ResetDamageMeterBeforeCombatStart -> AddCombatTime -> SetLastCombatMode.
         if (_combatModeWasCombatOver
             && isInCombat
             && IsDamageMeterResetBeforeCombatActive)
         {
             ClearSessionValues();
             _combatModeWasCombatOver = false;
+        }
+
+        var player = GetOrAdd(
+            characterGuid,
+            lifecycleEvent.Participant.Name);
+        ObserveLocalPlayer(lifecycleEvent.Participant);
+        player.UpdateCombatTime(isInCombat, lifecycleEvent.OccurredAt);
+        if (!isInCombat)
+        {
+            _combatModeWasCombatOver = true;
         }
 
         TrackCombatState(
@@ -530,6 +577,11 @@ public sealed class DamageMeterSessionService
     private void ApplyZoneChange(
         TrackingCombatLifecycleEvent lifecycleEvent)
     {
+        foreach (var player in _players.Values)
+        {
+            player.CloseActiveCombatInterval(lifecycleEvent.OccurredAt);
+        }
+
         EndActiveFight(lifecycleEvent.OccurredAt);
         _partyPlayersInCombat.Clear();
         if (IsSnapshotAfterMapChangeActive)
@@ -592,6 +644,7 @@ public sealed class DamageMeterSessionService
                 var damage = RoundPositive(-combatEvent.HealthChange);
                 if (damage > 0)
                 {
+                    causer.RecordContributionWeapon();
                     causer.Damage += damage;
                     causer.CombatStart ??= combatEvent.OccurredAt;
                     causer.RecordDamage(
@@ -618,6 +671,7 @@ public sealed class DamageMeterSessionService
                 var heal = RoundPositive(combatEvent.HealthChange);
                 if (heal > 0)
                 {
+                    causer.RecordContributionWeapon();
                     if (IsMaxHealthReached(combatEvent))
                     {
                         causer.Overheal += heal;
@@ -729,7 +783,7 @@ public sealed class DamageMeterSessionService
                         || x.Heal > 0
                         || x.Overheal > 0
                         || x.TakenDamage > 0)
-            .Select(x => x.ToSnapshot())
+            .Select(x => x.ToSnapshot(_metadataResolver))
             .OrderByDescending(x => x.Damage)
             .ThenBy(x => x.Name, StringComparer.Ordinal)
             .ToArray();
@@ -806,7 +860,7 @@ public sealed class DamageMeterSessionService
         _fightSummariesByObjectId.TryGetValue(
             localObjectId,
             out var fightSummary);
-        var combatTime = player?.CombatTime ?? TimeSpan.Zero;
+        var combatTime = player?.GetEffectiveCombatTime(_snapshotTime) ?? TimeSpan.Zero;
         var totalHealing = (player?.Heal ?? 0) + (player?.Overheal ?? 0);
         var fightCount = fightSummary?.FightCount ?? 0;
         var positiveDurationCount =
@@ -864,7 +918,8 @@ public sealed class DamageMeterSessionService
             return 0;
         }
 
-        if (player.CombatTime.Ticks <= 1
+        var effectiveCombatTime = player.GetEffectiveCombatTime(_snapshotTime);
+        if (effectiveCombatTime.Ticks <= 1
             && player.CombatStart is { } combatStart)
         {
             var seconds = (_snapshotTime - combatStart).TotalSeconds;
@@ -876,9 +931,9 @@ public sealed class DamageMeterSessionService
             return Math.Min(player.Damage / seconds, MaximumDps);
         }
 
-        return player.CombatTime.TotalSeconds > 0
+        return effectiveCombatTime.TotalSeconds > 0
             ? Math.Min(
-                player.Damage / player.CombatTime.TotalSeconds,
+                player.Damage / effectiveCombatTime.TotalSeconds,
                 MaximumDps)
             : 0;
     }
@@ -1502,6 +1557,48 @@ public sealed class DamageMeterSessionService
         private long _burst5sSum;
         private long _burst10sSum;
         public TrackingCombatEquipment? Equipment { get; private set; }
+        public int LastContributionWeaponItemIndex { get; set; }
+
+        public void RecordContributionWeapon()
+        {
+            var mainHand = Equipment?.MainHand ?? 0;
+            if (mainHand > 0)
+            {
+                LastContributionWeaponItemIndex = mainHand;
+            }
+        }
+
+        public TimeSpan GetEffectiveCombatTime(DateTimeOffset currentTime)
+        {
+            var total = CombatTime;
+            foreach (var interval in CombatIntervals)
+            {
+                var end = interval.EndTime ?? currentTime;
+                if (end > interval.StartTime)
+                {
+                    total += end - interval.StartTime;
+                }
+            }
+
+            return total;
+        }
+
+        public void CloseActiveCombatInterval(DateTimeOffset endTime)
+        {
+            var active = CombatIntervals.FirstOrDefault(x => x.EndTime is null);
+            if (active is null)
+            {
+                FoldCompletedCombatIntervals();
+                return;
+            }
+
+            var index = CombatIntervals.IndexOf(active);
+            CombatIntervals[index] = active with
+            {
+                EndTime = endTime >= active.StartTime ? endTime : active.StartTime
+            };
+            FoldCompletedCombatIntervals();
+        }
 
         public void UpdateCombatTime(
             bool isInCombat,
@@ -1515,15 +1612,7 @@ public sealed class DamageMeterSessionService
 
             if (isInCombat)
             {
-                foreach (var completed in CombatIntervals
-                             .Where(x => x.EndTime is not null)
-                             .ToArray())
-                {
-                    CombatTime +=
-                        completed.EndTime!.Value - completed.StartTime;
-                    CombatIntervals.Remove(completed);
-                }
-
+                FoldCompletedCombatIntervals();
                 CombatIntervals.Add(new DamageMeterCombatInterval(
                     occurredAt,
                     null));
@@ -1537,8 +1626,29 @@ public sealed class DamageMeterSessionService
                 var index = CombatIntervals.IndexOf(active);
                 CombatIntervals[index] = active with
                 {
-                    EndTime = occurredAt
+                    EndTime = occurredAt >= active.StartTime ? occurredAt : active.StartTime
                 };
+            }
+
+            FoldCompletedCombatIntervals();
+        }
+
+        private void FoldCompletedCombatIntervals()
+        {
+            for (var i = CombatIntervals.Count - 1; i >= 0; i--)
+            {
+                var interval = CombatIntervals[i];
+                if (interval.EndTime is not { } endTime)
+                {
+                    continue;
+                }
+
+                if (endTime > interval.StartTime)
+                {
+                    CombatTime += endTime - interval.StartTime;
+                }
+
+                CombatIntervals.RemoveAt(i);
             }
         }
 
@@ -1623,7 +1733,8 @@ public sealed class DamageMeterSessionService
                 _burst10sSum);
         }
 
-        public DamageMeterPlayerSnapshot ToSnapshot()
+        public DamageMeterPlayerSnapshot ToSnapshot(
+            DamageMeterMetadataResolver metadataResolver)
         {
             return new DamageMeterPlayerSnapshot(
                 CharacterGuid,
@@ -1645,11 +1756,17 @@ public sealed class DamageMeterSessionService
                         x.Value,
                         x.Ticks)
                     {
-                        ItemIndex = x.ItemIndex
+                        ItemIndex = x.ItemIndex,
+                        UniqueName = x.SpellIndex <= 0
+                            ? "AUTO_ATTACK"
+                            : metadataResolver.GetSpell(x.SpellIndex)?.UniqueName ?? string.Empty
                     })
                     .ToArray())
             {
-                Equipment = Equipment
+                Equipment = Equipment,
+                LastContributionWeaponItemIndex = LastContributionWeaponItemIndex > 0
+                    ? LastContributionWeaponItemIndex
+                    : Equipment?.MainHand ?? 0
             };
         }
 

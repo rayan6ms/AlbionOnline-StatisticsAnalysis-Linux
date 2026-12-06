@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -1200,6 +1201,26 @@ public partial class MainWindow : Window
         {
             LinuxSelfUpdateService.TryRelaunchUpdatedApp(dialog.DetectedInstallMethod);
             Close();
+        }
+    }
+
+    private async void CopyPartyToClipboard_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var text = viewModel.PartyClipboardText;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null)
+        {
+            await clipboard.SetTextAsync(text);
         }
     }
 

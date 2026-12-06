@@ -267,8 +267,14 @@ public sealed class CurrentPartyCaptureAdapter
 
         if (ev.SourceEventCode == (int)EventCodes.PartyJoined)
         {
+            var members = ev.PartyMembers ?? [];
+            if (members.Count == 0)
+            {
+                return;
+            }
+
             _partyMembers.Clear();
-            foreach (var member in ev.PartyMembers ?? [])
+            foreach (var member in members)
             {
                 if (member.CharacterGuid != Guid.Empty)
                 {
@@ -293,9 +299,22 @@ public sealed class CurrentPartyCaptureAdapter
 
         if (ev.SourceEventCode == (int)EventCodes.PartyPlayerLeft)
         {
-            if (ev.CharacterGuid.HasValue && _partyMembers.Remove(ev.CharacterGuid.Value))
+            if (ev.CharacterGuid.HasValue)
             {
-                SyncToService(observedUtc);
+                if (_localPlayerGuid.HasValue && ev.CharacterGuid.Value == _localPlayerGuid.Value)
+                {
+                    _partyMembers.Clear();
+                    if (!string.IsNullOrWhiteSpace(_localPlayerName))
+                    {
+                        _partyMembers[_localPlayerGuid.Value] = _localPlayerName;
+                    }
+
+                    SyncToService(observedUtc);
+                }
+                else if (_partyMembers.Remove(ev.CharacterGuid.Value))
+                {
+                    SyncToService(observedUtc);
+                }
             }
 
             return;

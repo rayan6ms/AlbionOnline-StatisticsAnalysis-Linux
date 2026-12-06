@@ -47,6 +47,10 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
     private readonly Func<string, int?> _itemIndexResolver;
     private readonly Func<int, string?> _spellNameResolver;
     private readonly Func<int, string?> _itemUniqueNameResolver;
+    private readonly Func<int, CancellationToken, Task<IImage?>>? _spellImageResolver;
+    private readonly IImage? _autoAttackImage;
+    private readonly HashSet<Guid> _expandedSpellPlayerGuids = [];
+    private readonly HashSet<Guid> _expandedMobIds = [];
     private readonly CurrentDamageStatsTracker _liveStatsTracker = new();
     private readonly CurrentDamageMeterCaptureAdapter _captureAdapter;
     private readonly CancellationToken _cancellationToken;
@@ -102,7 +106,9 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         Func<int, CurrentDamageMeterSpellMetadata?>? spellMetadataResolver = null,
         Func<int, double, int, CurrentCombatMobMetadata?>? mobMetadataResolver = null,
         Func<int, string?>? spellNameResolver = null,
-        Func<int, string?>? itemUniqueNameResolver = null)
+        Func<int, string?>? itemUniqueNameResolver = null,
+        Func<int, CancellationToken, Task<IImage?>>? spellImageResolver = null,
+        IImage? autoAttackImage = null)
     {
         _feature = feature ?? throw new ArgumentNullException(nameof(feature));
         Translations =
@@ -115,6 +121,8 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             ?? throw new ArgumentNullException(nameof(itemIndexResolver));
         _spellNameResolver = spellNameResolver ?? (index => index == 0 ? "AUTO ATTACK" : $"SPELL {index}");
         _itemUniqueNameResolver = itemUniqueNameResolver ?? (_ => null);
+        _spellImageResolver = spellImageResolver;
+        _autoAttackImage = autoAttackImage;
         _captureAdapter = new CurrentDamageMeterCaptureAdapter(
             _liveStatsTracker,
             zoneResolver,
@@ -397,6 +405,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
 
             _selectedContentFilter = value;
             OnPropertyChanged();
+            RebuildLiveRows();
             RebuildMobRows();
             if (SelectedRootTabIndex == 0)
             {
@@ -535,10 +544,28 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             _feature.PersistenceError ?? _feature.RecoveryMessage);
     }
 
+    public bool HasActiveCombatInterval =>
+        _session.Players.Any(p => p.CombatIntervals.Any(i => i.EndTime is null));
+
+    public void TickLiveCombatTimers()
+    {
+        if (!_isHostVisible || SelectedRootTabIndex != 0 || !HasActiveCombatInterval)
+        {
+            return;
+        }
+
+        RebuildLiveRows();
+    }
+
     public CurrentDamageMeterCaptureReplayResult ApplyCaptureSnapshot(
         TrackingPacketSnapshot? snapshot)
     {
-        var result = _captureAdapter.Apply(snapshot, IsOnlyPlayersActive);
+        var result = _captureAdapter.Apply(
+            snapshot,
+            onlyDamageToPlayersCounts: IsOnlyPlayersActive,
+            isTrackingActive: IsTrackingActive,
+            resetByMapChange: IsMapResetActive,
+            resetBeforeCombat: IsCombatResetActive);
         if (result.ProcessedHealthEventCount > 0
             || result.ProcessedLifecycleEventCount > 0
             || result.ProcessedMobCacheEventCount > 0)
@@ -709,6 +736,8 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
     private void ClearLiveV10State()
     {
         _captureAdapter.Reset();
+        _expandedSpellPlayerGuids.Clear();
+        _expandedMobIds.Clear();
         _hasLiveCaptureData = false;
         _fixtureMobs = null;
         _fixtureV10Stats = null;
@@ -1266,14 +1295,17 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 var totalSpell = spellList.Sum(s => s.DamageHealValue);
                 var spells = spellList
                     .OrderByDescending(s => s.DamageHealValue)
-                    .Select(s => new DamageMeterSpellRowViewModel(
+                    .Select(s => CreateSpellRow(
+                        s.SpellIndex,
+                        s.ItemIndex,
                         !string.IsNullOrWhiteSpace(s.UniqueName)
                             ? s.UniqueName!
                             : ResolveSpellDisplayName(s.SpellIndex),
                         DamageMeterSnapshotFactory.FormatShort(s.DamageHealValue),
                         s.Ticks,
                         Percent(s.DamageHealValue, maxSpell),
-                        Percent(s.DamageHealValue, totalSpell)))
+                        Percent(s.DamageHealValue, totalSpell),
+                        isHeal: false))
                     .ToArray();
                 var itemIndex = _itemIndexResolver(player.CauserMainHandItemUniqueName) ?? 0;
                 var row = new DamageMeterPlayerRowViewModel(
@@ -1320,7 +1352,9 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 contentTypeName,
                 !string.IsNullOrWhiteSpace(mob.MapName) ? mob.MapName : (mob.ClusterName ?? string.Empty),
                 mob.MapTier,
-                playerRows);
+                playerRows,
+                _expandedMobIds.Contains(mob.MobInstanceId),
+                OnMobExpandedChanged);
         }).ToArray();
     }
 
@@ -1355,12 +1389,15 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 var totalSpell = player.DamageBySpell.Values.Sum();
                 var spells = player.DamageBySpell
                     .OrderByDescending(kvp => kvp.Value)
-                    .Select(kvp => new DamageMeterSpellRowViewModel(
+                    .Select(kvp => CreateSpellRow(
+                        kvp.Key,
+                        player.LastContributionWeaponItemIndex,
                         ResolveSpellDisplayName(kvp.Key),
                         DamageMeterSnapshotFactory.FormatShort(kvp.Value),
                         player.HitCountBySpell.GetValueOrDefault(kvp.Key),
                         Percent(kvp.Value, maxSpell),
-                        Percent(kvp.Value, totalSpell)))
+                        Percent(kvp.Value, totalSpell),
+                        isHeal: false))
                     .ToArray();
                 var row = new DamageMeterPlayerRowViewModel(
                     player.PlayerGuid,
@@ -1402,7 +1439,9 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 contentTypeName,
                 string.IsNullOrWhiteSpace(mob.ClusterName) ? mob.ClusterKey : mob.ClusterName,
                 mob.MapTier,
-                playerRows);
+                playerRows,
+                _expandedMobIds.Contains(mob.MobInstanceId),
+                OnMobExpandedChanged);
         }).ToArray();
     }
 
@@ -1453,8 +1492,11 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
 
     private void RebuildLiveRows()
     {
-        var players = _session.Players
-            .Where(x => x.Damage > 0 || x.Heal > 0 || x.Overheal > 0)
+        var sourcePlayers = SelectedContentFilter.ContentType is { } contentType && _hasLiveCaptureData
+            ? _captureAdapter.SnapshotContentPlayers(contentType)
+            : _session.Players;
+        var players = sourcePlayers
+            .Where(x => x.Damage > 0 || x.Heal > 0 || x.Overheal > 0 || x.TakenDamage > 0)
             .ToArray();
         var maximumDamage = players.Select(x => x.Damage).DefaultIfEmpty().Max();
         var maximumHeal = players.Select(x => x.Heal).DefaultIfEmpty().Max();
@@ -1463,13 +1505,16 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         var totalDamage = players.Sum(x => x.Damage);
         var totalHeal = players.Sum(x => x.Heal);
         var totalTaken = players.Sum(x => x.TakenDamage);
+        var now = DateTimeOffset.UtcNow;
 
         var rows = players.Select(player =>
         {
-            var mainHandItemIndex = player.Equipment?.MainHand ?? 0;
-            var seconds = Math.Max(1, player.CombatTime.TotalSeconds);
-            var dps = Math.Min(MaximumDps, player.Damage / seconds);
-            var hps = Math.Min(MaximumDps, player.Heal / seconds);
+            var mainHandItemIndex = player.LastContributionWeaponItemIndex > 0
+                ? player.LastContributionWeaponItemIndex
+                : player.Equipment?.MainHand ?? 0;
+            var combatTime = DamageMeterSessionService.GetEffectiveCombatTime(player, now);
+            var dps = DamageMeterSessionService.CalculateRate(player.Damage, player, now);
+            var hps = DamageMeterSessionService.CalculateRate(player.Heal, player, now);
             var (value, rate, maximum, total, mode) =
                 SelectedSort.Value switch
                 {
@@ -1483,6 +1528,24 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                     _ => (player.Damage, dps, maximumDamage, totalDamage,
                         DamageMeterRowMode.Damage)
                 };
+            var maxSpellValue = player.Spells.Select(x => x.Value).DefaultIfEmpty().Max();
+            var totalSpellValue = player.Spells.Sum(x => x.Value);
+            var spells = player.Spells
+                .OrderByDescending(x => x.Value)
+                .Select(spell =>
+                {
+                    var resolvedName = ResolveLiveSpellDisplayName(spell.SpellIndex, spell.UniqueName);
+                    return CreateSpellRow(
+                        spell.SpellIndex,
+                        spell.ItemIndex > 0 ? spell.ItemIndex : mainHandItemIndex,
+                        resolvedName,
+                        DamageMeterSnapshotFactory.FormatShort(spell.Value),
+                        spell.Ticks,
+                        Percent(spell.Value, maxSpellValue),
+                        Percent(spell.Value, totalSpellValue),
+                        spell.Type == DamageMeterContributionType.Heal);
+                })
+                .ToArray();
             var row = new DamageMeterPlayerRowViewModel(
                 player.CharacterGuid,
                 player.Name,
@@ -1492,30 +1555,12 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 Percent(value, total),
                 Percent(player.Heal, maximumHeal),
                 Percent(player.Overheal, player.Heal + player.Overheal),
-                player.CombatTime,
+                combatTime,
                 mode,
                 GetWeaponBrush(mainHandItemIndex),
-                player.Spells.Select(spell =>
-                {
-                    return new DamageMeterSpellRowViewModel(
-                        spell.UniqueName.Length > 0
-                            ? spell.UniqueName
-                            : spell.SpellIndex == 0
-                                ? "AUTO ATTACK"
-                                : $"SPELL {spell.SpellIndex}",
-                        DamageMeterSnapshotFactory.FormatShort(spell.Value),
-                        spell.Ticks,
-                        Percent(
-                            spell.Value,
-                            player.Spells
-                                .Select(x => x.Value)
-                                .DefaultIfEmpty()
-                                .Max()),
-                        Percent(
-                            spell.Value,
-                            player.Spells.Sum(x => x.Value)));
-                })
-                    .ToArray());
+                spells,
+                _expandedSpellPlayerGuids.Contains(player.CharacterGuid),
+                OnPlayerSpellsExpandedChanged);
             AttachItemImage(row, mainHandItemIndex);
             return row;
         });
@@ -1536,6 +1581,91 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         {
             _rows = _liveRows;
             RaiseRows();
+        }
+    }
+
+    private string ResolveLiveSpellDisplayName(int spellIndex, string uniqueName)
+    {
+        if (spellIndex <= 0)
+        {
+            return ResolveSpellDisplayName(0);
+        }
+
+        var resolved = _spellNameResolver(spellIndex);
+        if (!string.IsNullOrWhiteSpace(resolved)
+            && !string.Equals(resolved, $"SPELL {spellIndex}", StringComparison.Ordinal))
+        {
+            return resolved;
+        }
+
+        if (!string.IsNullOrWhiteSpace(uniqueName))
+        {
+            return uniqueName;
+        }
+
+        return $"SPELL {spellIndex}";
+    }
+
+    private DamageMeterSpellRowViewModel CreateSpellRow(
+        int spellIndex,
+        int itemIndex,
+        string name,
+        string valueText,
+        long ticks,
+        double barPercentage,
+        double totalPercentage,
+        bool isHeal)
+    {
+        var row = new DamageMeterSpellRowViewModel(
+            name,
+            valueText,
+            ticks,
+            barPercentage,
+            totalPercentage,
+            isHeal,
+            spellIndex,
+            itemIndex);
+        if (itemIndex > 0)
+        {
+            AttachSpellItemImage(row, itemIndex);
+        }
+
+        if (spellIndex <= 0)
+        {
+            if (_autoAttackImage is not null)
+            {
+                row.SpellImage = _autoAttackImage;
+            }
+        }
+        else if (_spellImageResolver is not null)
+        {
+            AttachSpellIconImage(row, spellIndex);
+        }
+
+        return row;
+    }
+
+    private void OnPlayerSpellsExpandedChanged(Guid playerGuid, bool isExpanded)
+    {
+        if (isExpanded)
+        {
+            _expandedSpellPlayerGuids.Add(playerGuid);
+        }
+        else
+        {
+            _expandedSpellPlayerGuids.Remove(playerGuid);
+        }
+    }
+
+    private void OnMobExpandedChanged(Guid mobId, bool isExpanded)
+    {
+        if (isExpanded)
+        {
+            _expandedMobIds.Add(mobId);
+        }
+        else
+        {
+            _expandedMobIds.Remove(mobId);
         }
     }
 
@@ -1581,19 +1711,18 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
                 mode,
                 GetWeaponBrush(player.ShopSubCategory),
                 player.Spells.Select(spell =>
-                    new DamageMeterSpellRowViewModel(
-                        spell.UniqueName.Length > 0
-                            ? spell.UniqueName
-                            : spell.SpellIndex == 0
-                                ? "AUTO ATTACK"
-                                : $"SPELL {spell.SpellIndex}",
+                    CreateSpellRow(
+                        spell.SpellIndex,
+                        spell.ItemIndex,
+                        ResolveLiveSpellDisplayName(spell.SpellIndex, spell.UniqueName),
                         spell.DamageHealShortString.Length > 0
                             ? spell.DamageHealShortString
                             : DamageMeterSnapshotFactory.FormatShort(
                                 spell.DamageHealValue),
                         spell.Ticks,
                         spell.DamageInPercent,
-                        spell.DamagePercentage))
+                        spell.DamagePercentage,
+                        spell.HealthChangeType == 1))
                     .ToArray());
             var itemIndex = _itemIndexResolver(
                 player.CauserMainHandItemUniqueName);
@@ -1641,9 +1770,17 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
 
         if (_hasLiveCaptureData)
         {
-            var liveSnapshot = _liveStatsTracker.CreateSnapshot(
+            var contentFilter = SelectedContentFilter.ContentType;
+            var liveSnapshot = _captureAdapter.CreateStatsSnapshot(
+                contentFilter,
                 resolveSpellUniqueName: ResolveSpellDisplayName);
-            ApplyCurrentV10Stats(liveSnapshot, _session.TopStatistics, _session.Players, _session.YourStats);
+            var playersForStats = contentFilter.HasValue
+                ? _captureAdapter.SnapshotContentPlayers(contentFilter.Value)
+                : _session.Players;
+            var legacyTop = contentFilter.HasValue
+                ? DamageMeterTopStatisticsSnapshot.Empty
+                : _session.TopStatistics;
+            ApplyCurrentV10Stats(liveSnapshot, legacyTop, playersForStats, _session.YourStats);
             return;
         }
 
@@ -1720,8 +1857,9 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         var spells = dto.TopDamageSpells.Count > 0
             ? dto.TopDamageSpells
                 .Take(10)
-                .Select(s => new DamageMeterSpellTopEntryViewModel(
+                .Select(s => CreateTopSpellEntry(
                     s.Rank,
+                    s.SpellIndex,
                     string.IsNullOrWhiteSpace(s.UniqueName)
                         ? ResolveSpellDisplayName(s.SpellIndex)
                         : s.UniqueName,
@@ -1976,24 +2114,26 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             .ToArray();
     }
 
-    private static IReadOnlyList<DamageMeterSpellTopEntryViewModel> ProjectTopSpellsFromPlayers(
+    private IReadOnlyList<DamageMeterSpellTopEntryViewModel> ProjectTopSpellsFromPlayers(
         IEnumerable<DamageMeterPlayerSnapshot> players)
     {
         var aggregated = players
             .SelectMany(p => p.Spells)
             .Where(s => s.Type == DamageMeterContributionType.Damage && s.Value > 0)
-            .GroupBy(s => string.IsNullOrWhiteSpace(s.UniqueName)
-                ? (s.SpellIndex == 0 ? "AUTO ATTACK" : $"SPELL {s.SpellIndex}")
-                : s.UniqueName)
-            .Select(g => (Name: g.Key, Value: g.Sum(x => x.Value)))
+            .GroupBy(s => s.SpellIndex)
+            .Select(g => (
+                SpellIndex: g.Key,
+                Name: ResolveLiveSpellDisplayName(g.Key, g.Select(x => x.UniqueName).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u)) ?? string.Empty),
+                Value: g.Sum(x => x.Value)))
             .OrderByDescending(x => x.Value)
             .Take(10)
             .ToArray();
         var max = aggregated.Select(x => x.Value).DefaultIfEmpty().Max();
         var total = aggregated.Sum(x => x.Value);
         return aggregated
-            .Select((x, idx) => new DamageMeterSpellTopEntryViewModel(
+            .Select((x, idx) => CreateTopSpellEntry(
                 idx + 1,
+                x.SpellIndex,
                 x.Name,
                 x.Value,
                 Percent(x.Value, max),
@@ -2001,7 +2141,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             .ToArray();
     }
 
-    private static IReadOnlyList<DamageMeterSpellTopEntryViewModel> ProjectTopSpellsFromSnapshot(
+    private IReadOnlyList<DamageMeterSpellTopEntryViewModel> ProjectTopSpellsFromSnapshot(
         IEnumerable<DamageMeterStoredPlayer>? players)
     {
         if (players is null)
@@ -2012,18 +2152,20 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
         var aggregated = players
             .SelectMany(p => p.Spells)
             .Where(s => s.HealthChangeType == 0 && s.DamageHealValue > 0)
-            .GroupBy(s => string.IsNullOrWhiteSpace(s.UniqueName)
-                ? (s.SpellIndex == 0 ? "AUTO ATTACK" : $"SPELL {s.SpellIndex}")
-                : s.UniqueName)
-            .Select(g => (Name: g.Key, Value: g.Sum(x => x.DamageHealValue)))
+            .GroupBy(s => s.SpellIndex)
+            .Select(g => (
+                SpellIndex: g.Key,
+                Name: ResolveLiveSpellDisplayName(g.Key, g.Select(x => x.UniqueName).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u)) ?? string.Empty),
+                Value: g.Sum(x => x.DamageHealValue)))
             .OrderByDescending(x => x.Value)
             .Take(10)
             .ToArray();
         var max = aggregated.Select(x => x.Value).DefaultIfEmpty().Max();
         var total = aggregated.Sum(x => x.Value);
         return aggregated
-            .Select((x, idx) => new DamageMeterSpellTopEntryViewModel(
+            .Select((x, idx) => CreateTopSpellEntry(
                 idx + 1,
+                x.SpellIndex,
                 x.Name,
                 x.Value,
                 Percent(x.Value, max),
@@ -2086,6 +2228,121 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
             : DamageMeterSnapshotFactory.CreateYourStats(
                 _session.YourStats);
         OnPropertyChanged(nameof(YourStats));
+    }
+
+    private DamageMeterSpellTopEntryViewModel CreateTopSpellEntry(
+        int rank,
+        int spellIndex,
+        string spellName,
+        long value,
+        double barPercentage,
+        double sharePercentage)
+    {
+        var entry = new DamageMeterSpellTopEntryViewModel(
+            rank,
+            spellName,
+            value,
+            barPercentage,
+            sharePercentage,
+            spellIndex);
+        if (spellIndex <= 0)
+        {
+            if (_autoAttackImage is not null)
+            {
+                entry.SpellImage = _autoAttackImage;
+            }
+        }
+        else if (_spellImageResolver is not null)
+        {
+            AttachTopSpellIconImage(entry, spellIndex);
+        }
+
+        return entry;
+    }
+
+    private void AttachSpellItemImage(DamageMeterSpellRowViewModel row, int itemIndex)
+    {
+        if (itemIndex <= 0 || _cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var loadTask = _itemImageResolver(itemIndex, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                row.ItemImage = cached;
+            }
+
+            return;
+        }
+
+        _ = AwaitImageAsync(loadTask, img => row.ItemImage = img);
+    }
+
+    private void AttachSpellIconImage(DamageMeterSpellRowViewModel row, int spellIndex)
+    {
+        if (_spellImageResolver is null || spellIndex <= 0 || _cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var loadTask = _spellImageResolver(spellIndex, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                row.SpellImage = cached;
+            }
+
+            return;
+        }
+
+        _ = AwaitImageAsync(loadTask, img => row.SpellImage = img);
+    }
+
+    private void AttachTopSpellIconImage(DamageMeterSpellTopEntryViewModel entry, int spellIndex)
+    {
+        if (_spellImageResolver is null || spellIndex <= 0 || _cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var loadTask = _spellImageResolver(spellIndex, _cancellationToken);
+        if (loadTask.IsCompletedSuccessfully)
+        {
+            if (loadTask.Result is { } cached)
+            {
+                entry.SpellImage = cached;
+            }
+
+            return;
+        }
+
+        _ = AwaitImageAsync(loadTask, img => entry.SpellImage = img);
+    }
+
+    private async Task AwaitImageAsync(Task<IImage?> loadTask, Action<IImage> apply)
+    {
+        try
+        {
+            var image = await loadTask.ConfigureAwait(false);
+            if (image is not null && !_cancellationToken.IsCancellationRequested)
+            {
+                if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+                {
+                    apply(image);
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => apply(image));
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
     private void AttachItemImage(
@@ -2511,6 +2768,7 @@ internal enum DamageMeterRowMode
 internal sealed class DamageMeterPlayerRowViewModel :
     INotifyPropertyChanged
 {
+    private readonly Action<Guid, bool>? _onSpellsExpandedChanged;
     private IImage? _itemImage;
 
     public DamageMeterPlayerRowViewModel(
@@ -2525,7 +2783,9 @@ internal sealed class DamageMeterPlayerRowViewModel :
         TimeSpan combatTime,
         DamageMeterRowMode mode,
         IBrush barBrush,
-        IReadOnlyList<DamageMeterSpellRowViewModel> spells)
+        IReadOnlyList<DamageMeterSpellRowViewModel> spells,
+        bool isSpellsVisible = false,
+        Action<Guid, bool>? onSpellsExpandedChanged = null)
     {
         CharacterGuid = characterGuid;
         Name = name;
@@ -2539,9 +2799,12 @@ internal sealed class DamageMeterPlayerRowViewModel :
         Mode = mode;
         BarBrush = barBrush;
         Spells = spells;
+        IsSpellsVisible = isSpellsVisible;
+        _onSpellsExpandedChanged = onSpellsExpandedChanged;
         ToggleSpellsCommand = new DelegateCommand(() =>
         {
             IsSpellsVisible = !IsSpellsVisible;
+            _onSpellsExpandedChanged?.Invoke(CharacterGuid, IsSpellsVisible);
         });
     }
 
@@ -2606,12 +2869,75 @@ internal sealed class DamageMeterPlayerRowViewModel :
     }
 }
 
-internal sealed record DamageMeterSpellRowViewModel(
-    string Name,
-    string ValueText,
-    long Ticks,
-    double BarPercentage,
-    double TotalPercentage);
+internal sealed class DamageMeterSpellRowViewModel : INotifyPropertyChanged
+{
+    private static readonly IBrush DamageValueBrush = new SolidColorBrush(Color.Parse("#D03639"));
+    private static readonly IBrush HealValueBrush = new SolidColorBrush(Color.Parse("#24A850"));
+    private IImage? _itemImage;
+    private IImage? _spellImage;
+
+    public DamageMeterSpellRowViewModel(
+        string name,
+        string valueText,
+        long ticks,
+        double barPercentage,
+        double totalPercentage,
+        bool isHeal = false,
+        int spellIndex = 0,
+        int itemIndex = 0)
+    {
+        Name = name;
+        ValueText = valueText;
+        Ticks = ticks;
+        BarPercentage = barPercentage;
+        TotalPercentage = totalPercentage;
+        IsHeal = isHeal;
+        SpellIndex = spellIndex;
+        ItemIndex = itemIndex;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Name { get; }
+    public string ValueText { get; }
+    public long Ticks { get; }
+    public double BarPercentage { get; }
+    public double TotalPercentage { get; }
+    public bool IsHeal { get; }
+    public int SpellIndex { get; }
+    public int ItemIndex { get; }
+    public IBrush ValueBrush => IsHeal ? HealValueBrush : DamageValueBrush;
+
+    public IImage? ItemImage
+    {
+        get => _itemImage;
+        set
+        {
+            if (ReferenceEquals(_itemImage, value))
+            {
+                return;
+            }
+
+            _itemImage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ItemImage)));
+        }
+    }
+
+    public IImage? SpellImage
+    {
+        get => _spellImage;
+        set
+        {
+            if (ReferenceEquals(_spellImage, value))
+            {
+                return;
+            }
+
+            _spellImage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SpellImage)));
+        }
+    }
+}
 
 internal sealed record DamageMeterSnapshotOptionViewModel(
     DamageMeterStoredSnapshot Snapshot,
@@ -2650,19 +2976,56 @@ internal sealed record DamageMeterDamageTypeViewModel(
     public string SharePercentageText => $"{SharePercentage:N1}%";
 }
 
-internal sealed record DamageMeterSpellTopEntryViewModel(
-    int Rank,
-    string SpellName,
-    long Value,
-    double BarPercentage,
-    double SharePercentage)
+internal sealed class DamageMeterSpellTopEntryViewModel : INotifyPropertyChanged
 {
+    private IImage? _spellImage;
+
+    public DamageMeterSpellTopEntryViewModel(
+        int rank,
+        string spellName,
+        long value,
+        double barPercentage,
+        double sharePercentage,
+        int spellIndex = 0)
+    {
+        Rank = rank;
+        SpellName = spellName;
+        Value = value;
+        BarPercentage = barPercentage;
+        SharePercentage = sharePercentage;
+        SpellIndex = spellIndex;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public int Rank { get; }
+    public string SpellName { get; }
+    public long Value { get; }
+    public double BarPercentage { get; }
+    public double SharePercentage { get; }
+    public int SpellIndex { get; }
     public string ValueText => DamageMeterSnapshotFactory.FormatShort(Value);
     public string SharePercentageText => $"{SharePercentage:N1}%";
+
+    public IImage? SpellImage
+    {
+        get => _spellImage;
+        set
+        {
+            if (ReferenceEquals(_spellImage, value))
+            {
+                return;
+            }
+
+            _spellImage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SpellImage)));
+        }
+    }
 }
 
 internal sealed class DamageMeterMobRowViewModel : INotifyPropertyChanged
 {
+    private readonly Action<Guid, bool>? _onExpandedChanged;
     private bool _isExpanded;
 
     public DamageMeterMobRowViewModel(
@@ -2681,7 +3044,9 @@ internal sealed class DamageMeterMobRowViewModel : INotifyPropertyChanged
         string contentTypeName,
         string mapName,
         int mapTier,
-        IReadOnlyList<DamageMeterPlayerRowViewModel> players)
+        IReadOnlyList<DamageMeterPlayerRowViewModel> players,
+        bool isExpanded = false,
+        Action<Guid, bool>? onExpandedChanged = null)
     {
         MobInstanceId = mobInstanceId;
         Name = name;
@@ -2699,7 +3064,13 @@ internal sealed class DamageMeterMobRowViewModel : INotifyPropertyChanged
         MapName = mapName;
         MapTier = mapTier;
         Players = players;
-        ToggleExpandedCommand = new DelegateCommand(() => IsExpanded = !IsExpanded);
+        _isExpanded = isExpanded;
+        _onExpandedChanged = onExpandedChanged;
+        ToggleExpandedCommand = new DelegateCommand(() =>
+        {
+            IsExpanded = !IsExpanded;
+            _onExpandedChanged?.Invoke(MobInstanceId, IsExpanded);
+        });
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

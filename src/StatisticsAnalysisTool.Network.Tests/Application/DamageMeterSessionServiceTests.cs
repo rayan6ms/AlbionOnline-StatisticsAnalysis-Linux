@@ -434,7 +434,7 @@ public class DamageMeterSessionServiceTests
         var stats = result.YourStats;
         stats.HasData.Should().BeTrue();
         stats.TotalDamage.Should().Be(180);
-        stats.TotalDps.Should().BeApproximately(180d / 7, 0.000001);
+        stats.TotalDps.Should().BeApproximately(180d / 11, 0.000001);
         stats.PeakDpsThreeSeconds.Should().Be(30);
         stats.PeakDpsFiveSeconds.Should().Be(18);
         stats.PeakDpsTenSeconds.Should().Be(18);
@@ -457,7 +457,7 @@ public class DamageMeterSessionServiceTests
                 ParticipantType = TrackingCombatParticipantType.Player
             });
         stats.DamageTaken.Should().Be(80);
-        stats.Dtps.Should().BeApproximately(80d / 7, 0.000001);
+        stats.Dtps.Should().BeApproximately(80d / 11, 0.000001);
         stats.TopDamageTakenBySpell.Should().Equal(
             new DamageMeterYourStatsTopEntry(1, "Flame", 40)
             {
@@ -468,7 +468,7 @@ public class DamageMeterSessionServiceTests
                 SpellIndex = 2
             },
             new DamageMeterYourStatsTopEntry(3, "Auto Attack", 10));
-        stats.CombatTime.Should().Be(TimeSpan.FromSeconds(7));
+        stats.CombatTime.Should().Be(TimeSpan.FromSeconds(11));
         stats.FightCount.Should().Be(2);
         stats.AverageFightDuration.Should()
             .Be(TimeSpan.FromSeconds(5.5));
@@ -796,7 +796,10 @@ public class DamageMeterSessionServiceTests
         var currentPlayer = result.Players.Single();
         currentPlayer.Damage.Should().Be(5);
         currentPlayer.CombatTime.Should().Be(TimeSpan.Zero);
-        currentPlayer.CombatIntervals.Should().BeEmpty();
+        currentPlayer.CombatIntervals.Should().ContainSingle()
+            .Which.Should().Be(new DamageMeterCombatInterval(
+                startedAt.AddSeconds(10),
+                null));
         result.HasSequenceGap.Should().BeFalse();
     }
 

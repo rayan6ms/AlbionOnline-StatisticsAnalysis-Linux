@@ -7,27 +7,26 @@
       <StackPanel>
         <Button Classes="DamageRow"
                 Command="{Binding ToggleSpellsCommand}">
-          <Grid MinHeight="42">
+          <Grid Height="42">
             <ProgressBar Classes="DamageBar"
                          Minimum="0"
                          Maximum="100"
                          Value="{Binding BarPercentage}"
                          Foreground="{Binding BarBrush}" />
-            <ProgressBar Height="2"
-                         Margin="3,0,2,2"
+            <ProgressBar Classes="HealSubBar"
                          Minimum="0"
                          Maximum="100"
                          Value="{Binding HealBarPercentage}"
-                         Foreground="#099937"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         VerticalAlignment="Bottom"
                          IsVisible="{Binding IsDamage}" />
-            <Grid ColumnDefinitions="50,75,125,100,125,26,100">
+            <Grid Height="40"
+                  Margin="0,1,0,1"
+                  VerticalAlignment="Center"
+                  ColumnDefinitions="50,82,135,105,120,24,90,*">
               <Grid Grid.Column="0"
                     Width="40"
                     Height="40"
-                    Margin="10,0,0,0">
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center">
                 <Border Background="#16000000" />
                 <Image Source="{Binding ItemImage}"
                        Width="40"
@@ -35,103 +34,143 @@
                        Stretch="Uniform" />
               </Grid>
               <StackPanel Grid.Column="1"
-                          Height="40"
-                          Margin="10,0,0,0"
-                          VerticalAlignment="Top">
+                          Margin="10,0,12,0"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Right"
+                          Spacing="0">
                 <TextBlock Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}"
                            Foreground="#FAFAFA"
-                           Margin="0,6,0,0"
-                           HorizontalAlignment="Right" />
-                <TextBlock Text="{Binding OverhealPercentage, StringFormat={}{0:N2}%}"
-                           Foreground="#80FAFAFA"
-                           Margin="0,-3,0,0"
+                           FontSize="12"
                            HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding OverhealPercentage, StringFormat={}{0:N2}%}"
+                           Foreground="#99FAFAFA"
+                           FontSize="11"
+                           Margin="0,-1,0,0"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
                            IsVisible="{Binding IsHeal}" />
               </StackPanel>
               <TextBlock Grid.Column="2"
                          Text="{Binding Name}"
-                         Foreground="#E9EDF1"
-                         Margin="10,9,0,0"
+                         Foreground="#FAFAFA"
+                         FontSize="12"
+                         Margin="8,0,8,0"
+                         VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="3"
                          Classes="DamageValue"
                          Text="{Binding ValueText}" />
               <TextBlock Grid.Column="4"
                          Classes="DamageValue"
-                         Text="{Binding RateText}" />
+                         Text="{Binding RateText}"
+                         Margin="8,0,12,0" />
               <TextBlock Grid.Column="5"
                          Text="&#xF017;"
-                         Foreground="#E9EDF1"
-                         FontFamily="avares://StatisticsAnalysisTool.LinuxDesktop/Assets/Fonts/Font Awesome 5 Free-Regular-400.otf#Font Awesome 5 Free"
-                         FontSize="16"
-                         Margin="0,10,0,0"
+                         Foreground="#FAFAFA"
+                         FontFamily="{DynamicResource FontAwesomeRegular}"
+                         FontSize="15"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
                          ToolTip.Tip="{Binding $parent[ItemsControl].Tag.CombatTime}" />
               <TextBlock Grid.Column="6"
-                         Classes="DamageValue"
                          Text="{Binding CombatTimeText}"
-                         Margin="10,10,0,0" />
+                         Foreground="#FAFAFA"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         Margin="6,0,0,0"
+                         VerticalAlignment="Center" />
             </Grid>
           </Grid>
         </Button>
-        <StackPanel Margin="10,0,0,3"
-                    IsVisible="{Binding IsSpellsVisible}">
-          <Grid Height="24"
-                Margin="2,0"
-                Background="#33185D8B"
-                ColumnDefinitions="96,244,64,84,70">
-            <TextBlock Grid.Column="1"
-                       Text="{Binding $parent[ItemsControl].Tag.Name}"
-                       Foreground="#63B0E3"
-                       FontWeight="Bold"
-                       VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2"
-                       Text="{Binding $parent[ItemsControl].Tag.DmgPercent}"
-                       Foreground="#63B0E3"
-                       FontWeight="Bold"
-                       VerticalAlignment="Center" />
-            <TextBlock Grid.Column="3"
-                       Text="{Binding $parent[ItemsControl].Tag.DamageHeal}"
-                       Foreground="#63B0E3"
-                       FontWeight="Bold"
-                       VerticalAlignment="Center" />
-            <TextBlock Grid.Column="4"
-                       Text="{Binding $parent[ItemsControl].Tag.Ticks}"
-                       Foreground="#63B0E3"
-                       FontWeight="Bold"
-                       VerticalAlignment="Center" />
-          </Grid>
-          <ItemsControl ItemsSource="{Binding Spells}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid MinHeight="40"
-                      ColumnDefinitions="96,244,64,84,70">
-                  <ProgressBar Grid.ColumnSpan="5"
-                               Minimum="0"
-                               Maximum="100"
-                               Value="{Binding BarPercentage}"
-                               Foreground="#4D3498DB"
-                               Background="Transparent"
-                               BorderThickness="0" />
-                  <TextBlock Grid.Column="1"
-                             Text="{Binding Name}"
-                             Margin="10,8,0,0"
-                             TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2"
-                             Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}"
-                             Margin="0,8,0,0" />
-                  <TextBlock Grid.Column="3"
-                             Text="{Binding ValueText}"
-                             Margin="0,8,0,0"
-                             FontWeight="Bold" />
-                  <TextBlock Grid.Column="4"
-                             Text="{Binding Ticks}"
-                             Margin="0,8,0,0"
-                             FontWeight="Bold" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
+        <Border Margin="10,2,2,6"
+                Background="Transparent"
+                IsVisible="{Binding IsSpellsVisible}">
+          <StackPanel>
+            <Grid Height="24"
+                  Background="#33185D8B"
+                  ColumnDefinitions="96,244,72,92,70,*">
+              <TextBlock Grid.Column="1"
+                         Text="{Binding $parent[ItemsControl].Tag.Name}"
+                         Foreground="#78C2EE"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         Margin="10,0,0,0"
+                         VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2"
+                         Text="{Binding $parent[ItemsControl].Tag.DmgPercent}"
+                         Foreground="#78C2EE"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3"
+                         Text="{Binding $parent[ItemsControl].Tag.DamageHeal}"
+                         Foreground="#78C2EE"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         VerticalAlignment="Center" />
+              <TextBlock Grid.Column="4"
+                         Text="{Binding $parent[ItemsControl].Tag.Ticks}"
+                         Foreground="#78C2EE"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         VerticalAlignment="Center" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Spells}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Height="40"
+                        Margin="0,1,0,0"
+                        ColumnDefinitions="96,244,72,92,70,*">
+                    <ProgressBar Grid.ColumnSpan="6"
+                                 Classes="SpellBar"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="{Binding BarPercentage}" />
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                      <Image Source="{Binding ItemImage}"
+                             Width="38"
+                             Height="38"
+                             Stretch="Uniform" />
+                      <Image Source="{Binding SpellImage}"
+                             Width="38"
+                             Height="38"
+                             Stretch="Uniform" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Name}"
+                               Foreground="#F3F6F8"
+                               FontSize="12"
+                               Margin="10,0,6,0"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2"
+                               Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}"
+                               Foreground="#F3F6F8"
+                               FontSize="12"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3"
+                               Text="{Binding ValueText}"
+                               Foreground="{Binding ValueBrush}"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4"
+                               Text="{Binding Ticks}"
+                               Foreground="#F3F6F8"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
@@ -140,28 +179,59 @@
     <Style Selector="Button.DamageRow">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="MinHeight" Value="42" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.DamageRow:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#14FFFFFF" />
     </Style>
     <Style Selector="ProgressBar.DamageBar">
       <Setter Property="Height" Value="40" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Margin" Value="3,1,2,1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ProgressBar.HealSubBar">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="MinHeight" Value="2" />
+      <Setter Property="MinWidth" Value="0" />
       <Setter Property="Margin" Value="3,0,2,1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="#099937" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style Selector="ProgressBar.SpellBar">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="#403498DB" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="TextBlock.DamageValue">
       <Setter Property="Foreground" Value="#FAFAFA" />
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="VerticalAlignment" Value="Top" />
-      <Setter Property="Margin" Value="10,9,5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="8,0,6,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer Margin="-3,0,0,0">
+  <ScrollViewer Margin="0">
     <ItemsControl ItemsSource="{Binding ItemsSource, ElementName=RowsRoot}"
                   Tag="{Binding Translations, ElementName=RowsRoot}"
                   ItemTemplate="{StaticResource DamageMeterPlayerTemplate}" />

@@ -41,6 +41,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/static_chest.png");
     private static readonly IImage MissingItemImage = LoadImage(
         "avares://StatisticsAnalysisTool.LinuxDesktop/Resources/Trash.png");
+    private static readonly IImage AutoAttackImage = LoadImage(
+        "avares://StatisticsAnalysisTool.LinuxDesktop/Assets/auto_attack.png");
     private static readonly IReadOnlyDictionary<string, IImage> NavigationIcons =
         CreateNavigationIcons();
     private static readonly IReadOnlyDictionary<DashboardChestRarity, IImage> ChestGlowImages =
@@ -636,9 +638,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             _cancellationTokenSource.Token,
             SaveDamageMeterSettings,
             zoneResolver: ResolveDamageMeterZoneContext,
+            spellMetadataResolver: ResolveDamageMeterSpellMetadata,
             mobMetadataResolver: ResolveDamageMeterMobMetadata,
             spellNameResolver: ResolveDamageMeterSpellName,
-            itemUniqueNameResolver: ResolveDamageMeterItemUniqueName);
+            itemUniqueNameResolver: ResolveDamageMeterItemUniqueName,
+            spellImageResolver: ResolveDamageMeterSpellImageAsync,
+            autoAttackImage: AutoAttackImage);
         DashboardPanel = new DashboardPanelViewModel(
             Translations,
             onResetOnMapChangeChanged: value => IsMapChangeResetEnabled = value,
@@ -726,6 +731,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _sessionService.Updated += OnSessionUpdated;
         ItemSearchPanel.ItemDetails.AlertTriggered += OnItemDetailsAlertTriggered;
         PartyPanel.DeathAlertTriggered += OnPartyDeathAlertTriggered;
+        PartyPanel.PartyHeaderChanged += OnPartyHeaderChanged;
+        RebuildPartyHeaderCircles();
         DashboardPanel.PropertyChanged += OnDashboardPanelPropertyChanged;
         _globalSaveCoordinator = CreateGlobalSaveCoordinator();
         _gameProcessWatcher = new LinuxGameProcessWatcherService(
@@ -1411,7 +1418,25 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     public IBrush ParserErrorBrush => ParserErrors == "0" ? Brushes.ForestGreen : Brushes.Firebrick;
 
-    public int PartyMemberCount => PartyPanel.Members.Count;
+    private IReadOnlyList<PartyHeaderCircleViewModel> _partyMemberCircles = [];
+    public int PartyMemberCount => _partyMemberCircles.Count;
+    public IReadOnlyList<PartyHeaderCircleViewModel> PartyMemberCircles => _partyMemberCircles;
+    public string PartyClipboardText =>
+        string.Join(",", PartyPanel.HeaderMembers.Select(m => m.Username).Where(n => !string.IsNullOrWhiteSpace(n)));
+
+    private void OnPartyHeaderChanged(object? sender, EventArgs e)
+    {
+        RebuildPartyHeaderCircles();
+    }
+
+    private void RebuildPartyHeaderCircles()
+    {
+        _partyMemberCircles = PartyPanel.HeaderMembers
+            .Select(m => PartyHeaderCircleViewModel.Create(m.Guid, m.Username))
+            .ToArray();
+        OnPropertyChanged(nameof(PartyMemberCount));
+        OnPropertyChanged(nameof(PartyMemberCircles));
+    }
     private bool _isStatsDropDownOpen;
     public bool IsStatsDropDownOpen
     {
@@ -1936,6 +1961,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         ItemSearchPanel.ItemDetails.AlertTriggered -= OnItemDetailsAlertTriggered;
         DashboardPanel.PropertyChanged -= OnDashboardPanelPropertyChanged;
         PartyPanel.DeathAlertTriggered -= OnPartyDeathAlertTriggered;
+        PartyPanel.PartyHeaderChanged -= OnPartyHeaderChanged;
         _gameProcessWatcher.ShowWindowRequested -= OnGameWatcherShowWindowRequested;
         _gameProcessWatcher.HideWindowRequested -= OnGameWatcherHideWindowRequested;
         _gameProcessWatcher.StartTrackingRequested -= OnGameWatcherStartTrackingRequested;
@@ -2491,7 +2517,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 var needsDungeonTimerTick = (_dungeonFeature.CloseTimer.IsVisible
                         && !_dungeonFeature.CloseTimer.IsDungeonClosed)
                     || (_activeMainTabIndex == 3 && _isMainWindowVisible);
-                if (needsExtendedDashboardTick || needsDungeonTimerTick)
+                var needsDamageMeterTimerTick = DamageMeterPanel.IsHostVisible
+                    && DamageMeterPanel.HasActiveCombatInterval;
+                if (needsExtendedDashboardTick || needsDungeonTimerTick || needsDamageMeterTimerTick)
                 {
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
@@ -2499,6 +2527,11 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                         {
                             _dungeonFeature.TickCloseTimer();
                             DungeonsPanel.RefreshTimer();
+                        }
+
+                        if (needsDamageMeterTimerTick)
+                        {
+                            DamageMeterPanel.TickLiveCombatTimers();
                         }
 
                         if (needsExtendedDashboardTick)
@@ -4799,6 +4832,38 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             : null;
     }
 
+    private StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentDamageMeterSpellMetadata?
+        ResolveDamageMeterSpellMetadata(int spellIndex)
+    {
+        var entry = _spellCatalog.GetByIndexOrDefault(spellIndex);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        return new StatisticsAnalysisTool.ApplicationCore.DamageMeter.CurrentDamageMeterSpellMetadata(
+            entry.IgnoresArmorAgainstPlayers,
+            entry.IgnoresArmorAgainstMobs);
+    }
+
+    private Task<IImage?> ResolveDamageMeterSpellImageAsync(
+        int spellIndex,
+        CancellationToken cancellationToken)
+    {
+        if (spellIndex <= 0)
+        {
+            return Task.FromResult<IImage?>(AutoAttackImage);
+        }
+
+        var entry = _spellCatalog.GetByIndexOrDefault(spellIndex);
+        if (entry is null || string.IsNullOrWhiteSpace(entry.UniqueName))
+        {
+            return Task.FromResult<IImage?>(null);
+        }
+
+        return _itemImageService.GetSpellAsync(entry.UniqueName, cancellationToken);
+    }
+
     private string? ResolveDamageMeterSpellName(int spellIndex)
     {
         var entry = _spellCatalog.GetByIndexOrDefault(spellIndex);
@@ -6031,3 +6096,28 @@ internal sealed record DashboardChestRarityViewModel(
     string Last7Days,
     string Last30Days,
     string Last365Days);
+
+internal sealed record PartyHeaderCircleViewModel(
+    Guid UserGuid,
+    string Name,
+    string IconGlyph,
+    IBrush IconBrush,
+    string ToolTipText)
+{
+    private static readonly IBrush DefaultBrush = new SolidColorBrush(Color.Parse("#E3E8ED"));
+    private static readonly IBrush YellowBrush = new SolidColorBrush(Color.Parse("#F2B83B"));
+    private static readonly IBrush RedBrush = new SolidColorBrush(Color.Parse("#FC6163"));
+    private static readonly IBrush VanityBrush = new SolidColorBrush(Color.Parse("#C084FC"));
+
+    public static PartyHeaderCircleViewModel Create(Guid userGuid, string name)
+    {
+        return name switch
+        {
+            "Dicky" => new(userGuid, name, "\uF4D3", YellowBrush, "Dicky - Most luckiest bastard in game!"),
+            "Triky313" => new(userGuid, name, "\uF031", RedBrush, "Aaron - Dev of this tool!"),
+            "faxerix" => new(userGuid, name, "E", VanityBrush, "Emily!"),
+            "Rhaegaryn" => new(userGuid, name, "\uF005", YellowBrush, "Rhaegaryn - Most dedicated contributor!"),
+            _ => new(userGuid, name, "\uF2BD", DefaultBrush, name)
+        };
+    }
+}

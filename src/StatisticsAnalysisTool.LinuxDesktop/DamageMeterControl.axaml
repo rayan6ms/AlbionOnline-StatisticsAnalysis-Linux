@@ -23,12 +23,15 @@
     </DataTemplate>
 
     <DataTemplate x:Key="TopDamageSpellEntryTemplate">
-      <Grid Height="36" ColumnDefinitions="22,160,*,55,68">
+      <Grid Height="38" ColumnDefinitions="22,38,150,*,55,68">
         <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="{Binding SpellName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
-        <ProgressBar Grid.Column="2" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="5,0" VerticalAlignment="Center" Foreground="#FC6163" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
-        <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="4" Text="{Binding SharePercentageText}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" ClipToBounds="True" Background="#16000000" HorizontalAlignment="Left" VerticalAlignment="Center">
+          <Image Source="{Binding SpellImage}" Width="32" Height="32" Stretch="UniformToFill" />
+        </Border>
+        <TextBlock Grid.Column="2" Text="{Binding SpellName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
+        <ProgressBar Grid.Column="3" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="5,0" VerticalAlignment="Center" Foreground="#FC6163" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
+        <TextBlock Grid.Column="4" Text="{Binding ValueText}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="5" Text="{Binding SharePercentageText}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
       </Grid>
     </DataTemplate>
 
@@ -74,9 +77,9 @@
     <DataTemplate x:Key="YourStatsTopEntryTemplate">
       <Border Margin="2,1" Padding="6,4" Background="#16293B" BorderBrush="#1F4E73" BorderThickness="1" CornerRadius="4">
         <Grid ColumnDefinitions="24,*,90">
-          <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" />
-          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" />
-          <TextBlock Grid.Column="2" Text="{Binding ValueString}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" />
+          <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Text="{Binding ValueString}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" />
         </Grid>
       </Border>
     </DataTemplate>
@@ -84,9 +87,9 @@
     <DataTemplate x:Key="YourStatsHealingTopEntryTemplate">
       <Border Margin="2,1" Padding="6,4" Background="#152A21" BorderBrush="#215B3B" BorderThickness="1" CornerRadius="4">
         <Grid ColumnDefinitions="24,*,90">
-          <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" />
-          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" />
-          <TextBlock Grid.Column="2" Text="{Binding ValueString}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" />
+          <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Text="{Binding ValueString}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" FontWeight="Bold" />
         </Grid>
       </Border>
     </DataTemplate>
@@ -94,44 +97,48 @@
     <DataTemplate x:Key="DamageMeterPlayerTemplate">
       <StackPanel>
         <Button Classes="DamageRow" Command="{Binding ToggleSpellsCommand}">
-          <Grid MinHeight="42">
+          <Grid Height="42">
             <ProgressBar Classes="DamageBar" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Foreground="{Binding BarBrush}" />
-            <ProgressBar Height="2" Margin="3,0,2,2" Minimum="0" Maximum="100" Value="{Binding HealBarPercentage}" Foreground="#099937" Background="Transparent" BorderThickness="0" VerticalAlignment="Bottom" IsVisible="{Binding IsDamage}" />
-            <Grid ColumnDefinitions="50,75,125,100,125,26,100">
-              <Grid Grid.Column="0" Width="40" Height="40" Margin="10,0,0,0">
+            <ProgressBar Classes="HealSubBar" Minimum="0" Maximum="100" Value="{Binding HealBarPercentage}" IsVisible="{Binding IsDamage}" />
+            <Grid Height="40" Margin="0,1,0,1" VerticalAlignment="Center" ColumnDefinitions="50,82,135,105,120,24,90,*">
+              <Grid Grid.Column="0" Width="40" Height="40" Margin="10,0,0,0" VerticalAlignment="Center">
                 <Border Background="#16000000" />
                 <Image Source="{Binding ItemImage}" Width="40" Height="40" Stretch="Uniform" />
               </Grid>
-              <StackPanel Grid.Column="1" Height="40" Margin="10,0,0,0" VerticalAlignment="Top">
-                <TextBlock Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}" Foreground="#FAFAFA" Margin="0,6,0,0" HorizontalAlignment="Right" />
-                <TextBlock Text="{Binding OverhealPercentage, StringFormat={}{0:N2}%}" Foreground="#80FAFAFA" Margin="0,-3,0,0" HorizontalAlignment="Right" IsVisible="{Binding IsHeal}" />
+              <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="0">
+                <TextBlock Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}" Foreground="#FAFAFA" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding OverhealPercentage, StringFormat={}{0:N2}%}" Foreground="#99FAFAFA" FontSize="11" Margin="0,-1,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsHeal}" />
               </StackPanel>
-              <TextBlock Grid.Column="2" Text="{Binding Name}" Foreground="#E8EEF5" Margin="10,9,0,0" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="2" Text="{Binding Name}" Foreground="#FAFAFA" FontSize="12" Margin="8,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="3" Classes="DamageValue" Text="{Binding ValueText}" />
-              <TextBlock Grid.Column="4" Classes="DamageValue" Text="{Binding RateText}" />
-              <TextBlock Grid.Column="5" Text="&#xF017;" Foreground="#E8EEF5" FontFamily="{DynamicResource FontAwesomeRegular}" FontSize="16" Margin="0,10,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" />
-              <TextBlock Grid.Column="6" Text="{Binding CombatTimeText}" Foreground="#FAFAFA" FontWeight="Bold" Margin="8,9,0,0" />
+              <TextBlock Grid.Column="4" Classes="DamageValue" Text="{Binding RateText}" Margin="8,0,12,0" />
+              <TextBlock Grid.Column="5" Text="&#xF017;" Foreground="#FAFAFA" FontFamily="{DynamicResource FontAwesomeRegular}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding $parent[UserControl].DataContext.Translations.CombatTime}" />
+              <TextBlock Grid.Column="6" Text="{Binding CombatTimeText}" Foreground="#FAFAFA" FontSize="12" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center" />
             </Grid>
           </Grid>
         </Button>
 
-        <Border Margin="0,4,0,6" Background="{DynamicResource SolidColorBrush.Background.5}" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="1" IsVisible="{Binding IsSpellsVisible}">
+        <Border Margin="10,2,2,6" Background="Transparent" IsVisible="{Binding IsSpellsVisible}">
           <StackPanel>
-            <Grid Height="20" ColumnDefinitions="*,140,120,75" Margin="8,2">
-              <TextBlock Grid.Column="0" Text="{Binding $parent[UserControl].DataContext.Translations.Name}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11" />
-              <TextBlock Grid.Column="1" Text="{Binding $parent[UserControl].DataContext.Translations.DmgPercent}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11" />
-              <TextBlock Grid.Column="2" Text="{Binding $parent[UserControl].DataContext.Translations.DamageHeal}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11" />
-              <TextBlock Grid.Column="3" Text="{Binding $parent[UserControl].DataContext.Translations.Ticks}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="11" />
+            <Grid Height="24" Background="#33185D8B" ColumnDefinitions="96,244,72,92,70,*">
+              <TextBlock Grid.Column="1" Text="{Binding $parent[UserControl].DataContext.Translations.Name}" Foreground="#78C2EE" FontSize="12" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding $parent[UserControl].DataContext.Translations.DmgPercent}" Foreground="#78C2EE" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="3" Text="{Binding $parent[UserControl].DataContext.Translations.DamageHeal}" Foreground="#78C2EE" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="4" Text="{Binding $parent[UserControl].DataContext.Translations.Ticks}" Foreground="#78C2EE" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Spells}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Grid Height="24" Margin="8,0,8,2" ColumnDefinitions="*,140,120,75">
-                    <ProgressBar Grid.ColumnSpan="4" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Foreground="#403498DB" Background="Transparent" BorderThickness="0" />
-                    <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#E8EEF5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="1" Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}" Foreground="#E8EEF5" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="#E8EEF5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="3" Text="{Binding Ticks}" Foreground="#E8EEF5" VerticalAlignment="Center" />
+                  <Grid Height="40" Margin="0,1,0,0" ColumnDefinitions="96,244,72,92,70,*">
+                    <ProgressBar Grid.ColumnSpan="6" Classes="SpellBar" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" />
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
+                      <Image Source="{Binding ItemImage}" Width="38" Height="38" Stretch="Uniform" />
+                      <Image Source="{Binding SpellImage}" Width="38" Height="38" Stretch="Uniform" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="#F3F6F8" FontSize="12" Margin="10,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding TotalPercentage, StringFormat={}{0:N2}%}" Foreground="#F3F6F8" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{Binding ValueBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Text="{Binding Ticks}" Foreground="#F3F6F8" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -686,25 +693,53 @@
     <Style Selector="Button.DamageRow">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.DamageRow:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#14FFFFFF" />
     </Style>
     <Style Selector="ProgressBar.DamageBar">
+      <Setter Property="Height" Value="40" />
       <Setter Property="MinHeight" Value="40" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Margin" Value="3,1,2,1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ProgressBar.HealSubBar">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="MinHeight" Value="2" />
+      <Setter Property="MinWidth" Value="0" />
       <Setter Property="Margin" Value="3,0,2,1" />
-      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="#099937" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style Selector="ProgressBar.SpellBar">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="#403498DB" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="TextBlock.DamageValue">
       <Setter Property="Foreground" Value="#FAFAFA" />
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="Margin" Value="10,9,5,0" />
+      <Setter Property="Margin" Value="8,0,6,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
   </UserControl.Styles>
 
