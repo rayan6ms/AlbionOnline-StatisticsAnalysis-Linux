@@ -768,6 +768,74 @@ public class DungeonSessionServiceTests
     }
 
     [Test]
+    public void SetMistsCatalog_PreservesTierAndLevelOfRestoredHistoryRuns()
+    {
+        var service = new DungeonSessionService(At(40));
+        var restored = new DungeonSessionRunSnapshot(
+            [Guid.NewGuid()],
+            DungeonSessionMapType.RandomDungeon,
+            DungeonSessionMode.Standard,
+            "4355",
+            At(1),
+            DungeonSessionRunStatus.Done,
+            [new DungeonSessionInterval(At(1), At(30))],
+            29,
+            new DungeonSessionValues(1_500_000, 500_000, 100_000, 2_000, 500),
+            8,
+            2,
+            false,
+            DungeonSessionFaction.Morgana,
+            []);
+
+        service.RestoreCompletedRuns([restored], At(40));
+        var afterCatalog = service.SetMistsCatalog(new MistsCatalog([]), At(41));
+
+        afterCatalog.Runs.Should().ContainSingle();
+        afterCatalog.Runs[0].Tier.Should().Be(8);
+        afterCatalog.Runs[0].Level.Should().Be(2);
+    }
+
+    [Test]
+    public void SetTrackingActive_PausesAndResumesWithoutReplayingSkippedRuns()
+    {
+        var captureStartedAt = At(0);
+        var dungeon1 = Guid.NewGuid();
+        var dungeon2 = Guid.NewGuid();
+        var dungeon3 = Guid.NewGuid();
+        var service = new DungeonSessionService(captureStartedAt);
+
+        service.Apply(Snapshot(At(1), captureStartedAt, 1, Map(1, At(1), Random(dungeon1), "4355")), At(1));
+        service.Current.ActiveRun.Should().NotBeNull();
+
+        var paused = service.SetTrackingActive(false, At(2));
+        service.IsTrackingActive.Should().BeFalse();
+        paused.ActiveRun.Should().BeNull();
+        paused.Runs.Should().ContainSingle();
+        paused.Runs[0].Status.Should().Be(DungeonSessionRunStatus.Done);
+
+        // Entering dungeon2 while paused must be ignored
+        service.Apply(
+            Snapshot(At(3), captureStartedAt, 2,
+                Map(1, At(1), Random(dungeon1), "4355"),
+                Map(2, At(3), Random(dungeon2), "4355")),
+            At(3));
+        service.Current.Runs.Should().ContainSingle();
+
+        // Resuming must NOT retroactively create dungeon2, and MUST track dungeon3
+        service.SetTrackingActive(true, At(4));
+        service.IsTrackingActive.Should().BeTrue();
+        service.Apply(
+            Snapshot(At(5), captureStartedAt, 3,
+                Map(1, At(1), Random(dungeon1), "4355"),
+                Map(2, At(3), Random(dungeon2), "4355"),
+                Map(3, At(5), Random(dungeon3), "4355")),
+            At(5));
+        service.Current.Runs.Should().HaveCount(2);
+        service.Current.ActiveRun!.MapGuids.Should().Contain(dungeon3);
+        service.Current.Runs.SelectMany(r => r.MapGuids).Should().NotContain(dungeon2);
+    }
+
+    [Test]
     public void Record_ResolvesLootAndCalculatesWindowsValues()
     {
         var service = new DungeonSessionService(At(0));

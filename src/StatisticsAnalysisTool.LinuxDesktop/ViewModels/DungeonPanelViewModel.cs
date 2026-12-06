@@ -1568,6 +1568,10 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
 {
     private static readonly DateTimeOffset FixtureNow =
         new(2026, 7, 30, 12, 0, 0, TimeSpan.Zero);
+    private static readonly IBrush TrackingActiveBrush =
+        new SolidColorBrush(Color.Parse("#3AA6E8"));
+    private static readonly IBrush TrackingInactiveBrush =
+        new SolidColorBrush(Color.Parse("#8C99A6"));
     private readonly Services.DungeonFeatureAdapter _feature;
     private readonly string? _fixtureMode;
     private readonly DateTimeOffset _fixtureNow;
@@ -1576,6 +1580,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
     private readonly IImage? _fallbackItemImage;
     private readonly LinuxItemImageService? _itemImageService;
     private readonly CancellationToken _cancellationToken;
+    private readonly Action<bool>? _onTrackingActiveChanged;
     private readonly HashSet<DungeonRunIdentity> _expandedLootRuns = [];
     private readonly HashSet<DungeonRunIdentity> _expandedChestRuns = [];
     private readonly HashSet<DungeonRunIdentity> _expandedCombatEventRuns = [];
@@ -1620,7 +1625,9 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         Func<TrackingDashboardDungeonEvent, CurrentDungeonCaptureZoneResolution?>? v10ClusterResolver = null,
         MobCatalog? v10MobCatalog = null,
         MistsCatalog? v10MistsCatalog = null,
-        Func<int, string>? v10UniqueItemNameResolver = null)
+        Func<int, string>? v10UniqueItemNameResolver = null,
+        Func<int>? getPartySize = null,
+        Action<bool>? onTrackingActiveChanged = null)
     {
         _feature = feature ?? throw new ArgumentNullException(nameof(feature));
         Translations = translations
@@ -1635,6 +1642,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         _fallbackItemImage = fallbackItemImage;
         _itemImageService = itemImageService;
         _cancellationToken = cancellationToken;
+        _onTrackingActiveChanged = onTrackingActiveChanged;
         _v10ClusterResolver = v10ClusterResolver ?? DefaultResolveV10Cluster;
         _v10UniqueItemNameResolver = v10UniqueItemNameResolver ?? (idx => $"ITEM_{idx}");
         _v10CaptureAdapter = new CurrentDungeonCaptureAdapter(
@@ -1642,6 +1650,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             _v10ClusterResolver,
             v10MobCatalog ?? MobCatalog.Empty,
             v10MistsCatalog,
+            getPartySize: getPartySize,
             resolveUniqueItemName: _v10UniqueItemNameResolver);
         _fixtureSession = CreateFixtureSession(_fixtureMode, _fixtureNow);
         _projection = _fixtureSession is null
@@ -1689,18 +1698,13 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             .ToArray();
         LevelFilters = Enumerable.Range(-1, 6)
             .Select(value => new DungeonFilterToggleOption(
-                value < 0 ? "?" : string.Empty,
+                value < 0 ? "?" : $".{value}",
                 value,
                 true,
                 value < 0
                     ? null
                     : $"avares://StatisticsAnalysisTool.LinuxDesktop/Assets/gem_level{value}.png",
-                value switch
-                {
-                    < 0 => Translations.Unknown,
-                    0 => Translations.Flat,
-                    _ => $".{value - 1}"
-                },
+                value < 0 ? Translations.Unknown : $".{value}",
                 ApplyFilter))
             .ToArray();
 
@@ -1723,7 +1727,15 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
     public ICommand ResetTimerCommand { get; }
     public ICommand ToggleSoundCommand { get; }
     public ICommand ToggleDungeonTrackingCommand { get; }
-    public bool IsDungeonTrackingActive => _v10Host.IsTrackingActive;
+    public bool IsDungeonTrackingActive =>
+        _v10Host.IsTrackingActive && _feature.IsTrackingActive;
+    public string TrackingToggleIcon =>
+        IsDungeonTrackingActive ? "\uF205" : "\uF204";
+    public IBrush TrackingToggleIconBrush =>
+        IsDungeonTrackingActive ? TrackingActiveBrush : TrackingInactiveBrush;
+    public string TrackingToggleText => IsDungeonTrackingActive
+        ? Translations.TrackingIsActive
+        : Translations.TrackingIsNotActive;
     public int V10TrackedRunsCount => _v10Host.GetRunsSnapshot().Count;
     public DungeonAnalyticsViewModel V10Analytics => _v10Analytics;
     public IReadOnlyList<DungeonMetricRowViewModel> Metrics => _metrics;
@@ -2027,23 +2039,56 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         _v10CaptureAdapter.SetCatalogs(mobCatalog, mistsCatalog);
     }
 
+    public void SyncTrackingActive(bool isTrackingActive)
+    {
+        if (IsDungeonTrackingActive == isTrackingActive)
+        {
+            return;
+        }
+
+        ApplyTrackingActive(isTrackingActive, notifyParent: false);
+    }
+
     private void ToggleDungeonTracking()
     {
-        var nextActive = !_v10Host.IsTrackingActive;
+        ApplyTrackingActive(!IsDungeonTrackingActive, notifyParent: true);
+    }
+
+    private void ApplyTrackingActive(bool nextActive, bool notifyParent)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_fixtureSession is null)
+        {
+            _projection = _feature.SetTrackingActive(nextActive, now);
+        }
+
         if (_v10Lifecycle is { IsQuiesced: false } lifecycle)
         {
-            lifecycle.ApplyTrackingStateAsync(nextActive, DateTime.UtcNow, _cancellationToken)
+            lifecycle.ApplyTrackingStateAsync(nextActive, now.UtcDateTime, _cancellationToken)
                 .GetAwaiter()
                 .GetResult();
         }
         else
         {
-            _v10Host.ApplyTrackingState(nextActive, DateTime.UtcNow);
+            _v10Host.ApplyTrackingState(nextActive, now.UtcDateTime);
         }
 
-        OnPropertyChanged(nameof(IsDungeonTrackingActive));
+        if (notifyParent)
+        {
+            _onTrackingActiveChanged?.Invoke(nextActive);
+        }
+
+        RaiseTrackingToggleProperties();
         OnPropertyChanged(nameof(V10TrackedRunsCount));
         Rebuild();
+    }
+
+    private void RaiseTrackingToggleProperties()
+    {
+        OnPropertyChanged(nameof(IsDungeonTrackingActive));
+        OnPropertyChanged(nameof(TrackingToggleIcon));
+        OnPropertyChanged(nameof(TrackingToggleIconBrush));
+        OnPropertyChanged(nameof(TrackingToggleText));
     }
 
     public void RefreshTimer()
@@ -2067,8 +2112,55 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             return;
         }
 
+        var v10RunsBeforeDelete = _v10Host.GetRunsSnapshot();
+        var selectedRunsBeforeDelete = scope == DungeonRunDeleteScope.Selected
+            ? _projection.Session.Runs
+                .Where(run => _projection.SelectedRuns.Contains(DungeonRunIdentity.From(run)))
+                .ToArray()
+            : [];
+
         var result = _feature.Delete(scope);
         _projection = _feature.Current;
+
+        var v10Changed = false;
+        switch (scope)
+        {
+            case DungeonRunDeleteScope.All:
+                if (v10RunsBeforeDelete.Count > 0)
+                {
+                    _v10Host.ResetAll();
+                    v10Changed = true;
+                }
+                break;
+            case DungeonRunDeleteScope.Today:
+                v10Changed = _v10Host.ResetByDateAscending(DateTime.UtcNow.Date) > 0;
+                break;
+            case DungeonRunDeleteScope.CompletedWithZeroFame:
+                v10Changed = _v10Host.DeleteZeroFameCompleted() > 0;
+                break;
+            case DungeonRunDeleteScope.Selected:
+                var hashesToRemove = selectedRunsBeforeDelete
+                    .Select(run => FindMatchingV10Run(run, v10RunsBeforeDelete)?.DungeonHash)
+                    .Where(hash => !string.IsNullOrWhiteSpace(hash))
+                    .Cast<string>()
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+                if (hashesToRemove.Length > 0)
+                {
+                    v10Changed = _v10Host.RemoveByHashes(hashesToRemove) > 0;
+                }
+                break;
+        }
+
+        if (v10Changed)
+        {
+            _hasV10LiveRuns = _v10Host.GetRunsSnapshot().Count > 0;
+            if (_v10Lifecycle is { IsQuiesced: false } lifecycle)
+            {
+                ScheduleV10Save(lifecycle);
+            }
+        }
+
         _actionError = result.IsPersisted
             ? null
             : Translations.DungeonHistorySaveFailed;
@@ -2277,16 +2369,14 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         RebuildV10Analytics();
         OnPropertyChanged(nameof(V10Analytics));
         OnPropertyChanged(nameof(V10TrackedRunsCount));
-        OnPropertyChanged(nameof(IsDungeonTrackingActive));
+        RaiseTrackingToggleProperties();
         RaiseTimer();
         RaiseStatus();
     }
 
     private void RebuildV10Analytics()
     {
-        var sourceRuns = _hasV10LiveRuns
-            ? _v10Host.GetRunsSnapshot()
-            : ConvertLegacyRunsToCurrent(_projection.Session.Runs);
+        var sourceRuns = BuildUnifiedV10Runs();
         var utcNow = _fixtureSession is not null ? _fixtureNow.UtcDateTime : DateTime.UtcNow;
         var mode = MapModeToV10(SelectedMode.Value);
         var selectedTiers = TierFilters
@@ -2407,10 +2497,90 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             : $"{(int)span.TotalMinutes}:{span.Seconds:00}";
     }
 
+    private IReadOnlyList<CurrentDungeonRunRecord> BuildUnifiedV10Runs()
+    {
+        var legacyRuns = _projection.Session.Runs;
+        var v10Runs = _hasV10LiveRuns
+            ? _v10Host.GetRunsSnapshot()
+            : [];
+        if (v10Runs.Count == 0)
+        {
+            return ConvertLegacyRunsToCurrent(legacyRuns);
+        }
+
+        if (legacyRuns.Count == 0)
+        {
+            return v10Runs;
+        }
+
+        var matchedV10Hashes = new HashSet<string>(StringComparer.Ordinal);
+        var unified = new List<CurrentDungeonRunRecord>(legacyRuns.Count + v10Runs.Count);
+        foreach (var legacy in legacyRuns)
+        {
+            var converted = ConvertLegacyRunToCurrent(legacy);
+            var matched = FindMatchingV10Run(legacy, v10Runs);
+            if (matched is not null)
+            {
+                matchedV10Hashes.Add(matched.DungeonHash);
+                var hasV10ChestLoot = matched.Loot.Any(item =>
+                    item.SourceType == CurrentDungeonLootSourceType.Chest);
+                var hasLegacyChestLoot = converted.Loot.Any(item =>
+                    item.SourceType == CurrentDungeonLootSourceType.Chest);
+                unified.Add(converted with
+                {
+                    Tier = converted.Tier != CurrentDungeonTier.Unknown
+                        ? converted.Tier
+                        : matched.Tier,
+                    Level = converted.Level >= 0
+                        ? converted.Level
+                        : matched.Level,
+                    PartySize = Math.Max(converted.EffectivePartySize, matched.EffectivePartySize),
+                    FactionCoins = Math.Max(converted.FactionCoins, matched.FactionCoins),
+                    FactionStanding = Math.Max(converted.FactionStanding, matched.FactionStanding),
+                    CityFaction = matched.CityFaction != CurrentDungeonCityFaction.Unknown
+                        ? matched.CityFaction
+                        : converted.CityFaction,
+                    MistsType = matched.MistsType != CurrentDungeonMistsType.Unknown
+                        ? matched.MistsType
+                        : converted.MistsType,
+                    DragonAreaPortalSize = matched.DragonAreaPortalSize != CurrentDungeonDragonAreaPortalSize.Unknown
+                        ? matched.DragonAreaPortalSize
+                        : converted.DragonAreaPortalSize,
+                    CombatEvents = matched.CombatEvents.Count > 0
+                        ? matched.CombatEvents
+                        : converted.CombatEvents,
+                    Loot = hasV10ChestLoot && !hasLegacyChestLoot
+                        ? matched.Loot
+                        : converted.Loot
+                });
+            }
+            else
+            {
+                unified.Add(converted);
+            }
+        }
+
+        foreach (var v10Only in v10Runs)
+        {
+            if (!matchedV10Hashes.Contains(v10Only.DungeonHash))
+            {
+                unified.Add(v10Only);
+            }
+        }
+
+        return unified;
+    }
+
     private static IReadOnlyList<CurrentDungeonRunRecord> ConvertLegacyRunsToCurrent(
         IReadOnlyList<DungeonSessionRunSnapshot> runs)
     {
-        return runs.Select(r => new CurrentDungeonRunRecord
+        return runs.Select(ConvertLegacyRunToCurrent).ToArray();
+    }
+
+    private static CurrentDungeonRunRecord ConvertLegacyRunToCurrent(
+        DungeonSessionRunSnapshot r)
+    {
+        return new CurrentDungeonRunRecord
         {
             Mode = MapModeToV10(r.Mode),
             MapType = MapMapTypeToV10(r.MapType),
@@ -2429,7 +2599,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             Silver = r.Values.Silver,
             Might = r.Values.Might,
             Favor = r.Values.Favor,
-            BrecilianStanding = 0d,
+            BrecilianStanding = r.BrecilienStanding,
             DiedName = r.DiedName ?? string.Empty,
             KilledBy = r.KilledBy ?? string.Empty,
             KillStatus = r.KillStatus switch
@@ -2440,7 +2610,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             },
             Events = r.Events
                 .Select((poi, idx) => new CurrentDungeonEventRecord(
-                    idx + 1,
+                    poi.ObjectId is > 0 and <= int.MaxValue ? (int)poi.ObjectId : idx + 1,
                     r.EnteredAt.UtcDateTime,
                     poi.IsBossChest,
                     poi.Status == DungeonSessionPointOfInterestStatus.Open,
@@ -2484,7 +2654,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                         _ => CurrentDungeonLootSourceType.Unknown
                     }))
                 .ToArray()
-        }).ToArray();
+        };
     }
 
     private static CurrentDungeonMode MapModeToV10(DungeonSessionMode mode) => mode switch

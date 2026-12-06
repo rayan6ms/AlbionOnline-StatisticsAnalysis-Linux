@@ -676,7 +676,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             _itemImageService,
             _cancellationTokenSource.Token,
             v10ClusterResolver: ResolveDungeonV10Cluster,
-            v10UniqueItemNameResolver: ResolveDungeonUniqueItemName);
+            v10UniqueItemNameResolver: ResolveDungeonUniqueItemName,
+            getPartySize: () => Math.Max(1, PartyPanel.HeaderMembers.Count),
+            onTrackingActiveChanged: SaveDungeonTrackingActive);
+        DungeonsPanel.SyncTrackingActive(settings.IsDungeonTrackingActive);
         LoggingPanel = new LoggingPanelViewModel(
             _loggingFeature,
             Translations,
@@ -2956,6 +2959,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         _snapshot = snapshot;
         _loggingFeature.Apply(snapshot);
+        PartyPanel.ApplyCaptureSnapshot(snapshot);
         _dashboardSnapshot = _dashboardSession.Apply(snapshot);
         _dungeonSnapshot = _dungeonFeature.Apply(snapshot).Session;
         DungeonsPanel.ApplyCaptureSnapshot(snapshot);
@@ -2971,7 +2975,6 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         GuildPanel.ApplyCaptureSnapshot(snapshot);
         MapHistoryPanel.ApplyCaptureSnapshot(snapshot);
         StorageHistoryPanel.ApplyCaptureSnapshot(snapshot);
-        PartyPanel.ApplyCaptureSnapshot(snapshot);
         CraftingPanel.ApplyCaptureSnapshot(snapshot);
         DamageMeterPanel.ApplyCaptureSnapshot(snapshot);
         if (_fixture is null
@@ -3470,6 +3473,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             new DungeonPresentationSettings(
                 settings.IsDungeonClosedSoundActive,
                 settings.DungeonsGridSplitterPosition));
+        DungeonsPanel.SyncTrackingActive(settings.IsDungeonTrackingActive);
         RaiseNavigationVisibilityProperties();
         RaiseAllSnapshotProperties();
         return true;
@@ -3492,6 +3496,23 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         _persistedSettings = updated;
         return true;
+    }
+
+    private void SaveDungeonTrackingActive(bool isTrackingActive)
+    {
+        if (_persistedSettings.IsDungeonTrackingActive == isTrackingActive)
+        {
+            return;
+        }
+
+        var updated = _persistedSettings with
+        {
+            IsDungeonTrackingActive = isTrackingActive
+        };
+        if (_settingsStore.Save(updated))
+        {
+            _persistedSettings = updated;
+        }
     }
 
     private bool SaveItemWindowPreferences(

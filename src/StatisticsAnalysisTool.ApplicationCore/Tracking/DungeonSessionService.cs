@@ -27,6 +27,7 @@ public sealed class DungeonSessionService
     private bool _hasSessionSequenceGap;
     private bool _hasDungeonEventSequenceGap;
     private DateTimeOffset? _historyReplayCutoff;
+    private bool _isTrackingActive = true;
 
     public DungeonSessionService(DateTimeOffset? startedAt = null)
     {
@@ -35,6 +36,41 @@ public sealed class DungeonSessionService
     }
 
     public DungeonSessionSnapshot Current { get; private set; }
+    public bool IsTrackingActive => _isTrackingActive;
+
+    public DungeonSessionSnapshot SetTrackingActive(
+        bool isTrackingActive,
+        DateTimeOffset? observedAt = null)
+    {
+        lock (_sync)
+        {
+            var now = observedAt ?? DateTimeOffset.UtcNow;
+            if (_isTrackingActive == isTrackingActive)
+            {
+                return UpdateCurrent(now);
+            }
+
+            _isTrackingActive = isTrackingActive;
+            if (!isTrackingActive)
+            {
+                foreach (var run in _runs.Where(run =>
+                             run.Status != DungeonSessionRunStatus.Done))
+                {
+                    run.EndInterval(now);
+                    run.Status = DungeonSessionRunStatus.Done;
+                }
+
+                _currentMapGuid = null;
+                _lastMapGuid = null;
+                _randomDungeonExits.Clear();
+                _v10RandomDungeonExits.Clear();
+                _selectedRandomDungeonExitObjectId = null;
+                _historyReplayCutoff = GetLatestCompletedAt();
+            }
+
+            return UpdateCurrent(now);
+        }
+    }
 
     public DungeonSessionSnapshot SetMobCatalog(
         MobCatalog mobCatalog,
@@ -103,7 +139,8 @@ public sealed class DungeonSessionService
         lock (_sync)
         {
             _mistsCatalog = mistsCatalog;
-            foreach (var run in _runs)
+            foreach (var run in _runs.Where(run =>
+                         !run.IsRestoredHistory))
             {
                 ReapplyMobs(run);
             }
@@ -146,6 +183,27 @@ public sealed class DungeonSessionService
 
             _captureStartedAt =
                 snapshot.CaptureStartedAt ?? _captureStartedAt;
+            if (!_isTrackingActive)
+            {
+                if (snapshot.LatestDashboardDungeonEventSequence is
+                    { } skippedDashboardEvent and > 0)
+                {
+                    _lastDashboardDungeonEventSequence = skippedDashboardEvent;
+                }
+
+                if (snapshot.LatestSessionEventSequence is { } skippedSession)
+                {
+                    _lastSessionEventSequence = skippedSession;
+                }
+
+                if (snapshot.LatestDungeonEventSequence is { } skippedDungeon)
+                {
+                    _lastDungeonEventSequence = skippedDungeon;
+                }
+
+                return UpdateCurrent(now);
+            }
+
             if (snapshot.LatestDashboardDungeonEventSequence is
                 { } latestDashboardEvent and > 0)
             {
@@ -283,7 +341,8 @@ public sealed class DungeonSessionService
                 ev.UniqueName ?? string.Empty,
                 ev.DungeonType ?? string.Empty,
                 ev.Level,
-                ev.IsAlreadyEntered);
+                ev.IsAlreadyEntered,
+                ev.CaptureSequence);
             _v10RandomDungeonExits.Add(exit);
             if (_v10RandomDungeonExits.Count > MaxRichEvents)
             {
@@ -321,6 +380,12 @@ public sealed class DungeonSessionService
                 }
             }
 
+            if (!_isTrackingActive)
+            {
+                _lastSessionEventSequence = sessionEvent.Sequence;
+                return UpdateCurrent(observedAt ?? sessionEvent.ObservedAt);
+            }
+
             ApplyEvent(sessionEvent);
             _lastSessionEventSequence = sessionEvent.Sequence;
             return UpdateCurrent(observedAt ?? sessionEvent.ObservedAt);
@@ -347,6 +412,13 @@ public sealed class DungeonSessionService
                 {
                     _hasDungeonEventSequenceGap = true;
                 }
+            }
+
+            if (!_isTrackingActive)
+            {
+                _lastDungeonEventSequence = dungeonEvent.Sequence;
+                return UpdateCurrent(
+                    observedAt ?? dungeonEvent.ObservedAt);
             }
 
             ApplyEvent(dungeonEvent);
@@ -680,6 +752,11 @@ public sealed class DungeonSessionService
 
     private void ReapplyMobs(DungeonRun run)
     {
+        if (run.IsRestoredHistory)
+        {
+            return;
+        }
+
         if (!run.IsTierLockedFromEntrance)
         {
             run.Tier = run.MapType == DungeonSessionMapType.Mists
@@ -745,7 +822,8 @@ public sealed class DungeonSessionService
             ApplyMapChange(
                 sessionEvent.Zone,
                 sessionEvent.ObservedAt,
-                sessionEvent.CharacterGuid);
+                sessionEvent.CharacterGuid,
+                sessionEvent.CaptureSequence ?? 0);
             return;
         }
 
@@ -770,7 +848,8 @@ public sealed class DungeonSessionService
     private void ApplyMapChange(
         TrackingZoneIdentity? zone,
         DateTimeOffset observedAt,
-        Guid? characterGuid)
+        Guid? characterGuid,
+        long captureSequence = 0)
     {
         if (zone is null)
         {
@@ -842,8 +921,23 @@ public sealed class DungeonSessionService
         else if (mapGuid is null && lastRun is not null)
         {
             _randomDungeonExits.Clear();
-            _v10RandomDungeonExits.Clear();
-            _selectedRandomDungeonExitObjectId = null;
+            if (captureSequence > 0)
+            {
+                _v10RandomDungeonExits.RemoveAll(exit =>
+                    exit.CaptureSequence <= captureSequence);
+                if (_selectedRandomDungeonExitObjectId is { } selectedId
+                    && !_v10RandomDungeonExits.Any(exit =>
+                        exit.ObjectId == selectedId))
+                {
+                    _selectedRandomDungeonExitObjectId = null;
+                }
+            }
+            else
+            {
+                _v10RandomDungeonExits.Clear();
+                _selectedRandomDungeonExitObjectId = null;
+            }
+
             lastRun.EndInterval(observedAt);
             lastRun.Status = DungeonSessionRunStatus.Done;
         }
@@ -1592,5 +1686,6 @@ public sealed class DungeonSessionService
         string UniqueName,
         string DungeonType,
         int Level,
-        bool IsAlreadyEntered);
+        bool IsAlreadyEntered,
+        long CaptureSequence = 0);
 }

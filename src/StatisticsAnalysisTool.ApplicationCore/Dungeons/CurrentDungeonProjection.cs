@@ -356,7 +356,9 @@ public static class CurrentDungeonProjection
 
         if (appliesEnchantmentFilter
             && run.IsRandomDungeon
-            && !selectedLevels.Contains(run.Level))
+            && !(run.Level < 0
+                ? selectedLevels.Contains(-1)
+                : selectedLevels.Contains(run.Level)))
         {
             return false;
         }

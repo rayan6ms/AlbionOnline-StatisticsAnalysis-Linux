@@ -627,17 +627,19 @@
                 <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Dungeons}" />
                 <ToggleButton Name="DungeonTrackingToggle"
                               Classes="WpfNeutralToggle"
-                              Width="180"
+                              Width="195"
                               Height="30"
                               IsChecked="{Binding IsDungeonTrackingActive, Mode=OneWay}"
                               Command="{Binding ToggleDungeonTrackingCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
-                               Text="&#xF205;"
+                    <TextBlock Name="DungeonTrackingToggleIcon"
+                               FontFamily="{DynamicResource FontAwesomeSolid}"
+                               Text="{Binding TrackingToggleIcon}"
                                FontSize="15"
-                               Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}"
+                               Foreground="{Binding TrackingToggleIconBrush}"
                                VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Translations.TrackingIsActive}"
+                    <TextBlock Name="DungeonTrackingToggleText"
+                               Text="{Binding TrackingToggleText}"
                                Foreground="{DynamicResource SolidColorBrush.Text.1}"
                                FontSize="12"
                                VerticalAlignment="Center" />

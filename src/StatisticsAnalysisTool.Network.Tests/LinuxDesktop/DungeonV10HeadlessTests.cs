@@ -53,8 +53,19 @@ public class DungeonV10HeadlessTests
             panel.V10Analytics.EfficiencyEntries.Should().NotBeEmpty();
 
             panel.IsDungeonTrackingActive.Should().BeTrue();
+            panel.TrackingToggleText.Should().Be(panel.Translations.TrackingIsActive);
+            panel.TrackingToggleIcon.Should().Be("\uF205");
             panel.ToggleDungeonTrackingCommand.Execute(null);
             panel.IsDungeonTrackingActive.Should().BeFalse();
+            panel.TrackingToggleText.Should().Be(panel.Translations.TrackingIsNotActive);
+            panel.TrackingToggleIcon.Should().Be("\uF204");
+            panel.ToggleDungeonTrackingCommand.Execute(null);
+            panel.IsDungeonTrackingActive.Should().BeTrue();
+            panel.TrackingToggleText.Should().Be(panel.Translations.TrackingIsActive);
+
+            // Enchantment chips are Unknown, .0, .1, .2, .3, .4 (matching levels -1..4)
+            panel.LevelFilters.Select(option => option.ToolTip)
+                .Should().Equal(panel.Translations.Unknown, ".0", ".1", ".2", ".3", ".4");
 
             // Group Dungeon naming across tabs and translations
             panel.Translations.StandardDungeon.Should().Be("Group Dungeon");
@@ -307,6 +318,132 @@ public class DungeonV10HeadlessTests
             run.ChestLootGroups[0].MostValuableItem.Should().NotBeNull();
             run.ChestLootGroups[0].MostValuableItem!.Name.Should().Be("Elder's Druid Robe");
             run.OtherLootGroup.Items.Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void SwitchingModes_PreservesRestoredUnknownTierRuns_AndUnifiedAnalyticsSyncsDeletes()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var historyPath = Path.Combine(directory, "DungeonRuns.json");
+            var t0 = new DateTimeOffset(2026, 11, 26, 20, 0, 0, TimeSpan.Zero);
+            var historyStore = new DungeonHistoryStore(historyPath);
+            var unknownTierGroupRun = new DungeonSessionRunSnapshot(
+                [Guid.NewGuid()],
+                DungeonSessionMapType.RandomDungeon,
+                DungeonSessionMode.Standard,
+                "4355",
+                t0.AddHours(-2),
+                DungeonSessionRunStatus.Done,
+                [new DungeonSessionInterval(t0.AddHours(-2), t0.AddHours(-2).AddMinutes(20))],
+                1_200,
+                new DungeonSessionValues(1_200_000, 400_000, 80_000, 2_000, 600),
+                -1,
+                0,
+                true,
+                DungeonSessionFaction.Morgana,
+                []);
+            var soloRun = new DungeonSessionRunSnapshot(
+                [Guid.NewGuid()],
+                DungeonSessionMapType.RandomDungeon,
+                DungeonSessionMode.Solo,
+                "4355",
+                t0.AddHours(-1),
+                DungeonSessionRunStatus.Done,
+                [new DungeonSessionInterval(t0.AddHours(-1), t0.AddHours(-1).AddMinutes(10))],
+                600,
+                new DungeonSessionValues(250_000, 100_000, 25_000, 150, 40),
+                8,
+                1,
+                true,
+                DungeonSessionFaction.Keeper,
+                []);
+            historyStore.Save(new DungeonSessionSnapshot(
+                [unknownTierGroupRun, soloRun],
+                null,
+                false,
+                null,
+                t0));
+
+            bool? persistedTrackingState = null;
+            var adapter = new DungeonFeatureAdapter(
+                new DungeonHistoryStore(historyPath),
+                new DungeonPresentationSettings(false, 125),
+                t0);
+            var panel = new DungeonPanelViewModel(
+                adapter,
+                LoadTranslations(),
+                fixtureMode: null,
+                t0,
+                mapIndex => mapIndex,
+                onTrackingActiveChanged: state => persistedTrackingState = state);
+
+            // Initial Total Overview shows both runs (including Tier=-1 loaded as 0)
+            panel.DungeonHistoryRuns.Should().HaveCount(2);
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("2");
+
+            // Switch to Group Dungeon -> shows the unknown-tier Group Dungeon run!
+            panel.SelectedMode = panel.ModeOptions.Single(o => o.Value == DungeonSessionMode.Standard);
+            panel.DungeonHistoryRuns.Should().ContainSingle();
+            panel.DungeonHistoryRuns[0].ContentDisplayName.Should().Be("Group Dungeon");
+
+            // Switch to Solo Dungeon -> shows the Solo Dungeon run!
+            panel.SelectedMode = panel.ModeOptions.Single(o => o.Value == DungeonSessionMode.Solo);
+            panel.DungeonHistoryRuns.Should().ContainSingle();
+            panel.DungeonHistoryRuns[0].ContentDisplayName.Should().Be("Solo Dungeon");
+
+            // Switch back to Total Overview -> BOTH runs must still be visible!
+            panel.SelectedMode = panel.ModeOptions.Single(o => o.Value == DungeonSessionMode.Unknown);
+            panel.DungeonHistoryRuns.Should().HaveCount(2);
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("2");
+
+            // Tracking toggle updates both adapter and persistence callback
+            panel.ToggleDungeonTrackingCommand.Execute(null);
+            panel.IsDungeonTrackingActive.Should().BeFalse();
+            adapter.IsTrackingActive.Should().BeFalse();
+            persistedTrackingState.Should().BeFalse();
+
+            // Re-enable tracking and replay a live run -> analytics keeps historical runs + new live run
+            panel.ToggleDungeonTrackingCommand.Execute(null);
+            persistedTrackingState.Should().BeTrue();
+            var liveGuid = Guid.NewGuid();
+            var accumulator = new TrackingPacketAccumulator();
+            accumulator.SetCurrentServer(AlbionServerLocation.America);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.Join, new Dictionary<byte, object>
+            {
+                [2] = "Runner",
+                [8] = "4355"
+            }), t0, t0);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.Join, new Dictionary<byte, object>
+            {
+                [2] = "Runner",
+                [8] = $"@RANDOMDUNGEON@{liveGuid}",
+                [65] = "4355"
+            }), t0.AddSeconds(5), t0.AddSeconds(5));
+            accumulator.Add(new EventPacket((short)EventCodes.NewLootChest, new Dictionary<byte, object>
+            {
+                [0] = 42,
+                [3] = "MORGANA_VETERAN_CHEST_STANDARD"
+            }), t0.AddSeconds(10), t0.AddSeconds(10));
+            var snap = accumulator.CreateSnapshot(t0.AddSeconds(15)) with { CaptureStartedAt = t0 };
+            adapter.Apply(snap, t0.AddSeconds(15));
+            panel.ApplyCaptureSnapshot(snap);
+            panel.Refresh();
+
+            panel.DungeonHistoryRuns.Should().HaveCount(3);
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("3");
+
+            // Resetting all dungeons clears BOTH legacy history AND v10 host analytics
+            panel.DeleteConfirmed(DungeonRunDeleteScope.All);
+            panel.DungeonHistoryRuns.Should().BeEmpty();
+            panel.V10TrackedRunsCount.Should().Be(0);
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("0");
         }
         finally
         {

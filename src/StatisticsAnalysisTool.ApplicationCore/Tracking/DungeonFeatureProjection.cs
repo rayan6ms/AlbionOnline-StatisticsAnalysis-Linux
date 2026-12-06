@@ -405,7 +405,7 @@ public sealed record DungeonFeatureProjection(
             return true;
         }
 
-        return run.Tier < 0
+        return run.Tier <= 0
             ? tiers.Contains(-1)
             : tiers.Contains(run.Tier);
     }

@@ -66,6 +66,7 @@ internal sealed class DungeonFeatureAdapter
     }
 
     public DungeonFeatureProjection Current { get; private set; }
+    public bool IsTrackingActive => _session.IsTrackingActive;
     public DungeonHistoryLoadStatus LoadStatus { get; private set; }
     public DungeonHistorySaveStatus SaveStatus { get; private set; } =
         DungeonHistorySaveStatus.Unchanged;
@@ -139,6 +140,17 @@ internal sealed class DungeonFeatureAdapter
         return Current = Project(
             _session.Refresh(observedAt),
             observedAt ?? DateTimeOffset.UtcNow);
+    }
+
+    public DungeonFeatureProjection SetTrackingActive(
+        bool isTrackingActive,
+        DateTimeOffset? observedAt = null)
+    {
+        var now = observedAt ?? DateTimeOffset.UtcNow;
+        var session = _session.SetTrackingActive(isTrackingActive, now);
+        UpdateTimerVisibility(session, now);
+        SaveStatus = _store.Save(session);
+        return Current = Project(session, now);
     }
 
     public DungeonFeatureProjection SelectRun(

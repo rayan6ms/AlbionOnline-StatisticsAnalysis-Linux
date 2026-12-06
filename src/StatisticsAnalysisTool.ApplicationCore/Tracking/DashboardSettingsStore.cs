@@ -48,6 +48,7 @@ public sealed record DashboardSettings
     public bool IsSnapshotAfterMapChangeActive { get; init; }
     public bool ShortDamageMeterToClipboard { get; init; }
     public double DamageMeterGridSplitterPosition { get; init; } = 125;
+    public bool IsDungeonTrackingActive { get; init; } = true;
     public bool IsDungeonClosedSoundActive { get; init; }
     public double DungeonsGridSplitterPosition { get; init; } = 125;
     public bool IsGatheringActive { get; init; } = true;
