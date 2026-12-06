@@ -5,31 +5,31 @@
              Background="Transparent">
   <UserControl.Resources>
     <DataTemplate x:Key="DamageStatsEntryTemplate">
-      <Grid Height="22" ColumnDefinitions="20,*,80,58">
+      <Grid Height="22" ColumnDefinitions="20,*,84,62">
         <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{Binding PlayerName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,4,0" />
-        <ProgressBar Grid.Column="2" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="4,0,6,0" VerticalAlignment="Center" Foreground="{Binding $parent[ItemsControl].Foreground}" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
+        <ProgressBar Grid.Column="2" Classes="TopStatsBar" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="4,0,6,0" VerticalAlignment="Center" Foreground="{Binding $parent[ItemsControl].Foreground}" />
         <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{Binding $parent[ItemsControl].Foreground}" HorizontalAlignment="Right" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
 
     <DataTemplate x:Key="MobKillContributionEntryTemplate">
-      <Grid Height="22" ColumnDefinitions="20,*,80,58">
+      <Grid Height="22" ColumnDefinitions="20,*,84,62">
         <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{Binding PlayerName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,4,0" />
-        <ProgressBar Grid.Column="2" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="4,0,6,0" VerticalAlignment="Center" Foreground="#F58E49" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
+        <ProgressBar Grid.Column="2" Classes="TopStatsBar" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="4,0,6,0" VerticalAlignment="Center" Foreground="#F58E49" />
         <TextBlock Grid.Column="3" Text="{Binding SharePercentageText}" Foreground="#F58E49" HorizontalAlignment="Right" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
 
     <DataTemplate x:Key="TopDamageSpellEntryTemplate">
-      <Grid Height="38" ColumnDefinitions="22,38,150,*,55,68">
+      <Grid Height="38" ColumnDefinitions="22,38,150,*,62,56">
         <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
         <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" ClipToBounds="True" Background="#16000000" HorizontalAlignment="Left" VerticalAlignment="Center">
           <Image Source="{Binding SpellImage}" Width="32" Height="32" Stretch="UniformToFill" />
         </Border>
         <TextBlock Grid.Column="2" Text="{Binding SpellName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
-        <ProgressBar Grid.Column="3" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="5,0" VerticalAlignment="Center" Foreground="#FC6163" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
+        <ProgressBar Grid.Column="3" Classes="TopStatsBar" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="6,0,8,0" VerticalAlignment="Center" Foreground="#FC6163" />
         <TextBlock Grid.Column="4" Text="{Binding ValueText}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" />
         <TextBlock Grid.Column="5" Text="{Binding SharePercentageText}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
       </Grid>
@@ -41,12 +41,14 @@
               BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
               BorderThickness="1" CornerRadius="4">
         <StackPanel Spacing="3" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-          <TextBlock Text="{Binding IconGlyph}"
-                     FontFamily="{DynamicResource FontAwesomeSolid}"
-                     Foreground="{Binding AccentBrush}"
-                     FontSize="26"
-                     HorizontalAlignment="Center"
-                     Margin="0,2,0,4" />
+          <Grid Height="30" Margin="0,2,0,4">
+            <TextBlock Text="{Binding IconGlyph}"
+                       FontFamily="{DynamicResource FontAwesomeSolid}"
+                       Foreground="{Binding AccentBrush}"
+                       FontSize="26"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+          </Grid>
           <TextBlock Text="{Binding DisplayName}"
                      Foreground="{DynamicResource SolidColorBrush.Text.2}"
                      FontSize="11"
@@ -62,14 +64,13 @@
                      Foreground="{DynamicResource SolidColorBrush.Text.2}"
                      FontSize="11"
                      HorizontalAlignment="Center" />
-          <ProgressBar Height="5"
+          <ProgressBar Classes="TopStatsBar"
+                       Height="5"
                        Margin="2,5,2,0"
                        Minimum="0"
                        Maximum="100"
                        Value="{Binding BarPercentage}"
-                       Foreground="{Binding AccentBrush}"
-                       Background="{DynamicResource SolidColorBrush.Background.4}"
-                       BorderThickness="0" />
+                       Foreground="{Binding AccentBrush}" />
         </StackPanel>
       </Border>
     </DataTemplate>
@@ -212,8 +213,8 @@
             <Border Classes="TopHighlightRed">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconRed">
-                  <Path Width="18" Height="18" Stretch="Uniform" Fill="#FC6163" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Data="M 11,21 L 12,14 L 7,14 L 13,3 L 12,10 L 17,10 Z" />
+                  <PathIcon Width="22" Height="22" Foreground="#FC6163" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="M 13.5,2 L 4,13.5 L 11.5,13.5 L 10.5,22 L 20,10.5 L 12.5,10.5 Z" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Translations.BiggestHit}" Foreground="#FC6163" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" />
@@ -225,8 +226,8 @@
             <Border Classes="TopHighlightRed">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconRed">
-                  <Path Width="19" Height="19" Stretch="Uniform" Fill="#FC6163" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Data="M 13.5,0.67 C 13.5,0.67 14.24,3.32 14.24,5.47 C 14.24,7.53 12.89,9.2 10.83,9.2 C 8.76,9.2 7.2,7.53 7.2,5.47 L 7.23,5.11 C 5.21,7.51 4,10.62 4,14 C 4,18.42 7.58,22 12,22 C 16.42,22 20,18.42 20,14 C 20,8.61 17.41,3.8 13.5,0.67 Z M 11.71,19 C 9.93,19 8.49,17.6 8.49,15.84 C 8.49,14.22 9.54,13.08 11.3,12.72 C 13.07,12.36 14.9,11.51 15.92,10.14 C 16.31,11.43 16.51,12.79 16.51,14.17 C 16.51,16.84 14.36,19 11.71,19 Z" />
+                  <PathIcon Width="22" Height="22" Foreground="#FC6163" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="M 13.5,0.67 C 13.5,0.67 14.24,3.32 14.24,5.47 C 14.24,7.53 12.89,9.2 10.83,9.2 C 8.76,9.2 7.2,7.53 7.2,5.47 L 7.23,5.11 C 5.21,7.51 4,10.62 4,14 C 4,18.42 7.58,22 12,22 C 16.42,22 20,18.42 20,14 C 20,8.61 17.41,3.8 13.5,0.67 Z M 11.71,19 C 9.93,19 8.49,17.6 8.49,15.84 C 8.49,14.22 9.54,13.08 11.3,12.72 C 13.07,12.36 14.9,11.51 15.92,10.14 C 16.31,11.43 16.51,12.79 16.51,14.17 C 16.51,16.84 14.36,19 11.71,19 Z" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Translations.PeakDpsFiveSeconds}" Foreground="#FC6163" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" />
@@ -238,8 +239,8 @@
             <Border Classes="TopHighlightRed">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconRed">
-                  <Path Width="19" Height="19" Stretch="Uniform" Fill="#FC6163" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Data="M 13.5,0.67 C 13.5,0.67 14.24,3.32 14.24,5.47 C 14.24,7.53 12.89,9.2 10.83,9.2 C 8.76,9.2 7.2,7.53 7.2,5.47 L 7.23,5.11 C 5.21,7.51 4,10.62 4,14 C 4,18.42 7.58,22 12,22 C 16.42,22 20,18.42 20,14 C 20,8.61 17.41,3.8 13.5,0.67 Z M 11.71,19 C 9.93,19 8.49,17.6 8.49,15.84 C 8.49,14.22 9.54,13.08 11.3,12.72 C 13.07,12.36 14.9,11.51 15.92,10.14 C 16.31,11.43 16.51,12.79 16.51,14.17 C 16.51,16.84 14.36,19 11.71,19 Z" />
+                  <PathIcon Width="22" Height="22" Foreground="#FC6163" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="M 13.5,0.67 C 13.5,0.67 14.24,3.32 14.24,5.47 C 14.24,7.53 12.89,9.2 10.83,9.2 C 8.76,9.2 7.2,7.53 7.2,5.47 L 7.23,5.11 C 5.21,7.51 4,10.62 4,14 C 4,18.42 7.58,22 12,22 C 16.42,22 20,18.42 20,14 C 20,8.61 17.41,3.8 13.5,0.67 Z M 11.71,19 C 9.93,19 8.49,17.6 8.49,15.84 C 8.49,14.22 9.54,13.08 11.3,12.72 C 13.07,12.36 14.9,11.51 15.92,10.14 C 16.31,11.43 16.51,12.79 16.51,14.17 C 16.51,16.84 14.36,19 11.71,19 Z" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Translations.PeakDpsTenSeconds}" Foreground="#FC6163" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" />
@@ -251,8 +252,8 @@
             <Border Classes="TopHighlightGreen">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconGreen">
-                  <Path Width="19" Height="19" Stretch="Uniform" Fill="#35DB6C" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Data="M 12,21.35 L 10.55,20.03 C 5.4,15.36 2,12.28 2,8.5 C 2,5.42 4.42,3 7.5,3 C 9.24,3 10.91,3.81 12,5.09 C 13.09,3.81 14.76,3 16.5,3 C 19.58,3 22,5.42 22,8.5 C 22,12.28 18.6,15.36 13.45,20.04 Z" />
+                  <PathIcon Width="21" Height="21" Foreground="#35DB6C" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="M 12,21.35 L 10.55,20.03 C 5.4,15.36 2,12.28 2,8.5 C 2,5.42 4.42,3 7.5,3 C 9.24,3 10.91,3.81 12,5.09 C 13.09,3.81 14.76,3 16.5,3 C 19.58,3 22,5.42 22,8.5 C 22,12.28 18.6,15.36 13.45,20.04 Z" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Translations.TopHealer}" Foreground="#35DB6C" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" />
@@ -264,8 +265,8 @@
             <Border Classes="TopHighlightBlue">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconBlue">
-                  <Path Width="19" Height="19" Stretch="Uniform" Fill="#3AA6E8" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Data="M 12,1 L 3,5 L 3,11 C 3,16.55 6.84,21.74 12,23 C 17.16,21.74 21,16.55 21,11 L 21,5 Z" />
+                  <PathIcon Width="22" Height="22" Foreground="#3AA6E8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="M 12,1 L 3,5 L 3,11 C 3,16.55 6.84,21.74 12,23 C 17.16,21.74 21,16.55 21,11 L 21,5 Z" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Translations.TopDamageTaken}" Foreground="#3AA6E8" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" />
@@ -277,8 +278,8 @@
             <Border Classes="TopHighlightBlue">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconBlue">
-                  <Path Width="20" Height="20" Stretch="Uniform" Fill="#3AA6E8" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Data="M 16,11 C 17.66,11 18.99,9.66 18.99,8 C 18.99,6.34 17.66,5 16,5 C 14.34,5 13,6.34 13,8 C 13,9.66 14.34,11 16,11 Z M 8,11 C 9.66,11 10.99,9.66 10.99,8 C 10.99,6.34 9.66,5 8,5 C 6.34,5 5,6.34 5,8 C 5,9.66 6.34,11 8,11 Z M 8,13 C 5.67,13 1,14.17 1,16.5 L 1,19 L 15,19 L 15,16.5 C 15,14.17 10.33,13 8,13 Z M 16,13 C 15.71,13 15.38,13.02 15.03,13.05 C 16.19,13.89 17,15.02 17,16.5 L 17,19 L 23,19 L 23,16.5 C 23,14.17 18.33,13 16,13 Z" />
+                  <PathIcon Width="24" Height="24" Foreground="#3AA6E8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Data="M 16,11 C 17.66,11 18.99,9.66 18.99,8 C 18.99,6.34 17.66,5 16,5 C 14.34,5 13,6.34 13,8 C 13,9.66 14.34,11 16,11 Z M 8,11 C 9.66,11 10.99,9.66 10.99,8 C 10.99,6.34 9.66,5 8,5 C 6.34,5 5,6.34 5,8 C 5,9.66 6.34,11 8,11 Z M 8,13 C 5.67,13 1,14.17 1,16.5 L 1,19 L 15,19 L 15,16.5 C 15,14.17 10.33,13 8,13 Z M 16,13 C 15.71,13 15.38,13.02 15.03,13.05 C 16.19,13.89 17,15.02 17,16.5 L 17,19 L 23,19 L 23,16.5 C 23,14.17 18.33,13 16,13 Z" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Translations.TotalTrackedFights}" Foreground="#3AA6E8" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" />
@@ -293,37 +294,37 @@
           <UniformGrid Columns="4">
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF0E7;" FontSize="13" Foreground="#FC6163" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.BiggestSingleHitTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF0E7;" Foreground="#FC6163" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.BiggestSingleHitTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopSingleHits}" Foreground="#FC6163" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF06D;" FontSize="13" Foreground="#FC6163" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.BurstDamageFiveSecondsTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF06D;" Foreground="#FC6163" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.BurstDamageFiveSecondsTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopBurstDamageFiveSeconds}" Foreground="#FC6163" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF06D;" FontSize="13" Foreground="#FC6163" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.BurstDamageTenSecondsTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF06D;" Foreground="#FC6163" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.BurstDamageTenSecondsTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopBurstDamageTenSeconds}" Foreground="#FC6163" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF6DE;" FontSize="13" Foreground="#FC6163" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.TotalDamageTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF6DE;" Foreground="#FC6163" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.TotalDamageTop5}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopTotalDamage}" Foreground="#FC6163" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
@@ -333,37 +334,37 @@
           <UniformGrid Columns="4">
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeRegular}" Text="&#xF004;" FontSize="13" Foreground="#35DB6C" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.EffectiveHealingTop5}" Foreground="#35DB6C" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeRegular}" Text="&#xF004;" Foreground="#35DB6C" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.EffectiveHealingTop5}" Foreground="#35DB6C" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopEffectiveHealing}" Foreground="#35DB6C" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF0FA;" FontSize="13" Foreground="#35DB6C" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.OverhealTop5}" Foreground="#35DB6C" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF0FA;" Foreground="#35DB6C" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.OverhealTop5}" Foreground="#35DB6C" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopOverheals}" Foreground="#35DB6C" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF3ED;" FontSize="13" Foreground="#3AA6E8" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.DamageTakenTop5}" Foreground="#3AA6E8" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF3ED;" Foreground="#3AA6E8" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.DamageTakenTop5}" Foreground="#3AA6E8" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopTakenDamage}" Foreground="#3AA6E8" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF54C;" FontSize="13" Foreground="#F58E49" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.AttackedMobsPlayersTop5}" Foreground="#F58E49" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF54C;" Foreground="#F58E49" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.AttackedMobsPlayersTop5}" Foreground="#F58E49" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopAttackedTargets}" Foreground="#F58E49" ItemTemplate="{StaticResource DamageStatsEntryTemplate}" />
               </StackPanel>
             </Border>
@@ -373,10 +374,10 @@
           <Grid ColumnDefinitions="*,*">
             <Border Grid.Column="0" Classes="RankingCard">
               <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF54C;" FontSize="13" Foreground="#F58E49" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.TopMobKillContributionTop5}" Foreground="#F58E49" FontSize="12" FontWeight="Bold" />
-                </StackPanel>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Grid.Column="0" Classes="RankingHeaderIcon" FontFamily="{DynamicResource FontAwesomeSolid}" Text="&#xF54C;" Foreground="#F58E49" />
+                  <TextBlock Grid.Column="1" Text="{Binding Translations.TopMobKillContributionTop5}" Foreground="#F58E49" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
                 <ItemsControl ItemsSource="{Binding TopMobKillContribution}" ItemTemplate="{StaticResource MobKillContributionEntryTemplate}" />
               </StackPanel>
             </Border>
@@ -609,6 +610,7 @@
       <Setter Property="Height" Value="46" />
       <Setter Property="CornerRadius" Value="23" />
       <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="#341C22" />
       <Setter Property="BorderBrush" Value="#6B262E" />
       <Setter Property="BorderThickness" Value="1" />
@@ -618,6 +620,7 @@
       <Setter Property="Height" Value="46" />
       <Setter Property="CornerRadius" Value="23" />
       <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="#1A3528" />
       <Setter Property="BorderBrush" Value="#215B3B" />
       <Setter Property="BorderThickness" Value="1" />
@@ -627,9 +630,25 @@
       <Setter Property="Height" Value="46" />
       <Setter Property="CornerRadius" Value="23" />
       <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="#183047" />
       <Setter Property="BorderBrush" Value="#1F4E73" />
       <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBlock.RankingHeaderIcon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Margin" Value="0,0,6,0" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ProgressBar.TopStatsBar">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="5" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.4}" />
+      <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="Border.RankingCard">
       <Setter Property="Background" Value="{DynamicResource SolidColorBrush.Background.T.2}" />

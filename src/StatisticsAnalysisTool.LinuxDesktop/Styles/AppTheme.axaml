@@ -418,4 +418,12 @@
     <Setter Property="MinHeight" Value="4" />
     <Setter Property="MinWidth" Value="4" />
   </Style>
+
+  <!-- Prevent FluentTheme's default ProgressBar MinWidth=200 from overflowing narrow grid columns -->
+  <Style Selector="ProgressBar">
+    <Setter Property="MinWidth" Value="0" />
+  </Style>
+  <Style Selector="ProgressBar:horizontal">
+    <Setter Property="MinWidth" Value="0" />
+  </Style>
 </Styles>

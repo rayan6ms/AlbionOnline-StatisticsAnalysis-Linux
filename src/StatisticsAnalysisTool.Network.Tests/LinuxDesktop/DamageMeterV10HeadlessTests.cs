@@ -1,9 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using NUnit.Framework;
+using SkiaSharp;
+using Path = System.IO.Path;
 using StatisticsAnalysisTool.ApplicationCore.DamageMeter;
 using StatisticsAnalysisTool.ApplicationCore.Dashboard;
 using StatisticsAnalysisTool.ApplicationCore.Tracking;
@@ -229,6 +234,186 @@ public class DamageMeterV10HeadlessTests
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [AvaloniaTest]
+    public void DamageMeterControl_TopStatsBarsDoNotOverlapValues_AndHighlightIconsAreCentered()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var panel = CreatePanel(directory);
+            panel.ApplyFixture("populated").Should().BeTrue();
+            panel.SelectedRootTabIndex = 0;
+            panel.SelectedLiveTabIndex = 1;
+
+            var control = new DamageMeterControl
+            {
+                DataContext = panel
+            };
+            var window = new Window
+            {
+                Width = 1280,
+                Height = 960,
+                Content = control
+            };
+            window.Show();
+            window.UpdateLayout();
+
+            foreach (var size in new[] { new Size(1280, 960), new Size(1920, 1080) })
+            {
+                window.Width = size.Width;
+                window.Height = size.Height;
+                window.UpdateLayout();
+
+                var topStatsBars = control.GetVisualDescendants()
+                    .OfType<ProgressBar>()
+                    .Where(bar => bar.Classes.Contains("TopStatsBar"))
+                    .ToList();
+
+                topStatsBars.Count.Should().BeGreaterThanOrEqualTo(10);
+
+                var checkedGridRows = 0;
+                foreach (var bar in topStatsBars)
+                {
+                    bar.MinWidth.Should().Be(0);
+                    bar.Bounds.Width.Should().BeGreaterThan(0);
+
+                    if (bar.Parent is Grid rowGrid)
+                    {
+                        var barColumn = Grid.GetColumn(bar);
+                        var valueText = rowGrid.Children
+                            .OfType<TextBlock>()
+                            .FirstOrDefault(tb => Grid.GetColumn(tb) == barColumn + 1);
+
+                        if (valueText is not null)
+                        {
+                            checkedGridRows++;
+                            bar.Bounds.Right.Should().BeLessThanOrEqualTo(
+                                valueText.Bounds.Left,
+                                $"Top Stats progress bar must stay inside column {barColumn} and never overlap value '{valueText.Text}' at {size.Width}x{size.Height}");
+                        }
+                    }
+                    else if (bar.Parent is StackPanel cardPanel && cardPanel.Parent is Border cardBorder)
+                    {
+                        bar.Bounds.Width.Should().BeLessThanOrEqualTo(
+                            cardBorder.Bounds.Width,
+                            $"Damage by Type progress bar must not overflow its card at {size.Width}x{size.Height}");
+                    }
+                }
+
+                checkedGridRows.Should().BeGreaterThanOrEqualTo(10);
+
+                var highlightIconBorders = control.GetVisualDescendants()
+                    .OfType<Border>()
+                    .Where(b => b.Classes.Contains("TopHighlightIconRed")
+                                || b.Classes.Contains("TopHighlightIconGreen")
+                                || b.Classes.Contains("TopHighlightIconBlue"))
+                    .ToList();
+
+                highlightIconBorders.Should().HaveCount(6);
+                foreach (var border in highlightIconBorders)
+                {
+                    var pathIcon = border.GetVisualDescendants().OfType<PathIcon>().Single();
+                    pathIcon.Bounds.Width.Should().BeGreaterThanOrEqualTo(20);
+                    pathIcon.Bounds.Height.Should().BeGreaterThanOrEqualTo(20);
+
+                    var renderedPath = pathIcon.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+                    var topLeft = renderedPath.TranslatePoint(new Point(0, 0), border);
+                    var bottomRight = renderedPath.TranslatePoint(
+                        new Point(renderedPath.Bounds.Width, renderedPath.Bounds.Height),
+                        border);
+                    topLeft.Should().NotBeNull();
+                    bottomRight.Should().NotBeNull();
+
+                    var renderedCenterX = (topLeft!.Value.X + bottomRight!.Value.X) / 2.0;
+                    var renderedCenterY = (topLeft.Value.Y + bottomRight.Value.Y) / 2.0;
+                    var containerCenterX = border.Bounds.Width / 2.0;
+                    var containerCenterY = border.Bounds.Height / 2.0;
+
+                    renderedCenterX.Should().BeApproximately(containerCenterX, 1.0);
+                    renderedCenterY.Should().BeApproximately(containerCenterY, 1.0);
+                }
+
+                // Render with Skia and assert pixel-level centering of the painted icon inside each 46x46 circle
+                using var renderedBitmap = RenderToSkBitmap(window);
+                if (size.Width == 1920)
+                {
+                    var dumpDir = Environment.GetEnvironmentVariable("SAT_DUMP_TOPSTATS_PREVIEW_DIR");
+                    if (!string.IsNullOrWhiteSpace(dumpDir))
+                    {
+                        Directory.CreateDirectory(dumpDir);
+                        using var data = renderedBitmap.Encode(SKEncodedImageFormat.Png, 100);
+                        File.WriteAllBytes(Path.Combine(dumpDir, "topstats-1920x1080.png"), data.ToArray());
+                    }
+                }
+
+                foreach (var border in highlightIconBorders)
+                {
+                    var origin = border.TranslatePoint(new Point(0, 0), window);
+                    origin.Should().NotBeNull();
+                    var bx = (int)Math.Round(origin!.Value.X);
+                    var by = (int)Math.Round(origin.Value.Y);
+                    var bw = (int)Math.Round(border.Bounds.Width);
+                    var bh = (int)Math.Round(border.Bounds.Height);
+
+                    // Exclude outer 3px border ring and find bright icon foreground pixels inside the circle
+                    var minX = int.MaxValue;
+                    var maxX = int.MinValue;
+                    var minY = int.MaxValue;
+                    var maxY = int.MinValue;
+                    for (var y = 4; y < bh - 4; y++)
+                    {
+                        for (var x = 4; x < bw - 4; x++)
+                        {
+                            var pixel = renderedBitmap.GetPixel(bx + x, by + y);
+                            if (Math.Max(pixel.Red, Math.Max(pixel.Green, pixel.Blue)) >= 140)
+                            {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+
+                    maxX.Should().BeGreaterThan(minX, "highlight icon must render visible pixels");
+                    maxY.Should().BeGreaterThan(minY, "highlight icon must render visible pixels");
+
+                    var pixelCenterX = (minX + maxX) / 2.0;
+                    var pixelCenterY = (minY + maxY) / 2.0;
+                    var expectedCenterX = (bw - 1) / 2.0;
+                    var expectedCenterY = (bh - 1) / 2.0;
+
+                    pixelCenterX.Should().BeApproximately(
+                        expectedCenterX,
+                        1.5,
+                        $"rendered icon pixels must be horizontally centered inside the {bw}x{bh} circle");
+                    pixelCenterY.Should().BeApproximately(
+                        expectedCenterY,
+                        1.5,
+                        $"rendered icon pixels must be vertically centered inside the {bw}x{bh} circle");
+                }
+            }
+
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static SKBitmap RenderToSkBitmap(Window window)
+    {
+        var width = Math.Max(1, (int)Math.Ceiling(window.Bounds.Width));
+        var height = Math.Max(1, (int)Math.Ceiling(window.Bounds.Height));
+        using var rtb = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
+        rtb.Render(window);
+        using var stream = new MemoryStream();
+        rtb.Save(stream, PngBitmapEncoderOptions.Default);
+        stream.Position = 0;
+        return SKBitmap.Decode(stream) ?? throw new InvalidOperationException("Failed to decode rendered window bitmap.");
     }
 
     private static DamageMeterPanelViewModel CreatePanel(string directory)
