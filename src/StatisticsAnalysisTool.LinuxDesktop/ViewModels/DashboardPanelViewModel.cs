@@ -524,13 +524,18 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
     private readonly DelegateCommand _deleteSessionCommand;
 
     private DashboardSessionHost? _host;
+    private LinuxLiveDashboardEvidenceBridge? _evidenceBridge;
     private AlbionServerLocation _activeServer = AlbionServerLocation.Unknown;
     private DashboardSessionHostSnapshot _hostSnapshot = new([], [], null, null, [], false, false, false, null);
+    private long _hostSnapshotVersion;
+    private long _appliedHostSnapshotVersion;
     private DashboardSessionStatisticsSnapshot? _projection;
     private ItemCatalog _itemCatalog = ItemCatalog.Empty;
     private WorldCatalog _worldCatalog = WorldCatalog.Empty;
+    private MobCatalog _mobCatalog = MobCatalog.Empty;
     private DashboardWorldCatalog _dashboardWorldCatalog = new([]);
     private DashboardMobCatalog _dashboardMobCatalog = new([], hasDashboardMetadata: false);
+    private Func<int, long> _resolveUnitPrice = _ => 0L;
     private string _currentLocalPlayerName = string.Empty;
     private DateTime? _overrideNowUtc;
     private bool _suppressSelectionCallbacks;
@@ -1083,10 +1088,17 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         ItemCatalog itemCatalog,
         WorldCatalog worldCatalog,
         DashboardMobCatalog? mobCatalog = null,
-        DashboardWorldCatalog? dashboardWorldCatalog = null)
+        DashboardWorldCatalog? dashboardWorldCatalog = null,
+        MobCatalog? runtimeMobCatalog = null,
+        Func<int, long>? resolveUnitPrice = null)
     {
         _itemCatalog = itemCatalog ?? ItemCatalog.Empty;
         _worldCatalog = worldCatalog ?? WorldCatalog.Empty;
+        if (runtimeMobCatalog is not null)
+        {
+            _mobCatalog = runtimeMobCatalog;
+        }
+
         if (dashboardWorldCatalog is not null)
         {
             _dashboardWorldCatalog = dashboardWorldCatalog;
@@ -1097,7 +1109,48 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             _dashboardMobCatalog = mobCatalog;
         }
 
+        if (resolveUnitPrice is not null)
+        {
+            _resolveUnitPrice = resolveUnitPrice;
+        }
+
+        _evidenceBridge?.UpdateCatalogs(
+            dashboardWorldCatalog,
+            runtimeMobCatalog,
+            resolveUnitPrice);
+
         RefreshProjection();
+    }
+
+    public bool HasActiveSession => _hostSnapshot.ActiveSession is not null;
+
+    public void RefreshLiveSessionTime()
+    {
+        if (!_isHostTabActive || _overrideNowUtc is not null || _hostSnapshot.ActiveSession is null)
+        {
+            return;
+        }
+
+        var nowUtc = _utcNow();
+        if (nowUtc.Kind != DateTimeKind.Utc)
+        {
+            nowUtc = nowUtc.ToUniversalTime();
+        }
+
+        var metric = DashboardSessionProjection.SessionTime(
+            _hostSnapshot,
+            nowUtc,
+            _timeZone,
+            SelectedChartRange.Option);
+        var updatedCard = BuildDurationCard(
+            Translations.SessionTime,
+            metric,
+            SummaryComparisonText,
+            Translations.Culture);
+        if (!Equals(SessionTimeCard, updatedCard))
+        {
+            SessionTimeCard = updatedCard;
+        }
     }
 
     public void ReleaseMobsCatalogForMemory()
@@ -1168,6 +1221,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         DateTime? nowUtc = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        _appliedHostSnapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
         _hostSnapshot = snapshot;
         _overrideNowUtc = nowUtc;
         RefreshProjection();
@@ -1184,6 +1238,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         }
 
         DashboardSessionHostSnapshot current;
+        long snapshotVersion;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1198,17 +1253,34 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             }
 
             var store = new DashboardSessionRecordStore(sessionDirectory, server);
-            var locationProvider = new DashboardLocationEvidenceProvider(
+            var bridge = new LinuxLiveDashboardEvidenceBridge(
                 _dashboardWorldCatalog,
+                _mobCatalog,
                 Translations.Culture,
-                Translations.Translate);
-            var contextResolver = new DashboardEntryContextResolver(locationProvider.Resolve);
-            var lootProvider = new DashboardLootEntryProvider(locationProvider.ResolveLootArea);
-            var host = new DashboardSessionHost(store, contextResolver.Resolve, lootProvider);
+                Translations.Translate,
+                _resolveUnitPrice);
+            var contextResolver = new DashboardEntryContextResolver(bridge.ResolveLocation);
+            var lootProvider = new DashboardLootEntryProvider(
+                bridge.ResolveLootArea,
+                bridge.ResolveFallbackLootUnitPrice,
+                bridge.ResolveTrackedChestRarity);
+            var combatProvider = new DashboardCombatEntryProvider(
+                bridge.ResolveLootArea,
+                bridge.ResolveCombatParticipants);
+            var mobsProvider = new DashboardMobsEntryProvider(bridge.ResolveMobKills);
+            var host = new DashboardSessionHost(
+                store,
+                contextResolver.Resolve,
+                lootProvider,
+                combatProvider,
+                mobsProvider,
+                bridge.ResolveTrackingAllowed);
             await host.LoadAsync(_utcNow(), cancellationToken: cancellationToken).ConfigureAwait(false);
+            _evidenceBridge = bridge;
             _host = host;
             _activeServer = server;
             current = host.Current;
+            snapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
         }
         finally
         {
@@ -1217,6 +1289,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         await RunOnUiAsync(() =>
         {
+            if (snapshotVersion < _appliedHostSnapshotVersion)
+            {
+                return;
+            }
+
+            _appliedHostSnapshotVersion = snapshotVersion;
             _hostSnapshot = current;
             _overrideNowUtc = null;
             RefreshProjection();
@@ -1251,6 +1329,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         }
 
         DashboardSessionHostSnapshot updated;
+        long snapshotVersion;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1259,12 +1338,22 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                 return;
             }
 
-            updated = await _host.ApplyAsync(
-                snapshot,
-                _utcNow(),
-                ResetOnMapChange,
-                mainTrackingCharacterName,
-                cancellationToken).ConfigureAwait(false);
+            _evidenceBridge?.PrepareForSnapshot(snapshot, mainTrackingCharacterName);
+            try
+            {
+                updated = await _host.ApplyAsync(
+                    snapshot,
+                    _utcNow(),
+                    ResetOnMapChange,
+                    mainTrackingCharacterName,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _evidenceBridge?.ClearBatch();
+            }
+
+            snapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
         }
         finally
         {
@@ -1273,11 +1362,17 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         await RunOnUiAsync(() =>
         {
+            if (snapshotVersion < _appliedHostSnapshotVersion)
+            {
+                return;
+            }
+
             if (ReferenceEquals(_hostSnapshot, updated) && _overrideNowUtc is null)
             {
                 return;
             }
 
+            _appliedHostSnapshotVersion = snapshotVersion;
             _hostSnapshot = updated;
             _overrideNowUtc = null;
             if (_isHostTabActive)
@@ -1297,6 +1392,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         if (_host is not null)
         {
             DashboardSessionHostSnapshot? current = null;
+            long snapshotVersion = 0;
             await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -1304,6 +1400,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                 {
                     await _host.SelectAsync(sessionId, cancellationToken).ConfigureAwait(false);
                     current = _host.Current;
+                    snapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
                 }
             }
             finally
@@ -1315,6 +1412,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             {
                 await RunOnUiAsync(() =>
                 {
+                    if (snapshotVersion < _appliedHostSnapshotVersion)
+                    {
+                        return;
+                    }
+
+                    _appliedHostSnapshotVersion = snapshotVersion;
                     _hostSnapshot = current;
                     RefreshProjection();
                 }).ConfigureAwait(false);
@@ -1324,6 +1427,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
 
         await RunOnUiAsync(() =>
         {
+            _appliedHostSnapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
             _hostSnapshot = _hostSnapshot with { SelectedSessionId = sessionId };
             RefreshProjection();
         }).ConfigureAwait(false);
@@ -1338,6 +1442,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         }
 
         DashboardSessionHostSnapshot? current = null;
+        long snapshotVersion = 0;
         await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1345,6 +1450,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             {
                 await _host.ResetAsync(_utcNow(), cancellationToken).ConfigureAwait(false);
                 current = _host.Current;
+                snapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
             }
         }
         finally
@@ -1356,6 +1462,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         {
             await RunOnUiAsync(() =>
             {
+                if (snapshotVersion < _appliedHostSnapshotVersion)
+                {
+                    return;
+                }
+
+                _appliedHostSnapshotVersion = snapshotVersion;
                 _hostSnapshot = current;
                 RefreshProjection();
             }).ConfigureAwait(false);
@@ -1373,6 +1485,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         if (_host is not null)
         {
             DashboardSessionHostSnapshot? current = null;
+            long snapshotVersion = 0;
             await _hostGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -1380,6 +1493,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
                 {
                     await _host.DeleteAsync(selectedId.Value, cancellationToken).ConfigureAwait(false);
                     current = _host.Current;
+                    snapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
                 }
             }
             finally
@@ -1391,6 +1505,12 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
             {
                 await RunOnUiAsync(() =>
                 {
+                    if (snapshotVersion < _appliedHostSnapshotVersion)
+                    {
+                        return;
+                    }
+
+                    _appliedHostSnapshotVersion = snapshotVersion;
                     _hostSnapshot = current;
                     RefreshProjection();
                 }).ConfigureAwait(false);
@@ -1402,6 +1522,7 @@ internal sealed class DashboardPanelViewModel : INotifyPropertyChanged, IDisposa
         {
             var remainingFiles = _hostSnapshot.Files.Where(f => f.Session.Id != selectedId.Value).ToArray();
             var remainingChoices = _hostSnapshot.Choices.Where(c => c.SessionId != selectedId.Value).ToArray();
+            _appliedHostSnapshotVersion = Interlocked.Increment(ref _hostSnapshotVersion);
             _hostSnapshot = _hostSnapshot with
             {
                 Files = remainingFiles,

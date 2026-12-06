@@ -13,6 +13,7 @@ using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.ApplicationCore.Tracking;
 using StatisticsAnalysisTool.LinuxDesktop;
 using StatisticsAnalysisTool.LinuxDesktop.ViewModels;
+using StatisticsAnalysisTool.Network;
 using StatisticsAnalysisTool.Network.Tracking;
 
 namespace StatisticsAnalysisTool.Network.Tests.LinuxDesktop;
@@ -358,6 +359,296 @@ public sealed class DashboardV10HeadlessTests
             await panel.DeleteSelectedSessionAsync();
             panel.SessionFilters.Should().HaveCount(1);
             panel.FameCard.FormattedValue.Should().Be("0");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Test]
+    public async Task DashboardPanelViewModel_LiveRandomDungeon_UpdatesSelectedCurrentSessionFameSilverChestsLootAndMobs()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"albion-dash-live-dungeon-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var captureStartedAt = new DateTimeOffset(2026, 11, 26, 17, 50, 0, TimeSpan.Zero);
+            var now = captureStartedAt;
+            using var panel = new DashboardPanelViewModel(
+                LoadTranslations(),
+                utcNow: () => now.UtcDateTime,
+                timeZone: TimeZoneInfo.Utc);
+
+            // Simulate startup where host initializes BEFORE game catalogs finish loading.
+            await panel.InitializeHostAsync(AlbionServerLocation.America, tempDir);
+
+            var runtimeMobs = new MobCatalog(
+            [
+                new MobCatalogEntry("UNDEAD_SKELETON", 4, 1_000, "@MOBS_UNDEAD_SKELETON", string.Empty, "UNDEAD")
+            ]);
+            panel.SetCatalogs(
+                CreateTestItemCatalog(),
+                WorldCatalog.Empty,
+                CreateTestMobCatalog(),
+                CreateTestDashboardWorldCatalog(),
+                runtimeMobCatalog: runtimeMobs,
+                resolveUnitPrice: itemIndex => itemIndex == 101 ? 125_000L : 0L);
+
+            var accumulator = new TrackingPacketAccumulator();
+            accumulator.SetCurrentServer(AlbionServerLocation.America);
+
+            var playerGuid = Guid.Parse("2199862b-72c9-4997-aee5-9c7c65541931");
+            var interactGuid = Guid.Parse("55555555-6666-7777-8888-999999999999");
+            const string dungeonMap = "@RANDOMDUNGEON@11111111-1111-1111-1111-111111111111";
+
+            // 1. Player starts in open world, sees solo dungeon exit, enters random dungeon.
+            now = now.AddSeconds(1);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.ChangeCluster, new() { [0] = "1001" }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.Join, new()
+            {
+                [0] = 500L,
+                [1] = playerGuid.ToByteArray(),
+                [2] = "Tester",
+                [8] = "1001",
+                [54] = interactGuid.ToByteArray()
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.NewRandomDungeonExit, new()
+            {
+                [0] = 77,
+                [1] = new[] { 10f, 10f },
+                [3] = "T6_SOLO_ENTRANCE",
+                [4] = "DUNGEON",
+                [9] = 1,
+                [10] = false
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new RequestPacket((short)OperationCodes.ExitEnterStart, new() { [1] = 77 }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.ChangeCluster, new()
+            {
+                [0] = dungeonMap,
+                [2] = "T6_SOLO_DUNGEON"
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.Join, new()
+            {
+                [0] = 500L,
+                [1] = playerGuid.ToByteArray(),
+                [2] = "Tester",
+                [8] = dungeonMap,
+                [54] = interactGuid.ToByteArray(),
+                [64] = new[] { 10f, 10f },
+                [65] = "1001"
+            }), now, now);
+
+            var enterSnapshot = accumulator.CreateSnapshot(now) with { CaptureStartedAt = captureStartedAt };
+            await panel.HandleLiveSnapshotAsync(enterSnapshot, mainTrackingCharacterName: "Tester");
+
+            var activeSession = panel.SessionFilters.Single(x => x.SessionId.HasValue);
+            await panel.SelectSessionAsync(activeSession.SessionId);
+            panel.SelectedSessionFilter!.SessionId.Should().Be(activeSession.SessionId);
+            panel.FameCard.FormattedValue.Should().Be("0");
+
+            // 2. Inside the random dungeon: gain Fame (15,000), Silver (4,000), kill mob, open chest, loot item (fallback EMV).
+            now = now.AddSeconds(5);
+            accumulator.Add(new EventPacket((short)EventCodes.UpdateFame, new()
+            {
+                [0] = 500L,
+                [2] = 100_000_000L, // 10,000 base
+                [5] = true,         // 1.5x premium => 15,000 total
+                [10] = 0L
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.TakeSilver, new()
+            {
+                [0] = 500L,
+                [2] = 999L,
+                [3] = 40_000_000L, // 4,000 silver
+                [4] = 0L,
+                [5] = 0L,
+                [6] = 0L
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.NewMob, new()
+            {
+                [0] = 8001L,
+                [1] = MobCatalog.InGameIndexOffset,
+                [13] = 1_000d,
+                [14] = 1_000d
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.HealthUpdate, new()
+            {
+                [0] = 8001L,
+                [2] = -1_000d,
+                [6] = 500L
+            }), now, now);
+            now = now.AddSeconds(1);
+            var chestContainerGuid = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+            accumulator.Add(new EventPacket((short)EventCodes.NewLootChest, new()
+            {
+                [0] = 9001,
+                [3] = "SOLO_CHEST_UNCOMMON",
+                [21] = 1 // Uncommon
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.UpdateLootChest, new()
+            {
+                [0] = 9001,
+                [1] = 7,
+                [3] = playerGuid.ToByteArray()
+                // Note: parameter 13 omitted -> UpdatedRarity == 0 (must fall back to RegisteredRarity/name)
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.NewEquipmentItem, new()
+            {
+                [0] = 70001L,
+                [1] = 101, // Elder's Claymore
+                [2] = 1,
+                [4] = 0L // No live packet EMV -> must use fallback unit price (125,000)
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.AttachItemContainer, new()
+            {
+                [0] = 9001L,
+                [1] = chestContainerGuid.ToByteArray(),
+                [3] = new[] { 70001L }
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new RequestPacket((short)OperationCodes.InventoryMoveItem, new()
+            {
+                [0] = 0,
+                [1] = chestContainerGuid.ToByteArray(),
+                [4] = interactGuid.ToByteArray()
+            }), now, now);
+
+            var liveSnapshot = accumulator.CreateSnapshot(now) with { CaptureStartedAt = captureStartedAt };
+            await panel.HandleLiveSnapshotAsync(liveSnapshot, mainTrackingCharacterName: "Tester");
+
+            // Selected current session stays selected and receives ALL live metrics!
+            panel.SelectedSessionFilter!.SessionId.Should().Be(activeSession.SessionId);
+            panel.FameCard.FormattedValue.Should().Be("15K");
+            panel.SilverCard.FormattedValue.Should().Be("4,000");
+            panel.FameRankingItems.Should().ContainSingle(x => x.Content == DashboardContentType.SoloDungeon);
+            panel.LootedChestCards.Should().ContainSingle(x => x.ContentType == DashboardContentType.SoloDungeon && x.Uncommon == 1);
+            panel.LootTotalValueText.Should().Be("125K");
+
+            panel.SelectedTabIndex = 4; // Mobs tab
+            panel.TotalMobsKilledText.Should().Be("1");
+            panel.VisibleMobs.Should().ContainSingle(x => x.UniqueName == "UNDEAD_SKELETON" && x.Kills == 1);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Test]
+    public async Task DashboardPanelViewModel_InitialOpenWorldLoginWithoutChangeCluster_UpdatesFameAndCombatKills()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"albion-dash-live-openworld-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var captureStartedAt = new DateTimeOffset(2026, 11, 26, 18, 0, 0, TimeSpan.Zero);
+            var now = captureStartedAt;
+            using var panel = new DashboardPanelViewModel(
+                LoadTranslations(),
+                utcNow: () => now.UtcDateTime,
+                timeZone: TimeZoneInfo.Utc);
+
+            panel.SetCatalogs(
+                CreateTestItemCatalog(),
+                WorldCatalog.Empty,
+                CreateTestMobCatalog(),
+                CreateTestDashboardWorldCatalog(),
+                resolveUnitPrice: itemIndex => itemIndex == 101 ? 200_000L : 0L);
+            await panel.InitializeHostAsync(AlbionServerLocation.America, tempDir);
+
+            var accumulator = new TrackingPacketAccumulator();
+            accumulator.SetCurrentServer(AlbionServerLocation.America);
+
+            var localGuid = Guid.Parse("2199862b-72c9-4997-aee5-9c7c65541931");
+            var interactGuid = Guid.Parse("55555555-6666-7777-8888-999999999999");
+            var enemyGuid = Guid.Parse("99999999-8888-7777-6666-555555555555");
+
+            // Initial login sends OperationCodes.Join WITHOUT a preceding OperationCodes.ChangeCluster.
+            now = now.AddSeconds(1);
+            accumulator.Add(new ResponsePacket((short)OperationCodes.Join, new()
+            {
+                [0] = 500L,
+                [1] = localGuid.ToByteArray(),
+                [2] = "Tester",
+                [8] = "1001",
+                [54] = interactGuid.ToByteArray()
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.NewCharacter, new()
+            {
+                [0] = 600L,
+                [1] = "Rival",
+                [7] = enemyGuid.ToByteArray(),
+                [40] = new[] { 101, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+            }), now, now);
+            now = now.AddSeconds(2);
+            accumulator.Add(new EventPacket((short)EventCodes.UpdateFame, new()
+            {
+                [0] = 500L,
+                [2] = 250_000_000L, // 25,000 fame
+                [5] = false,
+                [10] = 0L
+            }), now, now);
+            now = now.AddSeconds(1);
+            accumulator.Add(new EventPacket((short)EventCodes.Died, new()
+            {
+                [1] = 600L,
+                [2] = "Rival",
+                [9] = 500L,
+                [10] = "Tester",
+                [17] = true
+            }), now, now);
+
+            now = now.AddSeconds(1);
+            var snapshot = accumulator.CreateSnapshot(now) with { CaptureStartedAt = captureStartedAt };
+            await panel.HandleLiveSnapshotAsync(snapshot);
+
+            var activeSession = panel.SessionFilters.Single(x => x.SessionId.HasValue);
+            await panel.SelectSessionAsync(activeSession.SessionId);
+
+            panel.FameCard.FormattedValue.Should().Be("25K");
+            panel.FameRankingItems.Should().ContainSingle(x => x.Content == DashboardContentType.OpenWorld);
+            panel.CombatKillsText.Should().Be("1");
+            panel.RecentCombatEvents.Should().ContainSingle(x =>
+                x.OpponentName == "Rival"
+                && x.IsPositiveResult
+                && x.EstimatedValueText == "200K");
+
+            // Advancing clock refreshes SessionTimeCard cleanly when Dashboard tab is active.
+            now = now.AddMinutes(5);
+            panel.RefreshLiveSessionTime();
+            panel.SessionTimeCard.FormattedValue.Should().Be("5m");
+
+            // Non-matching mainTrackingCharacterName must filter out further fame gains.
+            now = now.AddSeconds(5);
+            accumulator.Add(new EventPacket((short)EventCodes.UpdateFame, new()
+            {
+                [0] = 500L,
+                [2] = 500_000_000L,
+                [5] = false,
+                [10] = 0L
+            }), now, now);
+            var filteredSnapshot = accumulator.CreateSnapshot(now) with { CaptureStartedAt = captureStartedAt };
+            await panel.HandleLiveSnapshotAsync(filteredSnapshot, mainTrackingCharacterName: "OtherCharacter");
+            panel.FameCard.FormattedValue.Should().Be("25K");
         }
         finally
         {

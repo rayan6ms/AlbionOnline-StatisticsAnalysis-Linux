@@ -54,7 +54,7 @@ mkdir -p "$arch_out"
 
 arch_depends="('icu' 'libcap' 'systemd')"
 arch_libpcap_dir_line=""
-if tar -tzf "$archive_path" | grep -q '/payload/capture/StatisticsAnalysisTool\.LinuxProbe\.dll$'; then
+if grep -q '/payload/capture/StatisticsAnalysisTool\.LinuxProbe\.dll$' < <(tar -tzf "$archive_path"); then
   arch_depends="('libpcap' 'icu' 'libcap' 'systemd')"
   arch_libpcap_dir_line=$'  install -d -m 0755 "${pkgdir}/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0"\n'
 fi

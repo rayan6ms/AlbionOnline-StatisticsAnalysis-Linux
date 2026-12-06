@@ -653,6 +653,11 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             openExtendedWindowCommand: new DelegateCommand(() =>
                 OpenExtendedDashboardWindowRequested?.Invoke(this, EventArgs.Empty)));
         DashboardPanel.SyncResetOnMapChangeFromParent(_isMapChangeResetEnabled);
+        DashboardPanel.SetCatalogs(
+            _itemCatalog,
+            _worldCatalog,
+            runtimeMobCatalog: _mobCatalog,
+            resolveUnitPrice: ResolveDashboardItemUnitPrice);
         GatheringPanel = new GatheringPanelViewModel(
             Translations,
             onGatheringActiveChanged: value => IsGatheringActive = value,
@@ -1448,6 +1453,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref _isStatsDropDownOpen, value))
             {
                 OnPropertyChanged(nameof(StatsDropDownChevronGlyph));
+                UpdateDashboardHostTabActive();
             }
         }
     }
@@ -2053,6 +2059,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     private TrackingSessionUpdate? _pendingUiSessionUpdate;
     private int _uiSessionUpdateScheduled;
+    private TrackingSessionUpdate? _pendingDashboardSessionUpdate;
+    private int _dashboardSessionDrainRunning;
 
     private void OnSessionUpdated(object? sender, TrackingSessionUpdate update)
     {
@@ -2066,9 +2074,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         _ = ProcessDamageMeterSessionUpdateAsync(
             update,
             _cancellationTokenSource.Token);
-        _ = ProcessDashboardSessionUpdateAsync(
-            update,
-            _cancellationTokenSource.Token);
+        EnqueueDashboardSessionUpdate(update);
         _ = ProcessGatheringSessionUpdateAsync(
             update,
             _cancellationTokenSource.Token);
@@ -2177,6 +2183,58 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             System.Diagnostics.Debug.WriteLine(
                 $"Dashboard host initialization failed: {ex}");
         }
+    }
+
+    private void EnqueueDashboardSessionUpdate(TrackingSessionUpdate update)
+    {
+        Volatile.Write(ref _pendingDashboardSessionUpdate, update);
+        if (Interlocked.Exchange(ref _dashboardSessionDrainRunning, 1) != 0)
+        {
+            return;
+        }
+
+        _ = DrainDashboardSessionUpdatesAsync(_cancellationTokenSource.Token);
+    }
+
+    private async Task DrainDashboardSessionUpdatesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var next = Interlocked.Exchange(ref _pendingDashboardSessionUpdate, null);
+                if (next is null)
+                {
+                    break;
+                }
+
+                await ProcessDashboardSessionUpdateAsync(next, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _dashboardSessionDrainRunning, 0);
+            if (!cancellationToken.IsCancellationRequested
+                && Volatile.Read(ref _pendingDashboardSessionUpdate) is not null
+                && Interlocked.Exchange(ref _dashboardSessionDrainRunning, 1) == 0)
+            {
+                _ = DrainDashboardSessionUpdatesAsync(cancellationToken);
+            }
+        }
+    }
+
+    private long ResolveDashboardItemUnitPrice(int itemIndex)
+    {
+        if (itemIndex <= 0 || !AlbionServerDetectionStateMachine.IsKnown(ActiveDataServer))
+        {
+            return 0L;
+        }
+
+        var avgInternal = _estimatedMarketValueService.GetNearestToAverageInternal(
+            itemIndex,
+            _itemCatalog);
+        return avgInternal > 0 ? avgInternal / 10_000L : 0L;
     }
 
     private async Task ProcessDashboardSessionUpdateAsync(
@@ -2516,15 +2574,23 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 }
 
                 var needsExtendedDashboardTick = _isExtendedDashboardWindowOpen || IsFixtureMode;
+                var needsDashboardSessionTimeTick = _activeMainTabIndex == 0
+                    && _isMainWindowVisible
+                    && DashboardPanel.HasActiveSession;
                 var needsDungeonTimerTick = (_dungeonFeature.CloseTimer.IsVisible
                         && !_dungeonFeature.CloseTimer.IsDungeonClosed)
                     || (_activeMainTabIndex == 3 && _isMainWindowVisible);
                 var needsDamageMeterTimerTick = DamageMeterPanel.IsHostVisible
                     && DamageMeterPanel.HasActiveCombatInterval;
-                if (needsExtendedDashboardTick || needsDungeonTimerTick || needsDamageMeterTimerTick)
+                if (needsExtendedDashboardTick || needsDashboardSessionTimeTick || needsDungeonTimerTick || needsDamageMeterTimerTick)
                 {
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
+                        if (needsDashboardSessionTimeTick)
+                        {
+                            DashboardPanel.RefreshLiveSessionTime();
+                        }
+
                         if (needsDungeonTimerTick)
                         {
                             _dungeonFeature.TickCloseTimer();
@@ -3992,10 +4058,15 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
     private bool _lossExplorerActivated;
 
+    private void UpdateDashboardHostTabActive()
+    {
+        DashboardPanel.IsHostTabActive = _activeMainTabIndex == 0 || _isStatsDropDownOpen || IsFixtureMode;
+    }
+
     internal void OnMainTabActivated(int index)
     {
         _activeMainTabIndex = index;
-        DashboardPanel.IsHostTabActive = index == 0 || IsFixtureMode;
+        UpdateDashboardHostTabActive();
         DungeonsPanel.IsHostVisible = index == 3 || IsFixtureMode;
         DamageMeterPanel.IsHostVisible = index == 4 || _isDamageMeterWindowOpen || IsFixtureMode;
         TradePanel.IsHostVisible = index == 5 || IsFixtureMode;
@@ -4055,7 +4126,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     {
         if (index == 0)
         {
-            DashboardPanel.IsHostTabActive = IsFixtureMode;
+            UpdateDashboardHostTabActive();
         }
         else if (index == 3)
         {
@@ -4185,12 +4256,17 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
                 _dashboardMobCatalogLoaded = true;
                 var dashboardWorldCatalog = new DashboardWorldCatalog(
-                    _worldCatalog.Entries.Select(e => new DashboardWorldEntry(e.Index, e.DisplayName, e.Type)));
+                    _worldCatalog.Entries.Select(e => new DashboardWorldEntry(
+                        e.Index,
+                        string.IsNullOrEmpty(e.DisplayName) ? null : e.DisplayName,
+                        string.IsNullOrEmpty(e.Type) ? null : e.Type)));
                 DashboardPanel.SetCatalogs(
                     _itemCatalog,
                     _worldCatalog,
                     catalog,
-                    dashboardWorldCatalog);
+                    dashboardWorldCatalog,
+                    runtimeMobCatalog: _mobCatalog,
+                    resolveUnitPrice: ResolveDashboardItemUnitPrice);
             });
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -4463,12 +4539,17 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 }
 
                 var dashboardWorldCatalog = new DashboardWorldCatalog(
-                    _worldCatalog.Entries.Select(e => new DashboardWorldEntry(e.Index, e.DisplayName, e.Type)));
+                    _worldCatalog.Entries.Select(e => new DashboardWorldEntry(
+                        e.Index,
+                        string.IsNullOrEmpty(e.DisplayName) ? null : e.DisplayName,
+                        string.IsNullOrEmpty(e.Type) ? null : e.Type)));
                 DashboardPanel.SetCatalogs(
                     _itemCatalog,
                     _worldCatalog,
                     result.DashboardMobCatalog,
-                    dashboardWorldCatalog);
+                    dashboardWorldCatalog,
+                    runtimeMobCatalog: _mobCatalog,
+                    resolveUnitPrice: ResolveDashboardItemUnitPrice);
                 if (result.DashboardMobCatalog is { HasDashboardMetadata: true })
                 {
                     _dashboardMobCatalogLoaded = true;
