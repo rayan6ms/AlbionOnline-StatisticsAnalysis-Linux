@@ -293,6 +293,9 @@ public sealed class DungeonHistoryStore
             Quantity = loot.Quantity,
             EstimatedMarketValueInternal =
                 loot.EstimatedMarketValueInternal,
+            SourceObjectId = loot.SourceObjectId,
+            SourceName = loot.SourceName ?? string.Empty,
+            SourceType = loot.SourceType,
             ObjectId = loot.ObjectId,
             ItemIndex = loot.ItemIndex
         };
@@ -359,7 +362,12 @@ public sealed class DungeonHistoryStore
                 item.UniqueName!,
                 item.Quantity,
                 AsUtc(item.UtcDiscoveryTime),
-                item.EstimatedMarketValueInternal))
+                item.EstimatedMarketValueInternal)
+            {
+                SourceObjectId = item.SourceObjectId,
+                SourceName = item.SourceName ?? string.Empty,
+                SourceType = item.SourceType
+            })
             .ToArray();
         return new DungeonSessionRunSnapshot(
             dto.GuidList!.ToArray(),
@@ -533,6 +541,9 @@ internal sealed class DungeonHistoryLootDto
     public DateTime UtcDiscoveryTime { get; set; }
     public int Quantity { get; set; }
     public long EstimatedMarketValueInternal { get; set; }
+    public long SourceObjectId { get; set; }
+    public string? SourceName { get; set; }
+    public DungeonSessionLootSourceType SourceType { get; set; }
 
     // Additive correlation metadata ignored by the current Windows DTO.
     public long ObjectId { get; set; }

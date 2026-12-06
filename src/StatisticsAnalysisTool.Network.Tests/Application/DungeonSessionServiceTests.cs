@@ -524,7 +524,7 @@ public class DungeonSessionServiceTests
 
         entered.ActiveRun!.Level.Should().Be(3);
         entered.ActiveRun.IsLevelLockedFromEntrance.Should().BeTrue();
-        afterMob.ActiveRun!.Tier.Should().Be(6);
+        afterMob.ActiveRun!.Tier.Should().Be(7);
         afterMob.ActiveRun.Level.Should().Be(3);
         var run = opened.ActiveRun!;
         run.Mode.Should().Be(DungeonSessionMode.Solo);
@@ -564,7 +564,7 @@ public class DungeonSessionServiceTests
         {
             ObjectId = 100,
             MobIndex = 16,
-            HitPointsMax = 120
+            HitPointsMax = 135
         });
         var result = service.Record(Dungeon(
             2,
@@ -578,9 +578,193 @@ public class DungeonSessionServiceTests
             HitPointsMax = 100
         });
 
-        result.ActiveRun!.Tier.Should().Be(5);
+        result.ActiveRun!.Tier.Should().Be(6);
         result.ActiveRun.Level.Should().Be(2);
         result.ActiveRun.IsLevelLockedFromEntrance.Should().BeFalse();
+    }
+
+    [Test]
+    public void Apply_DetectsTier8EnchantedGroupDungeonAndAttributesChestLoot()
+    {
+        var captureStartedAt = At(0);
+        var characterGuid = Guid.NewGuid();
+        var dungeonGuid = Guid.NewGuid();
+        var exitPos = new TrackingWorldPosition(100f, 200f);
+        var playerJoinPos = new TrackingWorldPosition(102.5f, 198.5f);
+        var service = new DungeonSessionService(captureStartedAt);
+        service.SetMobCatalog(new MobCatalog(
+        [
+            new MobCatalogEntry("T8_MOB_RD_MORGANA", 8, 1000, "@MOB_T8_RD", string.Empty, "MORGANA")
+        ]));
+        service.SetItemCatalog(DungeonItemCatalog());
+
+        var sourceMap = Map(1, At(1), "4312", "4312") with { CharacterGuid = characterGuid };
+        var dungeonMap = Map(2, At(3), Random(dungeonGuid), "4312") with
+        {
+            Zone = new TrackingZoneIdentity(Random(dungeonGuid), "4312")
+            {
+                SourceExitPosition = playerJoinPos
+            },
+            CharacterGuid = characterGuid
+        };
+        var snapshot = Snapshot(At(10), captureStartedAt, 2, sourceMap, dungeonMap) with
+        {
+            DashboardDungeonEvents =
+            [
+                new TrackingDashboardDungeonEvent(
+                    1,
+                    1,
+                    TrackingDashboardDungeonEventKind.ExitDiscovered,
+                    new TrackingDashboardDungeonLocation("4312", string.Empty))
+                {
+                    ObjectId = 9001,
+                    Position = exitPos,
+                    UniqueName = "T8_MORGANA",
+                    DungeonType = "BLACK_5",
+                    Level = 2,
+                    IsAlreadyEntered = false
+                },
+                new TrackingDashboardDungeonEvent(
+                    2,
+                    2,
+                    TrackingDashboardDungeonEventKind.ExitSelected,
+                    new TrackingDashboardDungeonLocation("4312", string.Empty))
+                {
+                    ObjectId = 9001
+                }
+            ],
+            LatestDashboardDungeonEventSequence = 2,
+            DungeonEvents =
+            [
+                Dungeon(1, At(2), TrackingDungeonEventKind.RandomDungeonExitDiscovered, 1, "4312", characterGuid) with
+                {
+                    ObjectId = 9001,
+                    SourceExitPosition = exitPos,
+                    Level = 0,
+                    IsAlreadyEntered = false
+                },
+                Dungeon(2, At(4), TrackingDungeonEventKind.MobDiscovered, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 500,
+                    MobIndex = 16,
+                    HitPointsMax = 1000 * 1.20 * 1.35
+                },
+                Dungeon(3, At(5), TrackingDungeonEventKind.PointOfInterestDiscovered, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 777,
+                    UniqueName = "MORGANA_VETERAN_CHEST_RARE"
+                },
+                Dungeon(4, At(6), TrackingDungeonEventKind.PointOfInterestOpened, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 777,
+                    OpenedByParty = true
+                },
+                Dungeon(5, At(7), TrackingDungeonEventKind.LocalPlayerLootedItem, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 8001,
+                    ContainerObjectId = 777,
+                    ItemIndex = 2_000,
+                    Quantity = 2,
+                    EstimatedMarketValueInternal = 50_000 * 10_000L,
+                    ItemDiscoveredAt = At(7)
+                },
+                Dungeon(6, At(8), TrackingDungeonEventKind.LocalPlayerLootedItem, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 8002,
+                    ContainerObjectId = 9999,
+                    ItemIndex = 2_001,
+                    Quantity = 1,
+                    EstimatedMarketValueInternal = 10_000 * 10_000L,
+                    ItemDiscoveredAt = At(8)
+                }
+            ],
+            LatestDungeonEventSequence = 6
+        };
+
+        var result = service.Apply(snapshot, At(10));
+        var run = result.ActiveRun!;
+        run.Tier.Should().Be(8);
+        run.Level.Should().Be(2);
+        run.IsLevelLockedFromEntrance.Should().BeTrue();
+        run.Mode.Should().Be(DungeonSessionMode.Standard);
+        run.Faction.Should().Be(DungeonSessionFaction.Morgana);
+        run.Loot.Should().HaveCount(2);
+        run.Loot[0].SourceObjectId.Should().Be(777);
+        run.Loot[0].SourceType.Should().Be(DungeonSessionLootSourceType.Chest);
+        run.Loot[0].SourceName.Should().Be("MORGANA_VETERAN_CHEST_RARE");
+        run.Loot[1].SourceObjectId.Should().Be(0);
+        run.Loot[1].SourceType.Should().Be(DungeonSessionLootSourceType.Unknown);
+    }
+
+    [Test]
+    public void Apply_InfersTier8Level1FromMobHpAndChestLootFactorWhenAlreadyEntered()
+    {
+        var captureStartedAt = At(0);
+        var characterGuid = Guid.NewGuid();
+        var dungeonGuid = Guid.NewGuid();
+        var exitPos = new TrackingWorldPosition(10f, 10f);
+        var service = new DungeonSessionService(captureStartedAt);
+        service.SetMobCatalog(new MobCatalog(
+        [
+            new MobCatalogEntry("T8_MOB_RD_KEEPER", 8, 1000, "@MOB_T8_RD", string.Empty, "KEEPER")
+        ]));
+
+        var sourceMap = Map(1, At(1), "4312", "4312") with { CharacterGuid = characterGuid };
+        var dungeonMap = Map(2, At(3), Random(dungeonGuid), "4312") with
+        {
+            Zone = new TrackingZoneIdentity(Random(dungeonGuid), "4312")
+            {
+                SourceExitPosition = exitPos
+            },
+            CharacterGuid = characterGuid
+        };
+        var snapshot = Snapshot(At(10), captureStartedAt, 2, sourceMap, dungeonMap) with
+        {
+            DashboardDungeonEvents =
+            [
+                new TrackingDashboardDungeonEvent(
+                    1,
+                    1,
+                    TrackingDashboardDungeonEventKind.ExitDiscovered,
+                    new TrackingDashboardDungeonLocation("4312", string.Empty))
+                {
+                    ObjectId = 9002,
+                    Position = exitPos,
+                    UniqueName = "T8_KEEPER",
+                    DungeonType = "BLACK_5",
+                    Level = 0,
+                    IsAlreadyEntered = true
+                }
+            ],
+            LatestDashboardDungeonEventSequence = 1,
+            DungeonEvents =
+            [
+                Dungeon(1, At(4), TrackingDungeonEventKind.MobDiscovered, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 501,
+                    MobIndex = 16,
+                    // Quality 5 zone HP factor = 1.20; level 1 factor = 1.15
+                    HitPointsMax = 1000 * 1.20 * 1.15
+                },
+                Dungeon(2, At(5), TrackingDungeonEventKind.PointOfInterestDiscovered, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 778,
+                    UniqueName = "KEEPER_VETERAN_CHEST_STANDARD"
+                },
+                Dungeon(3, At(6), TrackingDungeonEventKind.PointOfInterestOpened, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 778,
+                    OpenedByParty = true,
+                    // Quality 5 zone loot factor = 3.4; level 2 loot factor = 1.8768
+                    LootFactor = 3.4d * 1.8768d
+                }
+            ],
+            LatestDungeonEventSequence = 3
+        };
+
+        var result = service.Apply(snapshot, At(10));
+        result.ActiveRun!.Tier.Should().Be(8);
+        result.ActiveRun.Level.Should().Be(2);
     }
 
     [Test]

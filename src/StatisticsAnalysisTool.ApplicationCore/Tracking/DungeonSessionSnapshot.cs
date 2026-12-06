@@ -52,6 +52,14 @@ public sealed record DungeonSessionPointOfInterest(
     DungeonSessionPointOfInterestStatus Status,
     DateTimeOffset? OpenedAt);
 
+public enum DungeonSessionLootSourceType
+{
+    Unknown = 0,
+    Chest = 1,
+    Mob = 2,
+    Player = 3
+}
+
 public sealed record DungeonSessionLootItem(
     long ObjectId,
     int ItemIndex,
@@ -60,6 +68,10 @@ public sealed record DungeonSessionLootItem(
     DateTimeOffset DiscoveredAt,
     long EstimatedMarketValueInternal)
 {
+    public long SourceObjectId { get; init; }
+    public string SourceName { get; init; } = string.Empty;
+    public DungeonSessionLootSourceType SourceType { get; init; }
+
     public double EstimatedMarketValue =>
         EstimatedMarketValueInternal / 10_000d;
 

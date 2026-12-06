@@ -38,8 +38,10 @@ public class DungeonV10HeadlessTests
                 Content = control
             };
             window.Show();
+            Dispatcher.UIThread.RunJobs();
             control.Measure(new Size(1180, 860));
             control.Arrange(new Rect(0, 0, 1180, 860));
+            Dispatcher.UIThread.RunJobs();
 
             control.FindControl<StackPanel>("DungeonV10AnalyticsSection").Should().NotBeNull();
             control.FindControl<ItemsControl>("DungeonEfficiencyList").Should().NotBeNull();
@@ -54,7 +56,257 @@ public class DungeonV10HeadlessTests
             panel.ToggleDungeonTrackingCommand.Execute(null);
             panel.IsDungeonTrackingActive.Should().BeFalse();
 
+            // Group Dungeon naming across tabs and translations
+            panel.Translations.StandardDungeon.Should().Be("Group Dungeon");
+            panel.ModeOptions.Select(o => o.Name).Should().Contain("Group Dungeon");
+            panel.ModeOptions.Select(o => o.Name).Should().NotContain("Standard Dungeon");
+
+            // Timer panel lives inside the top filter bar (not floating over Total favor)
+            var topFilterCard = control.FindControl<Border>("DungeonTopFilterCard");
+            var timerPanel = control.FindControl<Border>("DungeonTimerPanel");
+            topFilterCard.Should().NotBeNull();
+            timerPanel.Should().NotBeNull();
+            timerPanel!.GetVisualAncestors().Should().Contain(topFilterCard);
+
+            // Run efficiency progress bars use full-height DungeonEfficiencyBar styling
+            Dispatcher.UIThread.RunJobs();
+            var efficiencyBars = control.GetVisualDescendants()
+                .OfType<ProgressBar>()
+                .Where(bar => bar.Classes.Contains("DungeonEfficiencyBar"))
+                .ToArray();
+            efficiencyBars.Should().NotBeEmpty();
+            efficiencyBars.Should().OnlyContain(bar => bar.Height >= 20);
+
             window.Close();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void DungeonControl_SmallWindowUsesCompactFullWidthChestLayoutAndClampsSplitter()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var adapter = new DungeonFeatureAdapter(
+                new DungeonHistoryStore(Path.Combine(directory, "DungeonRuns.json")),
+                new DungeonPresentationSettings(false, 420),
+                Now);
+            var panel = new DungeonPanelViewModel(
+                adapter,
+                LoadTranslations(),
+                "random-poi",
+                Now,
+                mapIndex => mapIndex);
+            var control = new DungeonControl { DataContext = panel };
+            var window = new Window
+            {
+                Width = 840,
+                Height = 460,
+                Content = control
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                control.Classes.Contains("Compact").Should().BeTrue();
+
+                var root = control.FindControl<Grid>("DungeonRoot")!;
+                root.RowDefinitions[2].MaxHeight.Should().BeApproximately(285, 2);
+
+                var lootSection = control.GetVisualDescendants()
+                    .OfType<Border>()
+                    .Single(border => border.Name == "DungeonRunLootSection");
+                Grid.GetRow(lootSection).Should().Be(1);
+                Grid.GetColumn(lootSection).Should().Be(0);
+                Grid.GetColumnSpan(lootSection).Should().Be(4);
+                lootSection.Bounds.Width.Should().BeGreaterThan(700);
+
+                // Expanding to wide viewport restores side-by-side 4-column layout
+                window.Width = 1240;
+                window.Height = 860;
+                Dispatcher.UIThread.RunJobs();
+                control.Classes.Contains("Compact").Should().BeFalse();
+                Grid.GetRow(lootSection).Should().Be(0);
+                Grid.GetColumn(lootSection).Should().Be(2);
+                Grid.GetColumnSpan(lootSection).Should().Be(1);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void LiveCaptureReplay_AttributesChestLootWithNonZeroTotalValue_AndGroupDungeonName()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var t0 = new DateTimeOffset(2026, 11, 26, 20, 0, 0, TimeSpan.Zero);
+            var dungeonGuid = Guid.NewGuid();
+            var characterGuid = Guid.NewGuid();
+            var interactGuid = Guid.NewGuid();
+            var containerGuid = Guid.NewGuid();
+            var adapter = new DungeonFeatureAdapter(
+                new DungeonHistoryStore(Path.Combine(directory, "DungeonRuns.json")),
+                new DungeonPresentationSettings(false, 125),
+                t0);
+            var itemCatalog = new ItemCatalog(
+            [
+                new ItemCatalogEntry(
+                    2_000,
+                    "T8_ARMOR_CLOTH_SET3",
+                    new Dictionary<string, string> { ["en-US"] = "Elder's Druid Robe" },
+                    8,
+                    0,
+                    "T8_ARMOR_CLOTH_SET3",
+                    string.Empty,
+                    string.Empty)
+            ]);
+            var mobCatalog = new MobCatalog(
+            [
+                new MobCatalogEntry("T8_MOB_RD_MORGANA", 8, 1000, "@MOB_T8_RD", string.Empty, "MORGANA")
+            ]);
+            adapter.SetItemCatalog(itemCatalog, t0);
+            adapter.SetMobCatalog(mobCatalog, t0);
+
+            var panel = new DungeonPanelViewModel(
+                adapter,
+                LoadTranslations(),
+                fixtureMode: null,
+                t0,
+                mapIndex => mapIndex == "4312" ? "Glacierfall Pass" : mapIndex,
+                uniqueName => itemCatalog.TryGet(uniqueName, out var entry) ? entry : null,
+                v10MobCatalog: mobCatalog,
+                v10UniqueItemNameResolver: idx => itemCatalog.TryGet(idx, out var entry) && entry is not null ? entry.UniqueName : $"ITEM_{idx}");
+
+            var accumulator = new TrackingPacketAccumulator();
+            accumulator.SetCurrentServer(AlbionServerLocation.America);
+
+            // 1. Overworld join
+            accumulator.Add(
+                new ResponsePacket((short)OperationCodes.Join, new Dictionary<byte, object>
+                {
+                    [0] = 1L,
+                    [1] = characterGuid.ToByteArray(),
+                    [2] = "DungeonRunner",
+                    [8] = "4312",
+                    [54] = interactGuid.ToByteArray()
+                }),
+                t0,
+                t0);
+
+            // 2. Discover T8.2 Group Dungeon exit
+            accumulator.Add(
+                new EventPacket((short)EventCodes.NewRandomDungeonExit, new Dictionary<byte, object>
+                {
+                    [0] = 9001,
+                    [1] = new[] { 100f, 200f },
+                    [3] = "T8_MORGANA",
+                    [4] = "BLACK_5",
+                    [9] = 2,
+                    [10] = false
+                }),
+                t0.AddSeconds(1),
+                t0.AddSeconds(1));
+
+            // 3. Select exit and enter dungeon
+            accumulator.Add(
+                new RequestPacket((short)OperationCodes.ExitEnterStart, new Dictionary<byte, object>
+                {
+                    [1] = 9001
+                }),
+                t0.AddSeconds(2),
+                t0.AddSeconds(2));
+            accumulator.Add(
+                new ResponsePacket((short)OperationCodes.Join, new Dictionary<byte, object>
+                {
+                    [0] = 1L,
+                    [1] = characterGuid.ToByteArray(),
+                    [2] = "DungeonRunner",
+                    [8] = $"@RANDOMDUNGEON@{dungeonGuid}",
+                    [54] = interactGuid.ToByteArray(),
+                    [64] = new[] { 101f, 199f },
+                    [65] = "4312"
+                }),
+                t0.AddSeconds(4),
+                t0.AddSeconds(4));
+
+            // 4. Discover chest, open it, attach container, discover & loot item from chest
+            accumulator.Add(
+                new EventPacket((short)EventCodes.NewLootChest, new Dictionary<byte, object>
+                {
+                    [0] = 555,
+                    [3] = "MORGANA_VETERAN_CHEST_RARE"
+                }),
+                t0.AddSeconds(10),
+                t0.AddSeconds(10));
+            accumulator.Add(
+                new EventPacket((short)EventCodes.UpdateLootChest, new Dictionary<byte, object>
+                {
+                    [0] = 555,
+                    [1] = 7,
+                    [3] = characterGuid.ToByteArray()
+                }),
+                t0.AddSeconds(11),
+                t0.AddSeconds(11));
+            accumulator.Add(
+                new EventPacket((short)EventCodes.AttachItemContainer, new Dictionary<byte, object>
+                {
+                    [0] = 555L,
+                    [1] = containerGuid.ToByteArray(),
+                    [3] = new[] { 7001L }
+                }),
+                t0.AddSeconds(12),
+                t0.AddSeconds(12));
+            accumulator.Add(
+                new EventPacket((short)EventCodes.NewEquipmentItem, new Dictionary<byte, object>
+                {
+                    [0] = 7001L,
+                    [1] = 2_000,
+                    [2] = 1,
+                    [4] = 264_000 * 10_000L
+                }),
+                t0.AddSeconds(12),
+                t0.AddSeconds(12));
+            accumulator.Add(
+                new RequestPacket((short)OperationCodes.InventoryMoveItem, new Dictionary<byte, object>
+                {
+                    [0] = 0,
+                    [1] = containerGuid.ToByteArray(),
+                    [4] = interactGuid.ToByteArray()
+                }),
+                t0.AddSeconds(13),
+                t0.AddSeconds(13));
+
+            var snapshot = accumulator.CreateSnapshot(t0.AddSeconds(15)) with
+            {
+                CaptureStartedAt = t0
+            };
+
+            adapter.Apply(snapshot, t0.AddSeconds(15));
+            panel.ApplyCaptureSnapshot(snapshot);
+            panel.Refresh();
+
+            var run = panel.RandomDungeonRuns.Should().ContainSingle().Subject;
+            run.ContentDisplayName.Should().Be("Group Dungeon");
+            run.TierDisplayText.Should().Be("T8");
+            run.EnchantmentDisplayText.Should().Be(".2");
+            run.ChestLootGroups.Should().ContainSingle();
+            run.ChestLootGroups[0].TotalValue.Should().Be(264_000d);
+            run.ChestLootGroups[0].TotalValueText.Should().Be("264K");
+            run.ChestLootGroups[0].MostValuableItem.Should().NotBeNull();
+            run.ChestLootGroups[0].MostValuableItem!.Name.Should().Be("Elder's Druid Robe");
+            run.OtherLootGroup.Items.Should().BeEmpty();
         }
         finally
         {

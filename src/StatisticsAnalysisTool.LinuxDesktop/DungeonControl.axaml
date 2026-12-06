@@ -62,7 +62,7 @@
 
     <DataTemplate x:Key="DungeonRunChestTemplate">
       <Border Name="DungeonLootGroupCard"
-              Width="250"
+              Width="235"
               MinHeight="100"
               Margin="0,0,7,7"
               Padding="8"
@@ -200,20 +200,25 @@
               CornerRadius="4"
               ClipToBounds="True">
         <Grid Name="DungeonHistoryCardGrid" MinHeight="100">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220" />
             <ColumnDefinition Width="250" />
-            <ColumnDefinition Width="*" MinWidth="180" />
+            <ColumnDefinition Width="*" />
             <ColumnDefinition Width="100" />
           </Grid.ColumnDefinitions>
 
-          <!-- Column 0: Faction Banner (confined strictly to Column 0) + Content Identity -->
+          <!-- Column 0: Faction Banner (confined strictly to Column 0, Row 0) + Content Identity -->
           <Border Name="DungeonFactionBanner"
+                  Grid.Row="0"
                   Grid.Column="0"
                   IsHitTestVisible="False"
                   Background="{Binding FactionBannerBrush}" />
 
-          <Grid Grid.Column="0" Margin="10,10" ColumnDefinitions="50,*">
+          <Grid Grid.Row="0" Grid.Column="0" Margin="10,10" ColumnDefinitions="50,*">
             <Image Grid.Column="0"
                    Source="{Binding ContentIconImage}"
                    Width="48"
@@ -275,13 +280,14 @@
           </Grid>
 
           <!-- Column 1: Performance Metrics -->
-          <Border Grid.Column="1" Classes="DungeonRunEntryDivider" Padding="10,8">
+          <Border Grid.Row="0" Grid.Column="1" Classes="DungeonRunEntryDivider" Padding="10,8">
             <ItemsControl ItemsSource="{Binding PerformanceMetrics}"
                           ItemTemplate="{StaticResource DungeonRunMetricTemplate}" />
           </Border>
 
-          <!-- Column 2: Loot Chests & Combat Events -->
-          <Border Grid.Column="2" Classes="DungeonRunEntryDivider" Padding="10,10,7,4">
+          <!-- Column 2: Loot Chests & Combat Events (moves to Row 1 full-width on compact viewports) -->
+          <Border Name="DungeonRunLootSection"
+                  Classes="DungeonRunEntryDivider DungeonRunLootSection">
             <StackPanel>
               <Grid IsVisible="{Binding ShowLootGroups}">
                 <ItemsControl ItemsSource="{Binding DisplayedLootGroups}"
@@ -327,7 +333,7 @@
           </Border>
 
           <!-- Column 3: Selection, Party Size, Run Time, Floors & Checkpoints -->
-          <Border Grid.Column="3" Classes="DungeonRunEntryDivider" Padding="10">
+          <Border Grid.Row="0" Grid.Column="3" Classes="DungeonRunEntryDivider" Padding="10">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
               <CheckBox Grid.Row="0"
                         HorizontalAlignment="Right"
@@ -453,6 +459,54 @@
       <Setter Property="BorderBrush" Value="{DynamicResource SolidColorBrush.Border.2}" />
       <Setter Property="BorderThickness" Value="1,0,0,0" />
     </Style>
+    <Style Selector="Border.DungeonRunLootSection">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="1" />
+      <Setter Property="Padding" Value="10,10,7,4" />
+    </Style>
+    <Style Selector="Grid#DungeonRoot.Compact Border.DungeonRunLootSection">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="4" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="10,8,4,4" />
+    </Style>
+    <Style Selector="Border#DungeonOverviewCard">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="1" />
+    </Style>
+    <Style Selector="Border#DungeonRunEfficiencyCard">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="1" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="Grid#DungeonRoot.Compact Border#DungeonOverviewCard">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+    </Style>
+    <Style Selector="Grid#DungeonRoot.Compact Border#DungeonRunEfficiencyCard">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="ToggleButton.WpfFilterChip">
+      <Setter Property="Margin" Value="0,0,4,4" />
+    </Style>
+    <Style Selector="ProgressBar.DungeonEfficiencyBar">
+      <Setter Property="Height" Value="22" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="Background" Value="#232B33" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
     <Style Selector="Border.DungeonRunBadge">
       <Setter Property="Margin" Value="0,6,5,0" />
       <Setter Property="Padding" Value="6,2" />
@@ -516,108 +570,159 @@
       <RowDefinition Height="{Binding SplitterGridLength, Mode=TwoWay}" />
     </Grid.RowDefinitions>
 
-    <Grid Grid.Row="0" Margin="12,8,12,0" RowDefinitions="Auto,Auto,*">
-      <!-- Row 0: App.TopFilterCard (Dungeon toggle | Time range | Tier chips | Enchantment chips) -->
-      <Border Grid.Row="0" Classes="WpfTopFilterCard" Margin="0,0,0,8">
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <!-- Dungeon tracking toggle -->
-          <Border Classes="WpfFilterGroup">
+    <Grid Grid.Row="0" Margin="12,8,12,0" RowDefinitions="Auto,*">
+      <!-- Row 0: App.TopFilterCard (Dungeon toggle | Time range | Tier chips | Enchantment chips | Safe timer) -->
+      <Border Name="DungeonTopFilterCard" Grid.Row="0" Classes="WpfTopFilterCard" Margin="0,0,0,8">
+        <DockPanel LastChildFill="True">
+          <Border Name="DungeonTimerPanel"
+                  DockPanel.Dock="Right"
+                  BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
+                  BorderThickness="1,0,0,0"
+                  Padding="12,0,0,0"
+                  Margin="12,0,0,0"
+                  VerticalAlignment="Center"
+                  IsVisible="{Binding IsTimerVisible}">
             <StackPanel>
-              <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Dungeons}" />
-              <ToggleButton Name="DungeonTrackingToggle"
-                            Classes="WpfNeutralToggle"
-                            Width="180"
-                            Height="30"
-                            IsChecked="{Binding IsDungeonTrackingActive, Mode=OneWay}"
-                            Command="{Binding ToggleDungeonTrackingCommand}">
+              <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.DungeonTimer}" />
+              <Border Height="30"
+                      Padding="10,0"
+                      Background="{DynamicResource SolidColorBrush.Background.1}"
+                      BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
+                      BorderThickness="1"
+                      CornerRadius="3">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
-                             Text="&#xF205;"
-                             FontSize="15"
-                             Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}"
-                             VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Translations.TrackingIsActive}"
+                  <TextBlock Text="{Binding TimerText}"
+                             FontSize="12.5"
+                             FontWeight="SemiBold"
                              Foreground="{DynamicResource SolidColorBrush.Text.1}"
-                             FontSize="12"
-                             VerticalAlignment="Center" />
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding IsTimerRunning}" />
+                  <TextBlock Text="{Binding Translations.Safe}"
+                             FontSize="12.5"
+                             Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}"
+                             FontWeight="Bold"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding IsTimerSafe}" />
+                  <Button Width="20"
+                          Height="20"
+                          Padding="0"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          VerticalAlignment="Center"
+                          Command="{Binding ResetTimerCommand}"
+                          ToolTip.Tip="{Binding Translations.ResetDungeonTimer}">
+                    <TextBlock Text="&#xF2F1;"
+                               Foreground="#E8EEF5"
+                               FontFamily="{DynamicResource FontAwesomeSolid}"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                  </Button>
                 </StackPanel>
-              </ToggleButton>
+              </Border>
             </StackPanel>
           </Border>
 
-          <!-- Time range -->
-          <Border Classes="WpfFilterGroup">
-            <StackPanel>
-              <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.TimeRange}" />
-              <ComboBox Name="DungeonTimeSelector"
-                        Width="155"
-                        ItemsSource="{Binding TimeOptions}"
-                        SelectedItem="{Binding SelectedTime}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </StackPanel>
-          </Border>
+          <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Dungeon tracking toggle -->
+            <Border Classes="WpfFilterGroup">
+              <StackPanel>
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Dungeons}" />
+                <ToggleButton Name="DungeonTrackingToggle"
+                              Classes="WpfNeutralToggle"
+                              Width="180"
+                              Height="30"
+                              IsChecked="{Binding IsDungeonTrackingActive, Mode=OneWay}"
+                              Command="{Binding ToggleDungeonTrackingCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock FontFamily="{DynamicResource FontAwesomeSolid}"
+                               Text="&#xF205;"
+                               FontSize="15"
+                               Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Translations.TrackingIsActive}"
+                               Foreground="{DynamicResource SolidColorBrush.Text.1}"
+                               FontSize="12"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                </ToggleButton>
+              </StackPanel>
+            </Border>
 
-          <!-- Tier chips -->
-          <Border Classes="WpfFilterGroup">
-            <StackPanel>
-              <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Tier}" />
-              <ItemsControl Name="DungeonTierFilters" ItemsSource="{Binding TierFilters}">
+            <!-- Time range -->
+            <Border Classes="WpfFilterGroup">
+              <StackPanel>
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.TimeRange}" />
+                <ComboBox Name="DungeonTimeSelector"
+                          Width="155"
+                          ItemsSource="{Binding TimeOptions}"
+                          SelectedItem="{Binding SelectedTime}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </Border>
+
+            <!-- Tier chips -->
+            <Border Classes="WpfFilterGroup">
+              <StackPanel>
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Tier}" />
+                <ItemsControl Name="DungeonTierFilters" Margin="0,0,-4,-4" ItemsSource="{Binding TierFilters}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <ToggleButton Classes="WpfFilterChip"
+                                    Content="{Binding Name}"
+                                    IsChecked="{Binding IsSelected}"
+                                    ToolTip.Tip="{Binding ToolTip}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <!-- Enchantment chips -->
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Enchantment}" />
+              <ItemsControl Name="DungeonLevelFilters" Margin="0,0,-4,-4" ItemsSource="{Binding LevelFilters}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <ToggleButton Classes="WpfFilterChip"
-                                  Content="{Binding Name}"
+                                  Content="{Binding ToolTip}"
                                   IsChecked="{Binding IsSelected}"
                                   ToolTip.Tip="{Binding ToolTip}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-          </Border>
-
-          <!-- Enchantment chips -->
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Enchantment}" />
-            <ItemsControl Name="DungeonLevelFilters" ItemsSource="{Binding LevelFilters}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <ToggleButton Classes="WpfFilterChip"
-                                Content="{Binding ToolTip}"
-                                IsChecked="{Binding IsSelected}"
-                                ToolTip.Tip="{Binding ToolTip}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </WrapPanel>
+          </WrapPanel>
+        </DockPanel>
       </Border>
 
-      <!-- Row 1: Boxed Content Type Tabs -->
-      <ListBox Name="DungeonTypeSelector"
-               Grid.Row="1"
-               Classes="DungeonModeTabs"
-               ItemsSource="{Binding ModeOptions}"
-               SelectedItem="{Binding SelectedMode}">
-        <ListBox.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-        </ListBox.ItemsPanel>
-        <ListBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-
-      <!-- Row 2: Scrollable V10 Analytics Dashboard -->
-      <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <!-- Row 1: Scrollable Mode Tabs + V10 Analytics Dashboard -->
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <Grid>
-          <StackPanel Name="DungeonV10AnalyticsSection" Margin="0,6,0,10" Spacing="8">
+          <StackPanel Spacing="6">
+            <!-- Boxed Content Type Tabs -->
+            <ListBox Name="DungeonTypeSelector"
+                     Classes="DungeonModeTabs"
+                     ItemsSource="{Binding ModeOptions}"
+                     SelectedItem="{Binding SelectedMode}">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel Name="DungeonV10AnalyticsSection" Margin="0,0,0,10" Spacing="8">
             <!-- Row 1: 5 KPI Cards -->
             <UniformGrid Columns="5" ColumnSpacing="6">
               <Border Classes="DungeonKpiCard">
@@ -727,8 +832,8 @@
             </UniformGrid>
 
             <!-- Row 3: Dungeon Overview (3x2) | Run Efficiency -->
-            <Grid ColumnDefinitions="*,8,1.15*">
-              <Border Grid.Column="0" Classes="DungeonSectionCard">
+            <Grid Name="DungeonAnalyticsDetailGrid" ColumnDefinitions="*,8,1.15*" RowDefinitions="Auto,Auto">
+              <Border Name="DungeonOverviewCard" Classes="DungeonSectionCard">
                 <Grid RowDefinitions="40,*">
                   <TextBlock Grid.Row="0" Margin="12,0" Text="{Binding Translations.DungeonOverview}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                   <Border Grid.Row="1" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0,1,0,0" Padding="4">
@@ -813,7 +918,7 @@
                 </Grid>
               </Border>
 
-              <Border Grid.Column="2" Classes="DungeonSectionCard" Padding="12,10">
+              <Border Name="DungeonRunEfficiencyCard" Classes="DungeonSectionCard" Padding="12,10">
                 <StackPanel Spacing="6">
                   <TextBlock Text="{Binding Translations.RunEfficiency}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" FontSize="16" FontWeight="SemiBold" />
                   <Grid ColumnDefinitions="74,*,*,92" Margin="0,4,0,2">
@@ -824,15 +929,15 @@
                   <ItemsControl Name="DungeonEfficiencyList" ItemsSource="{Binding V10Analytics.EfficiencyEntries}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <Grid Height="30" Margin="0,1" ColumnDefinitions="74,*,*,92">
+                        <Grid Height="30" Margin="0,2" ColumnDefinitions="74,*,*,92">
                           <TextBlock Grid.Column="0" Text="{Binding TierEnchantment}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                          <Grid Grid.Column="1" Margin="3,4">
-                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding LootScore}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
-                            <TextBlock Text="{Binding AverageLootText}" Margin="7,0" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="11.5" VerticalAlignment="Center" />
+                          <Grid Grid.Column="1" Margin="4,4">
+                            <ProgressBar Classes="DungeonEfficiencyBar" Value="{Binding LootScore}" Foreground="#1E5D8A" />
+                            <TextBlock Text="{Binding AverageLootText}" Margin="8,0" Foreground="#F4F7FA" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                           </Grid>
-                          <Grid Grid.Column="2" Margin="3,4">
-                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding FameScore}" Foreground="{DynamicResource SolidColorBrush.Accent.Red.3}" Background="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="0" />
-                            <TextBlock Text="{Binding AverageFameText}" Margin="7,0" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="11.5" VerticalAlignment="Center" />
+                          <Grid Grid.Column="2" Margin="4,4">
+                            <ProgressBar Classes="DungeonEfficiencyBar" Value="{Binding FameScore}" Foreground="#8B2D36" />
+                            <TextBlock Text="{Binding AverageFameText}" Margin="8,0" Foreground="#F4F7FA" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                           </Grid>
                           <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="5">
                             <TextBlock FontFamily="{DynamicResource FontAwesomeRegular}" Text="&#xF017;" FontSize="12" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" VerticalAlignment="Center" />
@@ -885,31 +990,16 @@
               </StackPanel>
             </Border>
           </StackPanel>
+          </StackPanel>
 
-          <!-- Floating Dungeon Timer / Error Panel (only visible when timer/error active) -->
+          <!-- Floating Error Banner (only visible when an error is active) -->
           <StackPanel Name="DungeonStatusPanel"
                       Width="250"
                       HorizontalAlignment="Right"
                       VerticalAlignment="Top"
-                      Margin="0,6,6,0">
-            <Border Padding="8,6"
-                    Background="#DD181E24"
-                    BorderBrush="{DynamicResource SolidColorBrush.Background.4}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    IsVisible="{Binding IsTimerVisible}">
-              <StackPanel>
-                <TextBlock Text="{Binding Translations.DungeonTimer}" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.2}" FontWeight="Bold" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="{Binding TimerText}" IsVisible="{Binding IsTimerRunning}" />
-                  <TextBlock Text="{Binding Translations.Safe}" Foreground="{DynamicResource SolidColorBrush.Accent.Green.3}" FontWeight="Bold" IsVisible="{Binding IsTimerSafe}" />
-                  <Button Width="18" Height="18" Padding="0" Background="Transparent" BorderThickness="0" Command="{Binding ResetTimerCommand}" ToolTip.Tip="{Binding Translations.ResetDungeonTimer}">
-                    <TextBlock Text="&#xF2F1;" Foreground="#E8EEF5" FontFamily="{DynamicResource FontAwesomeSolid}" FontSize="12" />
-                  </Button>
-                </StackPanel>
-              </StackPanel>
-            </Border>
-            <Border Margin="0,5,0,0" Padding="7" Background="#402620" BorderBrush="#FC6163" BorderThickness="1" CornerRadius="4" IsVisible="{Binding HasError}">
+                      Margin="0,6,6,0"
+                      IsVisible="{Binding HasError}">
+            <Border Padding="7" Background="#402620" BorderBrush="#FC6163" BorderThickness="1" CornerRadius="4">
               <TextBlock Text="{Binding StatusMessage}" Foreground="#FCB4B5" TextWrapping="Wrap" />
             </Border>
           </StackPanel>

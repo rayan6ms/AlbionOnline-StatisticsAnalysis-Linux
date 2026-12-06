@@ -1,3 +1,4 @@
+using StatisticsAnalysisTool.ApplicationCore.Dungeons;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
 using StatisticsAnalysisTool.Network.Tracking;
 
@@ -7,9 +8,13 @@ public sealed class DungeonSessionService
 {
     private const int MaxRuns = 9_999;
     private const int MaxRichEvents = 8_192;
+    private const float MaxDungeonExitAssociationDistanceSquared = 25f;
     private readonly object _sync = new();
     private readonly List<DungeonRun> _runs = [];
     private readonly List<RandomDungeonExit> _randomDungeonExits = [];
+    private readonly List<RandomDungeonExit> _v10RandomDungeonExits = [];
+    private long? _selectedRandomDungeonExitObjectId;
+    private long? _lastDashboardDungeonEventSequence;
     private ItemCatalog _itemCatalog = ItemCatalog.Empty;
     private MobCatalog _mobCatalog = MobCatalog.Empty;
     private WorldCatalog _worldCatalog = WorldCatalog.Empty;
@@ -131,13 +136,22 @@ public sealed class DungeonSessionService
                 && latestDungeonSequence < priorDungeonSequence;
             if (captureChanged
                 || sequenceRestarted
-                || dungeonSequenceRestarted)
+                || dungeonSequenceRestarted
+                || (_lastDashboardDungeonEventSequence is { } priorDashboardSequence
+                    && snapshot.LatestDashboardDungeonEventSequence is { } latestDashboardSequence
+                    && latestDashboardSequence < priorDashboardSequence))
             {
                 Clear();
             }
 
             _captureStartedAt =
                 snapshot.CaptureStartedAt ?? _captureStartedAt;
+            if (snapshot.LatestDashboardDungeonEventSequence is
+                { } latestDashboardEvent and > 0)
+            {
+                ApplyDashboardDungeonSnapshot(snapshot, latestDashboardEvent);
+            }
+
             if (snapshot.LatestSessionEventSequence is { } latest)
             {
                 ApplySessionSnapshot(snapshot, latest);
@@ -233,6 +247,58 @@ public sealed class DungeonSessionService
         _lastDungeonEventSequence = latest;
     }
 
+    private void ApplyDashboardDungeonSnapshot(
+        TrackingPacketSnapshot snapshot,
+        long latest)
+    {
+        var retainedEvents = (snapshot.DashboardDungeonEvents ?? [])
+            .OrderBy(ev => ev.Sequence)
+            .ToArray();
+        var newEvents = _lastDashboardDungeonEventSequence is { } prior
+            ? retainedEvents.Where(ev => ev.Sequence > prior).ToArray()
+            : retainedEvents;
+        foreach (var ev in newEvents)
+        {
+            ApplyDashboardDungeonEvent(ev);
+        }
+
+        _lastDashboardDungeonEventSequence = latest;
+    }
+
+    private void ApplyDashboardDungeonEvent(TrackingDashboardDungeonEvent ev)
+    {
+        if (ev.Kind == TrackingDashboardDungeonEventKind.ExitDiscovered)
+        {
+            if (ev.ObjectId <= 0
+                || string.IsNullOrWhiteSpace(ev.Location?.Index)
+                || _v10RandomDungeonExits.Any(exit => exit.ObjectId == ev.ObjectId))
+            {
+                return;
+            }
+
+            var exit = new RandomDungeonExit(
+                ev.ObjectId,
+                ev.Location.Index,
+                ev.Position,
+                ev.UniqueName ?? string.Empty,
+                ev.DungeonType ?? string.Empty,
+                ev.Level,
+                ev.IsAlreadyEntered);
+            _v10RandomDungeonExits.Add(exit);
+            if (_v10RandomDungeonExits.Count > MaxRichEvents)
+            {
+                _v10RandomDungeonExits.RemoveAt(0);
+            }
+
+            return;
+        }
+
+        if (ev.Kind == TrackingDashboardDungeonEventKind.ExitSelected)
+        {
+            SelectRandomDungeonExit(ev.ObjectId);
+        }
+    }
+
     public DungeonSessionSnapshot Record(
         TrackingSessionEvent sessionEvent,
         DateTimeOffset? observedAt = null)
@@ -307,6 +373,8 @@ public sealed class DungeonSessionService
         {
             _runs.Clear();
             _randomDungeonExits.Clear();
+            _v10RandomDungeonExits.Clear();
+            _selectedRandomDungeonExitObjectId = null;
             _hasSessionSequenceGap = false;
             _hasDungeonEventSequenceGap = false;
             _historyReplayCutoff = null;
@@ -352,6 +420,8 @@ public sealed class DungeonSessionService
                 _currentMapGuid = null;
                 _lastMapGuid = null;
                 _randomDungeonExits.Clear();
+                _v10RandomDungeonExits.Clear();
+                _selectedRandomDungeonExitObjectId = null;
             }
 
             _historyReplayCutoff = GetLatestCompletedAt();
@@ -500,11 +570,19 @@ public sealed class DungeonSessionService
                 run.AddPointOfInterest(dungeonEvent);
                 return;
             case TrackingDungeonEventKind.PointOfInterestOpened:
-                if (dungeonEvent.OpenedByParty)
+                if (dungeonEvent.IsChestOpened && dungeonEvent.OpenedByParty)
                 {
                     run.OpenPointOfInterest(
                         dungeonEvent.ObjectId,
-                        dungeonEvent.ObservedAt);
+                        dungeonEvent.ObservedAt,
+                        ToTreasureRarity(dungeonEvent.ChestRarity));
+                }
+
+                if (dungeonEvent.LootFactor > 0)
+                {
+                    run.ApplyLootChestFactor(
+                        dungeonEvent.ObjectId,
+                        dungeonEvent.LootFactor);
                 }
                 return;
             case TrackingDungeonEventKind.LocalPlayerLootedItem:
@@ -531,6 +609,15 @@ public sealed class DungeonSessionService
         }
     }
 
+    private void SelectRandomDungeonExit(long objectId)
+    {
+        _selectedRandomDungeonExitObjectId =
+            _v10RandomDungeonExits.Any(exit => exit.ObjectId == objectId)
+            || _randomDungeonExits.Any(exit => exit.ObjectId == objectId)
+                ? objectId
+                : null;
+    }
+
     private void AddRandomDungeonExit(TrackingDungeonEvent dungeonEvent)
     {
         if (dungeonEvent.ObjectId <= 0
@@ -542,35 +629,44 @@ public sealed class DungeonSessionService
             return;
         }
 
-        _randomDungeonExits.Add(new RandomDungeonExit(
+        var exit = new RandomDungeonExit(
             dungeonEvent.ObjectId,
             dungeonEvent.Zone.MapIndex,
             dungeonEvent.SourceExitPosition,
+            dungeonEvent.UniqueName ?? string.Empty,
+            dungeonEvent.DungeonType ?? string.Empty,
             dungeonEvent.Level,
-            dungeonEvent.IsAlreadyEntered));
+            dungeonEvent.IsAlreadyEntered);
+        _randomDungeonExits.Add(exit);
         if (_randomDungeonExits.Count > MaxRichEvents)
         {
             _randomDungeonExits.RemoveAt(0);
         }
 
-        if (!dungeonEvent.IsAlreadyEntered
-            && dungeonEvent.Level is >= 0 and <= 4)
+        if (!IsCompatibleRandomDungeonExit(exit)
+            || _v10RandomDungeonExits.Any(v10 =>
+                v10.ObjectId == dungeonEvent.ObjectId))
         {
-            var enteredRun = _runs
-                .Where(run =>
-                    run.MapType == DungeonSessionMapType.RandomDungeon
-                    && !run.IsLevelLockedFromEntrance
-                    && run.MainMapIndex == dungeonEvent.Zone.MapIndex
-                    && run.SourceExitPosition
-                    == dungeonEvent.SourceExitPosition
-                    && run.EnteredAt >= dungeonEvent.ObservedAt)
-                .OrderBy(run => run.EnteredAt)
-                .FirstOrDefault();
-            if (enteredRun is not null)
-            {
-                enteredRun.Level = dungeonEvent.Level;
-                enteredRun.IsLevelLockedFromEntrance = true;
-            }
+            return;
+        }
+
+        var enteredRun = _runs
+            .Where(run =>
+                run.MapType == DungeonSessionMapType.RandomDungeon
+                && !run.IsLevelLockedFromEntrance
+                && run.MainMapIndex == dungeonEvent.Zone.MapIndex
+                && run.SourceExitPosition is not null
+                && exit.Position is not null
+                && GetDistanceSquared(
+                    run.SourceExitPosition,
+                    exit.Position) <= MaxDungeonExitAssociationDistanceSquared
+                && run.EnteredAt >= dungeonEvent.ObservedAt)
+            .OrderBy(run => run.EnteredAt)
+            .FirstOrDefault();
+        if (enteredRun is not null)
+        {
+            ApplyRandomDungeonEntrance(enteredRun, exit);
+            ReapplyMobs(enteredRun);
         }
     }
 
@@ -584,9 +680,13 @@ public sealed class DungeonSessionService
 
     private void ReapplyMobs(DungeonRun run)
     {
-        run.Tier = run.MapType == DungeonSessionMapType.Mists
-            ? _mistsCatalog.GetTier(run.WorldMapDataType)
-            : 0;
+        if (!run.IsTierLockedFromEntrance)
+        {
+            run.Tier = run.MapType == DungeonSessionMapType.Mists
+                ? _mistsCatalog.GetTier(run.WorldMapDataType)
+                : 0;
+        }
+
         if (!run.IsLevelLockedFromEntrance)
         {
             run.Level = -1;
@@ -596,16 +696,20 @@ public sealed class DungeonSessionService
         {
             if (run.MapType == DungeonSessionMapType.RandomDungeon)
             {
-                var tier = _mobCatalog.GetRandomDungeonTierByInGameIndex(
-                    dungeonEvent.MobIndex);
-                if (tier > 0 && (run.Tier == 0 || run.Tier > tier))
+                if (!run.IsTierLockedFromEntrance)
                 {
-                    run.Tier = tier;
+                    var tier = _mobCatalog.GetRandomDungeonTierByInGameIndex(
+                        dungeonEvent.MobIndex);
+                    if (tier > 0 && (run.Tier == 0 || run.Tier > tier))
+                    {
+                        run.Tier = tier;
+                    }
                 }
 
                 var level = _mobCatalog.GetRandomDungeonLevelByInGameIndex(
                     dungeonEvent.MobIndex,
-                    dungeonEvent.HitPointsMax);
+                    dungeonEvent.HitPointsMax,
+                    run.MobHitPointsFactor);
                 if (!run.IsLevelLockedFromEntrance
                     && level is >= 0 and <= 4
                     && level > run.Level)
@@ -616,12 +720,21 @@ public sealed class DungeonSessionService
                 continue;
             }
 
-            var mobTier =
-                _mobCatalog.GetTierByInGameIndex(dungeonEvent.MobIndex);
-            if (mobTier > run.Tier)
+            if (!run.IsTierLockedFromEntrance)
             {
-                run.Tier = mobTier;
+                var mobTier =
+                    _mobCatalog.GetTierByInGameIndex(dungeonEvent.MobIndex);
+                if (mobTier > run.Tier)
+                {
+                    run.Tier = mobTier;
+                }
             }
+        }
+
+        if (!run.IsLevelLockedFromEntrance
+            && run.LootFactorLevel is >= 0 and <= 4)
+        {
+            run.Level = run.LootFactorLevel;
         }
     }
 
@@ -729,6 +842,8 @@ public sealed class DungeonSessionService
         else if (mapGuid is null && lastRun is not null)
         {
             _randomDungeonExits.Clear();
+            _v10RandomDungeonExits.Clear();
+            _selectedRandomDungeonExitObjectId = null;
             lastRun.EndInterval(observedAt);
             lastRun.Status = DungeonSessionRunStatus.Done;
         }
@@ -745,26 +860,169 @@ public sealed class DungeonSessionService
         TrackingZoneIdentity zone)
     {
         if (run.MapType != DungeonSessionMapType.RandomDungeon
-            || string.IsNullOrWhiteSpace(zone.SourceClusterIndex)
-            || zone.SourceExitPosition is null)
+            || string.IsNullOrWhiteSpace(zone.SourceClusterIndex))
         {
             return;
         }
 
-        var entrance = _randomDungeonExits.FirstOrDefault(exit =>
-            exit.SourceClusterIndex == zone.SourceClusterIndex
-            && exit.Position == zone.SourceExitPosition);
-        if (entrance is not
+        var entrance = FindDiscoveredRandomDungeonExit(
+            zone.SourceClusterIndex,
+            zone.SourceExitPosition);
+        _selectedRandomDungeonExitObjectId = null;
+        if (entrance is null)
+        {
+            return;
+        }
+
+        ApplyRandomDungeonEntrance(run, entrance);
+    }
+
+    private RandomDungeonExit? FindDiscoveredRandomDungeonExit(
+        string sourceClusterIndex,
+        TrackingWorldPosition? sourcePosition)
+    {
+        var v10Match = FindDiscoveredRandomDungeonExitIn(
+            _v10RandomDungeonExits,
+            sourceClusterIndex,
+            sourcePosition);
+        if (v10Match is not null)
+        {
+            return v10Match;
+        }
+
+        return FindDiscoveredRandomDungeonExitIn(
+            _randomDungeonExits,
+            sourceClusterIndex,
+            sourcePosition);
+    }
+
+    private RandomDungeonExit? FindDiscoveredRandomDungeonExitIn(
+        List<RandomDungeonExit> exits,
+        string sourceClusterIndex,
+        TrackingWorldPosition? sourcePosition)
+    {
+        if (_selectedRandomDungeonExitObjectId is { } selectedId)
+        {
+            var selected = exits.FirstOrDefault(exit =>
+                exit.ObjectId == selectedId
+                && exit.SourceClusterIndex == sourceClusterIndex
+                && IsCompatibleRandomDungeonExit(exit));
+            if (selected is not null)
             {
-                IsAlreadyEntered: false,
-                Level: >= 0 and <= 4
-            })
-        {
-            return;
+                return selected;
+            }
         }
 
-        run.Level = entrance.Level;
-        run.IsLevelLockedFromEntrance = true;
+        if (sourcePosition is null)
+        {
+            return null;
+        }
+
+        RandomDungeonExit? closest = null;
+        var closestDistanceSquared = MaxDungeonExitAssociationDistanceSquared;
+        foreach (var exit in exits)
+        {
+            if (exit.SourceClusterIndex != sourceClusterIndex
+                || exit.Position is null
+                || !IsCompatibleRandomDungeonExit(exit))
+            {
+                continue;
+            }
+
+            var distanceSquared = GetDistanceSquared(
+                sourcePosition,
+                exit.Position);
+            if (distanceSquared > closestDistanceSquared)
+            {
+                continue;
+            }
+
+            closest = exit;
+            closestDistanceSquared = distanceSquared;
+        }
+
+        return closest;
+    }
+
+    private static bool IsCompatibleRandomDungeonExit(RandomDungeonExit exit)
+    {
+        if (exit.UniqueName.StartsWith("MISTS_", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return CurrentDungeonRules.ResolveDragonAreaPortalSize(exit.UniqueName)
+               == CurrentDungeonDragonAreaPortalSize.Unknown
+               && CurrentDungeonRules.ResolveDragonAreaPortalSize(exit.DungeonType)
+               == CurrentDungeonDragonAreaPortalSize.Unknown;
+    }
+
+    private static float GetDistanceSquared(
+        TrackingWorldPosition first,
+        TrackingWorldPosition second)
+    {
+        var dx = first.X - second.X;
+        var dy = first.Y - second.Y;
+        return dx * dx + dy * dy;
+    }
+
+    private static void ApplyRandomDungeonEntrance(
+        DungeonRun run,
+        RandomDungeonExit entrance)
+    {
+        run.MobHitPointsFactor =
+            CurrentDungeonRules.GetDungeonMobHitPointsFactor(
+                entrance.DungeonType);
+        run.ZoneLootFactor =
+            CurrentDungeonRules.GetDungeonZoneLootFactor(
+                entrance.DungeonType);
+
+        var exitTier = CurrentDungeonRules.GetDungeonTierFromExit(
+            entrance.UniqueName);
+        if (exitTier != CurrentDungeonTier.Unknown)
+        {
+            run.Tier = (int)exitTier;
+            run.IsTierLockedFromEntrance = true;
+        }
+
+        var exitMode = CurrentDungeonRules.GetRandomDungeonModeFromExit(
+            entrance.UniqueName);
+        if (exitMode != CurrentDungeonMode.Unknown)
+        {
+            run.Mode = exitMode switch
+            {
+                CurrentDungeonMode.Solo => DungeonSessionMode.Solo,
+                CurrentDungeonMode.Standard => DungeonSessionMode.Standard,
+                CurrentDungeonMode.Avalon => DungeonSessionMode.Avalon,
+                _ => run.Mode
+            };
+        }
+
+        var exitFaction = DungeonSessionClassifier.GetFaction(
+            entrance.UniqueName);
+        if (exitFaction != DungeonSessionFaction.Unknown)
+        {
+            run.Faction = exitFaction;
+        }
+
+        if (!entrance.IsAlreadyEntered
+            && entrance.Level is >= 0 and <= 4)
+        {
+            run.Level = entrance.Level;
+            run.IsLevelLockedFromEntrance = true;
+        }
+    }
+
+    private static DungeonSessionTreasureRarity ToTreasureRarity(int rarity)
+    {
+        return rarity switch
+        {
+            1 => DungeonSessionTreasureRarity.Common,
+            2 => DungeonSessionTreasureRarity.Uncommon,
+            3 => DungeonSessionTreasureRarity.Rare,
+            4 => DungeonSessionTreasureRarity.Legendary,
+            _ => DungeonSessionTreasureRarity.Unknown
+        };
     }
 
     private void ReapplyClusterType(DungeonRun run)
@@ -807,7 +1065,10 @@ public sealed class DungeonSessionService
         _lastMapGuid = null;
         _lastSessionEventSequence = null;
         _lastDungeonEventSequence = null;
+        _lastDashboardDungeonEventSequence = null;
         _randomDungeonExits.Clear();
+        _v10RandomDungeonExits.Clear();
+        _selectedRandomDungeonExitObjectId = null;
         _hasSessionSequenceGap = false;
         _hasDungeonEventSequenceGap = false;
     }
@@ -956,6 +1217,10 @@ public sealed class DungeonSessionService
         public int Tier { get; set; }
         public int Level { get; set; } = -1;
         public bool IsLevelLockedFromEntrance { get; set; }
+        public bool IsTierLockedFromEntrance { get; set; }
+        public double MobHitPointsFactor { get; set; } = 1d;
+        public double ZoneLootFactor { get; set; }
+        public int LootFactorLevel { get; private set; } = -1;
         public DungeonSessionFaction Faction { get; set; }
         public DungeonSessionClusterType ClusterType { get; set; }
         public DungeonSessionMistsRarity MistsRarity { get; }
@@ -988,12 +1253,16 @@ public sealed class DungeonSessionService
             }
 
             var uniqueName = dungeonEvent.UniqueName;
+            var networkRarity = ToTreasureRarity(dungeonEvent.ChestRarity);
+            var rarity = networkRarity != DungeonSessionTreasureRarity.Unknown
+                ? networkRarity
+                : DungeonSessionClassifier.GetChestRarity(uniqueName);
             _events.Add(new DungeonSessionPointOfInterest(
                 dungeonEvent.ObjectId,
                 uniqueName,
                 DungeonSessionClassifier.GetPointOfInterestType(
                     uniqueName),
-                DungeonSessionClassifier.GetChestRarity(uniqueName),
+                rarity,
                 DungeonSessionClassifier.GetShrineType(uniqueName),
                 DungeonSessionClassifier.GetShrineBuff(uniqueName),
                 DungeonSessionClassifier.IsBossChest(uniqueName),
@@ -1015,7 +1284,9 @@ public sealed class DungeonSessionService
 
         public void OpenPointOfInterest(
             long objectId,
-            DateTimeOffset openedAt)
+            DateTimeOffset openedAt,
+            DungeonSessionTreasureRarity networkRarity =
+                DungeonSessionTreasureRarity.Unknown)
         {
             var index = _events.FindIndex(point =>
                 point.ObjectId == objectId);
@@ -1024,11 +1295,59 @@ public sealed class DungeonSessionService
                 return;
             }
 
+            var resolvedRarity =
+                networkRarity != DungeonSessionTreasureRarity.Unknown
+                    ? networkRarity
+                    : _events[index].Rarity;
             _events[index] = _events[index] with
             {
+                Rarity = resolvedRarity,
                 Status = DungeonSessionPointOfInterestStatus.Open,
                 OpenedAt = openedAt
             };
+        }
+
+        public void ApplyLootChestFactor(
+            long objectId,
+            double combinedLootFactor)
+        {
+            if (MapType != DungeonSessionMapType.RandomDungeon
+                || IsLevelLockedFromEntrance
+                || combinedLootFactor <= 0d
+                || ZoneLootFactor <= 0d)
+            {
+                return;
+            }
+
+            var chest = _events.FirstOrDefault(point =>
+                point.ObjectId == objectId);
+            if (chest is null)
+            {
+                return;
+            }
+
+            var v10Mode = Mode switch
+            {
+                DungeonSessionMode.Solo => CurrentDungeonMode.Solo,
+                DungeonSessionMode.Standard => CurrentDungeonMode.Standard,
+                DungeonSessionMode.Avalon => CurrentDungeonMode.Avalon,
+                _ => CurrentDungeonMode.Unknown
+            };
+            if (!CurrentDungeonRules.IsRandomDungeonLootChest(
+                    chest.UniqueName,
+                    v10Mode))
+            {
+                return;
+            }
+
+            var level = CurrentDungeonRules.GetDungeonLevelFromLootFactor(
+                combinedLootFactor,
+                ZoneLootFactor);
+            if (level is >= 0 and <= 4)
+            {
+                LootFactorLevel = level;
+                Level = level;
+            }
         }
 
         public void AddLoot(
@@ -1138,13 +1457,26 @@ public sealed class DungeonSessionService
                 return;
             }
 
+            var sourceChest = dungeonEvent.ContainerObjectId > 0
+                ? _events.FirstOrDefault(point =>
+                    point.ObjectId == dungeonEvent.ContainerObjectId
+                    && point.Type is DungeonSessionPointOfInterestType.Chest
+                        or DungeonSessionPointOfInterestType.BookChest)
+                : null;
             _loot.Add(new DungeonSessionLootItem(
                 dungeonEvent.ObjectId,
                 dungeonEvent.ItemIndex,
                 item.UniqueName,
                 dungeonEvent.Quantity,
                 dungeonEvent.ItemDiscoveredAt!.Value,
-                dungeonEvent.EstimatedMarketValueInternal));
+                dungeonEvent.EstimatedMarketValueInternal)
+            {
+                SourceObjectId = sourceChest?.ObjectId ?? 0,
+                SourceName = sourceChest?.UniqueName ?? string.Empty,
+                SourceType = sourceChest is not null
+                    ? DungeonSessionLootSourceType.Chest
+                    : DungeonSessionLootSourceType.Unknown
+            });
         }
 
         public void Add(
@@ -1256,7 +1588,9 @@ public sealed class DungeonSessionService
     private sealed record RandomDungeonExit(
         long ObjectId,
         string SourceClusterIndex,
-        TrackingWorldPosition Position,
+        TrackingWorldPosition? Position,
+        string UniqueName,
+        string DungeonType,
         int Level,
         bool IsAlreadyEntered);
 }

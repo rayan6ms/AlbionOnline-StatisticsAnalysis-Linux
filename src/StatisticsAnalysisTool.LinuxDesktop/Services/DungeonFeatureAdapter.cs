@@ -42,7 +42,7 @@ internal sealed class DungeonFeatureAdapter
         _savePresentationSettings;
     private DungeonHistoryStore _store;
     private DungeonFeatureFilter _filter = DungeonFeatureFilter.Default;
-    private Guid? _lastTimerMapGuid;
+    private (DateTimeOffset EnteredAt, Guid FirstMapGuid)? _activeTimerRunKey;
 
     public DungeonFeatureAdapter(
         DungeonHistoryStore store,
@@ -238,7 +238,7 @@ internal sealed class DungeonFeatureAdapter
         var loaded = _store.Load();
         LoadStatus = loaded.Status;
         _selectedRuns.Clear();
-        _lastTimerMapGuid = null;
+        _activeTimerRunKey = null;
         var session = _session.Reset(now);
         session = _session.RestoreCompletedRuns(loaded.Runs, now);
         UpdateTimerVisibility(session, now);
@@ -265,24 +265,27 @@ internal sealed class DungeonFeatureAdapter
         DungeonSessionSnapshot session,
         DateTimeOffset now)
     {
-        var isRandomDungeon = session.ActiveRun?.MapType
+        var activeRun = session.ActiveRun;
+        var isRandomDungeon = activeRun?.MapType
                               == DungeonSessionMapType.RandomDungeon
-                              && session.CurrentMapGuid is not null;
+                              && session.CurrentMapGuid is not null
+                              && activeRun.MapGuids.Count > 0;
         if (!isRandomDungeon)
         {
             _closeTimer.SetVisible(false, now);
-            _lastTimerMapGuid = null;
+            _activeTimerRunKey = null;
             return;
         }
 
-        var mapChanged =
-            session.CurrentMapGuid != _lastTimerMapGuid;
-        var timer = _closeTimer.SetVisible(true, now);
-        if (mapChanged && !timer.IsRunning)
+        var runKey = (activeRun!.EnteredAt, activeRun.MapGuids[0]);
+        var isDifferentRun = _activeTimerRunKey is { } previousRunKey
+                             && previousRunKey != runKey;
+        _closeTimer.SetVisible(true, now);
+        if (isDifferentRun)
         {
             _closeTimer.Reset(now);
         }
 
-        _lastTimerMapGuid = session.CurrentMapGuid;
+        _activeTimerRunKey = runKey;
     }
 }

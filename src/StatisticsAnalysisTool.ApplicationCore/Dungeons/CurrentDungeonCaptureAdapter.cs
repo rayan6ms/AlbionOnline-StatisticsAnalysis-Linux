@@ -30,8 +30,8 @@ public sealed class CurrentDungeonCaptureAdapter
 {
     private readonly CurrentDungeonSessionHost _host;
     private readonly Func<TrackingDashboardDungeonEvent, CurrentDungeonCaptureZoneResolution?> _resolveCluster;
-    private readonly MobCatalog _mobCatalog;
-    private readonly MistsCatalog? _mistsCatalog;
+    private MobCatalog _mobCatalog;
+    private MistsCatalog? _mistsCatalog;
     private readonly Func<int> _getPartySize;
     private readonly Func<bool> _isTrackingAllowedByMainCharacter;
     private readonly Func<int, string> _resolveUniqueItemName;
@@ -65,6 +65,12 @@ public sealed class CurrentDungeonCaptureAdapter
     public long LastDungeonSequence => _lastDungeonSequence;
     public long LastSessionSequence => _lastSessionSequence;
     public bool HasSequenceGap => _hasSequenceGap;
+
+    public void SetCatalogs(MobCatalog? mobCatalog, MistsCatalog? mistsCatalog)
+    {
+        _mobCatalog = mobCatalog ?? MobCatalog.Empty;
+        _mistsCatalog = mistsCatalog;
+    }
 
     public void Reset()
     {
@@ -297,6 +303,7 @@ public sealed class CurrentDungeonCaptureAdapter
                 if (ev.IsLootChest)
                 {
                     _host.RegisterDungeonChest(ev.ObjectId, ev.UniqueName, CurrentDungeonTreasureRarity.Unknown);
+                    _host.SetLootSource(ev.ObjectId, ev.UniqueName, CurrentDungeonLootSourceType.Chest);
                 }
                 else
                 {
@@ -315,13 +322,35 @@ public sealed class CurrentDungeonCaptureAdapter
                 _host.ApplyMobObserved(ev.MobIndex, ev.HitPointsMax, _currentClusterGuid, _mobCatalog);
                 break;
 
+            case TrackingDungeonEventKind.PointOfInterestDiscovered:
+                if (ev.ObjectId is > 0 and <= int.MaxValue
+                    && !string.IsNullOrWhiteSpace(ev.UniqueName))
+                {
+                    var eventType = CurrentDungeonRules.GetDungeonEventType(ev.UniqueName);
+                    if (eventType is CurrentDungeonEventType.Chest or CurrentDungeonEventType.BookChest)
+                    {
+                        var networkRarity = MapTreasureRarity(ev.ChestRarity);
+                        _host.RegisterDungeonChest((int)ev.ObjectId, ev.UniqueName, networkRarity);
+                        _host.SetLootSource(ev.ObjectId, ev.UniqueName, CurrentDungeonLootSourceType.Chest);
+                    }
+                    else
+                    {
+                        _host.RegisterDungeonEvent((int)ev.ObjectId, ev.UniqueName);
+                    }
+                }
+                break;
+
             case TrackingDungeonEventKind.PointOfInterestOpened:
                 _host.UpdateDungeonChest(
                     (int)ev.ObjectId,
                     ev.OpenedByParty,
-                    isOpened: true,
-                    CurrentDungeonTreasureRarity.Unknown,
+                    isOpened: ev.IsChestOpened,
+                    MapTreasureRarity(ev.ChestRarity),
                     ev.ObservedAt.UtcDateTime);
+                if (ev.LootFactor > 0d)
+                {
+                    _host.ApplyLootChestFactor((int)ev.ObjectId, ev.LootFactor);
+                }
                 break;
 
             case TrackingDungeonEventKind.LocalPlayerLootedItem:
@@ -371,6 +400,15 @@ public sealed class CurrentDungeonCaptureAdapter
                 break;
         }
     }
+
+    private static CurrentDungeonTreasureRarity MapTreasureRarity(int rarity) => rarity switch
+    {
+        1 => CurrentDungeonTreasureRarity.Common,
+        2 => CurrentDungeonTreasureRarity.Uncommon,
+        3 => CurrentDungeonTreasureRarity.Rare,
+        4 => CurrentDungeonTreasureRarity.Legendary,
+        _ => CurrentDungeonTreasureRarity.Unknown
+    };
 
     private static CurrentDungeonValueType? MapValueKind(TrackingSessionValueKind kind) => kind switch
     {

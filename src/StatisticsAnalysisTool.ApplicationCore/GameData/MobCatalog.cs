@@ -22,6 +22,11 @@ public sealed class MobCatalog
     private const double LevelTwoUpperHpPercent = 125;
     private const double LevelThreeUpperHpPercent = 146;
     private const double LevelFourUpperHpPercent = 220;
+    private const double RandomDungeonLevelZeroUpperHpFactor = 1.08;
+    private const double RandomDungeonLevelOneUpperHpFactor = 1.26;
+    private const double RandomDungeonLevelTwoUpperHpFactor = 1.47;
+    private const double RandomDungeonLevelThreeUpperHpFactor = 1.71;
+    private const double RandomDungeonLevelFourUpperHpFactor = 2.0;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true
@@ -104,7 +109,7 @@ public sealed class MobCatalog
     {
         var mob = GetByInGameIndexOrDefault(index);
         return IsReliableRandomDungeonTierMob(mob)
-            ? mob!.Tier - 1
+            ? mob!.Tier
             : -1;
     }
 
@@ -119,12 +124,29 @@ public sealed class MobCatalog
 
     public int GetRandomDungeonLevelByInGameIndex(
         int index,
-        double inGameHitPointsMax)
+        double inGameHitPointsMax,
+        double zoneHitPointsFactor = 1d)
     {
         var mob = GetByInGameIndexOrDefault(index);
-        return IsReliableRandomDungeonTierMob(mob)
-            ? GetLevel(mob, inGameHitPointsMax)
-            : -1;
+        if (!IsReliableRandomDungeonTierMob(mob)
+            || mob!.HitPointsMax <= 0d
+            || inGameHitPointsMax <= 0d
+            || zoneHitPointsFactor <= 0d)
+        {
+            return -1;
+        }
+
+        var dungeonHitPointsFactor =
+            inGameHitPointsMax / zoneHitPointsFactor / mob.HitPointsMax;
+        return dungeonHitPointsFactor switch
+        {
+            < RandomDungeonLevelZeroUpperHpFactor => 0,
+            < RandomDungeonLevelOneUpperHpFactor => 1,
+            < RandomDungeonLevelTwoUpperHpFactor => 2,
+            < RandomDungeonLevelThreeUpperHpFactor => 3,
+            <= RandomDungeonLevelFourUpperHpFactor => 4,
+            _ => -1
+        };
     }
 
     public string ResolveLocalizedName(

@@ -34,8 +34,12 @@ public sealed record TrackingDungeonEvent(
     public int MobIndex { get; init; }
     public double HitPointsMax { get; init; }
     public string UniqueName { get; init; } = string.Empty;
+    public string DungeonType { get; init; } = string.Empty;
     public IReadOnlyList<Guid> AllowedToOpen { get; init; } = [];
     public bool OpenedByParty { get; init; }
+    public bool IsChestOpened { get; init; } = true;
+    public double LootFactor { get; init; }
+    public int ChestRarity { get; init; }
     public TrackingWorldPosition SourceExitPosition { get; init; }
     public int Level { get; init; } = -1;
     public bool IsAlreadyEntered { get; init; }
@@ -361,6 +365,10 @@ internal sealed class TrackingDungeonEventAccumulator
         {
             ObjectId = objectId,
             SourceExitPosition = position,
+            UniqueName = Get(parameters, 3)?.ToString()?.Trim()
+                         ?? string.Empty,
+            DungeonType = Get(parameters, 4)?.ToString()?.Trim()
+                          ?? string.Empty,
             Level = TrackingPacketValueConverter.ToInt(Get(parameters, 8)),
             IsAlreadyEntered =
                 TrackingPacketValueConverter.ToBool(Get(parameters, 10))
@@ -403,11 +411,33 @@ internal sealed class TrackingDungeonEventAccumulator
             TrackingPacketValueConverter.ToLong(Get(parameters, 0));
         var uniqueName =
             Get(parameters, uniqueNameKey)?.ToString()?.Trim();
+        if (uniqueNameKey == 3
+            && !string.IsNullOrWhiteSpace(uniqueName)
+            && uniqueName.StartsWith("HD_DEMON_", StringComparison.Ordinal))
+        {
+            var uniqueNameWithLocation =
+                Get(parameters, 4)?.ToString()?.Trim();
+            if (!string.IsNullOrWhiteSpace(uniqueNameWithLocation))
+            {
+                uniqueName = uniqueNameWithLocation;
+            }
+        }
+
         if (objectId <= 0
             || string.IsNullOrWhiteSpace(uniqueName)
             || _currentZone is null)
         {
             return null;
+        }
+
+        var chestRarity = uniqueNameKey == 3
+            ? ParseChestRarity(parameters, 21)
+            : 0;
+        if (chestRarity == 0
+            && uniqueNameKey == 3
+            && uniqueName.StartsWith("STATIC_", StringComparison.Ordinal))
+        {
+            chestRarity = ParseChestRarity(parameters, 23);
         }
 
         return Create(
@@ -416,7 +446,8 @@ internal sealed class TrackingDungeonEventAccumulator
             afterSessionEventSequence) with
         {
             ObjectId = objectId,
-            UniqueName = uniqueName
+            UniqueName = uniqueName,
+            ChestRarity = chestRarity
         };
     }
 
@@ -429,8 +460,14 @@ internal sealed class TrackingDungeonEventAccumulator
             TrackingPacketValueConverter.ToLong(Get(parameters, 0));
         var allowedToOpen =
             TrackingPacketValueConverter.ToGuids(Get(parameters, 3));
+        var lootFactor =
+            TrackingPacketValueConverter.ToDouble(Get(parameters, 10));
+        var isOpened = parameters.TryGetValue(1, out var stateValue)
+            ? TrackingPacketValueConverter.ToInt(stateValue) == 7
+            : allowedToOpen.Count > 0;
+        var chestRarity = ParseChestRarity(parameters, 13);
         if (objectId <= 0
-            || allowedToOpen.Count == 0
+            || (allowedToOpen.Count == 0 && lootFactor <= 0)
             || _currentZone is null)
         {
             return null;
@@ -443,7 +480,31 @@ internal sealed class TrackingDungeonEventAccumulator
         {
             ObjectId = objectId,
             AllowedToOpen = allowedToOpen,
-            OpenedByParty = _isAnyPartyMember(allowedToOpen)
+            OpenedByParty = _isAnyPartyMember(allowedToOpen),
+            IsChestOpened = isOpened,
+            LootFactor = lootFactor,
+            ChestRarity = chestRarity
+        };
+    }
+
+    private static int ParseChestRarity(
+        Dictionary<byte, object> parameters,
+        byte key)
+    {
+        if (!parameters.TryGetValue(key, out var raw)
+            || raw is null
+            || !int.TryParse(raw.ToString(), out var rarity))
+        {
+            return 0;
+        }
+
+        return rarity switch
+        {
+            0 => 1,
+            1 => 2,
+            2 => 3,
+            3 => 4,
+            _ => 0
         };
     }
 

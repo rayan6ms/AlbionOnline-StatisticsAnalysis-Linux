@@ -20,10 +20,12 @@ public sealed class MobCatalogTests
         catalog.GetByInGameIndexOrDefault(16)!.UniqueName
             .Should().Be("T6_MOB_RD_MORGANA_SOLDIER");
         catalog.GetTierByInGameIndex(16).Should().Be(6);
-        catalog.GetRandomDungeonTierByInGameIndex(16).Should().Be(5);
+        catalog.GetRandomDungeonTierByInGameIndex(16).Should().Be(6);
         catalog.GetRandomDungeonTierByInGameIndex(18).Should().Be(-1);
-        catalog.GetRandomDungeonLevelByInGameIndex(16, 1328 * 1.21)
+        catalog.GetRandomDungeonLevelByInGameIndex(16, 1328 * 1.35)
             .Should().Be(2);
+        catalog.GetRandomDungeonLevelByInGameIndex(16, 1328 * 1.2 * 1.15, zoneHitPointsFactor: 1.2)
+            .Should().Be(1);
         catalog.GetLevelByInGameIndex(16, 1328 * 1.41)
             .Should().Be(3);
         catalog.GetByHitPointsMaxOrDefault(923)!.UniqueName

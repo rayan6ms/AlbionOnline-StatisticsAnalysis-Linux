@@ -1241,35 +1241,75 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
                     expandedChanged));
         }
 
+        var legacyLootedChestIds = legacyLootItems
+            .Where(item => item.Loot.SourceType == DungeonSessionLootSourceType.Chest
+                && item.Loot.SourceObjectId > 0)
+            .Select(item => item.Loot.SourceObjectId)
+            .ToHashSet();
         var legacyChestEvents = run.Events
             .Where(point => point.Type is DungeonSessionPointOfInterestType.Chest
                 or DungeonSessionPointOfInterestType.BookChest)
             .Where(point => !hideClosedChests
-                || point.Status == DungeonSessionPointOfInterestStatus.Open)
+                || point.Status == DungeonSessionPointOfInterestStatus.Open
+                || legacyLootedChestIds.Contains(point.ObjectId))
             .ToArray();
-        var legacyChestGroups = legacyChestEvents
-            .Select(chest =>
-            {
-                var isOpened = chest.Status == DungeonSessionPointOfInterestStatus.Open;
-                return new DungeonLootGroupViewModel(
-                    chest.ObjectId,
-                    isOpened ? chest.Rarity : DungeonSessionTreasureRarity.Unknown,
-                    chest.Type,
-                    chest.IsBossChest,
-                    [],
-                    translations,
-                    expandedLootGroups?.Contains((false, chest.ObjectId)) == true,
-                    isOtherLoot: false,
-                    isOpened: isOpened,
-                    expandedChanged: expandedChanged);
-            })
+        var legacyChestGroups = new List<DungeonLootGroupViewModel>(legacyChestEvents.Length);
+        var legacyKnownChestIds = new HashSet<long>();
+        foreach (var chest in legacyChestEvents)
+        {
+            legacyKnownChestIds.Add(chest.ObjectId);
+            var chestItems = legacyLootItems
+                .Where(item => item.Loot.SourceObjectId == chest.ObjectId
+                    && (item.Loot.SourceType == DungeonSessionLootSourceType.Chest
+                        || item.Loot.SourceObjectId > 0))
+                .ToArray();
+            var isOpened = chest.Status == DungeonSessionPointOfInterestStatus.Open
+                || chestItems.Length > 0;
+            legacyChestGroups.Add(new DungeonLootGroupViewModel(
+                chest.ObjectId,
+                isOpened ? chest.Rarity : DungeonSessionTreasureRarity.Unknown,
+                chest.Type,
+                chest.IsBossChest,
+                chestItems,
+                translations,
+                expandedLootGroups?.Contains((false, chest.ObjectId)) == true,
+                isOtherLoot: false,
+                isOpened: isOpened,
+                expandedChanged: expandedChanged));
+        }
+
+        foreach (var unmappedGroup in legacyLootItems
+            .Where(item => item.Loot.SourceType == DungeonSessionLootSourceType.Chest
+                && item.Loot.SourceObjectId > 0
+                && !legacyKnownChestIds.Contains(item.Loot.SourceObjectId))
+            .GroupBy(item => item.Loot.SourceObjectId))
+        {
+            legacyKnownChestIds.Add(unmappedGroup.Key);
+            var items = unmappedGroup.ToArray();
+            legacyChestGroups.Add(new DungeonLootGroupViewModel(
+                unmappedGroup.Key,
+                DungeonSessionTreasureRarity.Unknown,
+                DungeonSessionPointOfInterestType.Chest,
+                false,
+                items,
+                translations,
+                expandedLootGroups?.Contains((false, unmappedGroup.Key)) == true,
+                isOtherLoot: false,
+                isOpened: true,
+                expandedChanged: expandedChanged));
+        }
+
+        var legacyOtherItems = legacyLootItems
+            .Where(item => !(item.Loot.SourceObjectId > 0
+                && (item.Loot.SourceType == DungeonSessionLootSourceType.Chest
+                    || legacyKnownChestIds.Contains(item.Loot.SourceObjectId))))
             .ToArray();
         var legacyOtherExpanded = expandOtherByDefault
             || expandedLootGroups?.Contains((true, 0)) == true;
         return (
             legacyChestGroups,
             DungeonLootGroupViewModel.CreateOtherLoot(
-                legacyLootItems,
+                legacyOtherItems,
                 translations,
                 legacyOtherExpanded,
                 expandedChanged));
@@ -1449,7 +1489,7 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
         return mode switch
         {
             DungeonSessionMode.Solo => translations.Solo,
-            DungeonSessionMode.Standard => translations.Standard,
+            DungeonSessionMode.Standard => translations.StandardDungeon,
             DungeonSessionMode.Avalon => translations.Avalon,
             DungeonSessionMode.HellGate => translations.Hellgate,
             DungeonSessionMode.Corrupted => translations.Corrupted,
@@ -1984,12 +2024,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
 
     public void SetV10Catalogs(MobCatalog mobCatalog, MistsCatalog? mistsCatalog)
     {
-        _v10CaptureAdapter = new CurrentDungeonCaptureAdapter(
-            _v10Host,
-            _v10ClusterResolver,
-            mobCatalog ?? MobCatalog.Empty,
-            mistsCatalog,
-            resolveUniqueItemName: _v10UniqueItemNameResolver);
+        _v10CaptureAdapter.SetCatalogs(mobCatalog, mistsCatalog);
     }
 
     private void ToggleDungeonTracking()
@@ -2439,9 +2474,15 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                     r.EnteredAt.UtcDateTime,
                     l.Quantity,
                     (long)Math.Round(l.EstimatedMarketValue * CurrentDungeonLootRecord.FixPointFactor),
-                    0,
-                    string.Empty,
-                    CurrentDungeonLootSourceType.Chest))
+                    l.SourceObjectId,
+                    l.SourceName ?? string.Empty,
+                    l.SourceType switch
+                    {
+                        DungeonSessionLootSourceType.Chest => CurrentDungeonLootSourceType.Chest,
+                        DungeonSessionLootSourceType.Mob => CurrentDungeonLootSourceType.Mob,
+                        DungeonSessionLootSourceType.Player => CurrentDungeonLootSourceType.Player,
+                        _ => CurrentDungeonLootSourceType.Unknown
+                    }))
                 .ToArray()
         }).ToArray();
     }
@@ -2499,46 +2540,65 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
 
         var index = ev.JoinMapIndex ?? loc.Index ?? string.Empty;
         var instanceName = loc.InstanceName ?? ev.UniqueName ?? string.Empty;
-        var mapGuid = Guid.TryParse(instanceName, out var parsed) ? parsed : (Guid?)null;
-        var mapType = CurrentDungeonMapType.Unknown;
-        var combined = $"{index} {instanceName} {ev.DungeonType}".ToUpperInvariant();
-        if (combined.Contains("CORRUPTED", StringComparison.Ordinal))
+        var mapGuid = Guid.TryParse(instanceName, out var parsed)
+            ? parsed
+            : DungeonSessionClassifier.GetMapGuid(index);
+        var classifiedMapType = DungeonSessionClassifier.GetMapType(index);
+        var mapType = classifiedMapType switch
         {
-            mapType = CurrentDungeonMapType.CorruptedDungeon;
-        }
-        else if (combined.Contains("HELLGATE", StringComparison.Ordinal))
+            DungeonSessionMapType.RandomDungeon => CurrentDungeonMapType.RandomDungeon,
+            DungeonSessionMapType.HellGate => CurrentDungeonMapType.HellGate,
+            DungeonSessionMapType.CorruptedDungeon => CurrentDungeonMapType.CorruptedDungeon,
+            DungeonSessionMapType.Island => CurrentDungeonMapType.Island,
+            DungeonSessionMapType.Hideout => CurrentDungeonMapType.Hideout,
+            DungeonSessionMapType.Expedition => CurrentDungeonMapType.Expedition,
+            DungeonSessionMapType.Arena => CurrentDungeonMapType.Arena,
+            DungeonSessionMapType.Mists => CurrentDungeonMapType.Mists,
+            DungeonSessionMapType.MistsDungeon => CurrentDungeonMapType.MistsDungeon,
+            DungeonSessionMapType.AbyssalDepths => CurrentDungeonMapType.AbyssalDepths,
+            _ => CurrentDungeonMapType.Unknown
+        };
+        if (mapType == CurrentDungeonMapType.Unknown)
         {
-            mapType = CurrentDungeonMapType.HellGate;
-        }
-        else if (combined.Contains("ABYSSAL", StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.AbyssalDepths;
-        }
-        else if (combined.Contains("DRAGON", StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.DragonArea;
-        }
-        else if (combined.Contains("STATIC", StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.StaticDungeon;
-        }
-        else if (combined.Contains("MISTS_DUNGEON", StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.MistsDungeon;
-        }
-        else if (combined.Contains("MISTS", StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.Mists;
-        }
-        else if (combined.Contains("EXPEDITION", StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.Expedition;
-        }
-        else if (mapGuid.HasValue
-                 || combined.Contains("DUNGEON", StringComparison.Ordinal)
-                 || index.Contains('@', StringComparison.Ordinal))
-        {
-            mapType = CurrentDungeonMapType.RandomDungeon;
+            var combined = $"{index} {instanceName} {ev.DungeonType}".ToUpperInvariant();
+            if (combined.Contains("CORRUPTED", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.CorruptedDungeon;
+            }
+            else if (combined.Contains("HELLGATE", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.HellGate;
+            }
+            else if (combined.Contains("ABYSSAL", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.AbyssalDepths;
+            }
+            else if (combined.Contains("DRAGON", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.DragonArea;
+            }
+            else if (combined.Contains("STATIC", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.StaticDungeon;
+            }
+            else if (combined.Contains("MISTS_DUNGEON", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.MistsDungeon;
+            }
+            else if (combined.Contains("MISTS", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.Mists;
+            }
+            else if (combined.Contains("EXPEDITION", StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.Expedition;
+            }
+            else if (mapGuid.HasValue
+                     || combined.Contains("DUNGEON", StringComparison.Ordinal)
+                     || index.Contains('@', StringComparison.Ordinal))
+            {
+                mapType = CurrentDungeonMapType.RandomDungeon;
+            }
         }
 
         var sourceCluster = ev.JoinParents is not null

@@ -867,6 +867,19 @@ internal sealed class DashboardTranslations
 
     private string T(string key)
     {
+        if (string.Equals(key, "STANDARD_DUNGEON", StringComparison.Ordinal))
+        {
+            return CultureName switch
+            {
+                "pt-BR" => "Masmorra em Grupo",
+                "es-ES" => "Mazmorra grupal",
+                "de-DE" => "Gruppen-Dungeon",
+                "fr-FR" or "ru-RU" or "zh-CN" or "zh-TW" =>
+                    _catalog.Translate(key, CultureName),
+                _ => "Group Dungeon"
+            };
+        }
+
         return _catalog.Translate(key, CultureName);
     }
 

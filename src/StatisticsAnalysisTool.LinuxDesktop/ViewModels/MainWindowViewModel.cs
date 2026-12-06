@@ -669,7 +669,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             ResolveDungeonItem,
             MissingItemImage,
             _itemImageService,
-            _cancellationTokenSource.Token);
+            _cancellationTokenSource.Token,
+            v10ClusterResolver: ResolveDungeonV10Cluster,
+            v10UniqueItemNameResolver: ResolveDungeonUniqueItemName);
         LoggingPanel = new LoggingPanelViewModel(
             _loggingFeature,
             Translations,
@@ -4950,6 +4952,86 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         return _itemCatalog.TryGet(uniqueName, out var item)
             ? item
             : null;
+    }
+
+    private string ResolveDungeonUniqueItemName(int itemIndex)
+    {
+        return _itemCatalog.TryGet(itemIndex, out var item)
+               && item is not null
+            ? item.UniqueName
+            : $"ITEM_{itemIndex}";
+    }
+
+    private StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonCaptureZoneResolution?
+        ResolveDungeonV10Cluster(TrackingDashboardDungeonEvent ev)
+    {
+        var loc = ev.Location;
+        if (loc is null)
+        {
+            return null;
+        }
+
+        var index = ev.JoinMapIndex ?? loc.Index ?? string.Empty;
+        var instanceName = loc.InstanceName ?? ev.UniqueName ?? string.Empty;
+        var mapGuid = Guid.TryParse(instanceName, out var parsed)
+            ? parsed
+            : DungeonSessionClassifier.GetMapGuid(index);
+        var classifiedMapType = DungeonSessionClassifier.GetMapType(index);
+        var mapType = classifiedMapType switch
+        {
+            DungeonSessionMapType.RandomDungeon => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.RandomDungeon,
+            DungeonSessionMapType.HellGate => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.HellGate,
+            DungeonSessionMapType.CorruptedDungeon => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.CorruptedDungeon,
+            DungeonSessionMapType.Island => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Island,
+            DungeonSessionMapType.Hideout => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Hideout,
+            DungeonSessionMapType.Expedition => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Expedition,
+            DungeonSessionMapType.Arena => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Arena,
+            DungeonSessionMapType.Mists => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Mists,
+            DungeonSessionMapType.MistsDungeon => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.MistsDungeon,
+            DungeonSessionMapType.AbyssalDepths => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.AbyssalDepths,
+            _ => StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Unknown
+        };
+        _worldCatalog.TryGet(index, out var worldEntry);
+        var clusterFile = worldEntry?.File ?? string.Empty;
+        var clusterDisplayName = worldEntry?.DisplayName ?? instanceName;
+        if (mapType == StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.Unknown)
+        {
+            var combined = $"{index} {clusterFile} {clusterDisplayName} {ev.DungeonType}".ToUpperInvariant();
+            if (combined.Contains("STATIC", StringComparison.Ordinal))
+            {
+                mapType = StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.StaticDungeon;
+            }
+            else if (combined.Contains("DRAGON", StringComparison.Ordinal))
+            {
+                mapType = StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.DragonArea;
+            }
+            else if (mapGuid.HasValue
+                     || combined.Contains("DUNGEON", StringComparison.Ordinal)
+                     || index.Contains('@', StringComparison.Ordinal))
+            {
+                mapType = StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.RandomDungeon;
+            }
+        }
+
+        var sourceCluster = ev.JoinParents is not null
+            ? JoinClusterResolver.ResolveSourceClusterIndex(
+                ev.JoinParents.Primary,
+                ev.JoinParents.Secondary,
+                mapType == StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.StaticDungeon)
+            : loc.Index ?? string.Empty;
+        return new StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonCaptureZoneResolution(
+            mapType,
+            mapGuid,
+            sourceCluster,
+            sourceCluster,
+            index,
+            clusterFile,
+            clusterDisplayName,
+            clusterDisplayName,
+            worldEntry?.Type ?? string.Empty,
+            StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMistsRarity.Unknown,
+            StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonTier.Unknown,
+            StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonTier.Unknown);
     }
 
     private ItemCatalogEntry? ResolveLoggingItem(int itemIndex)

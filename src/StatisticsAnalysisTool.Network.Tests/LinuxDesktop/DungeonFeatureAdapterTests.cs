@@ -239,6 +239,146 @@ public class DungeonFeatureAdapterTests
         }
     }
 
+    [Test]
+    public void Adapter_CloseTimerDoesNotResetWhenEnteringNextDungeonFloor()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            var adapter = new DungeonFeatureAdapter(
+                new DungeonHistoryStore(
+                    Path.Combine(directory, "DungeonRuns.json")),
+                new DungeonPresentationSettings(false, 125),
+                Now);
+            var floor1 = Guid.NewGuid();
+            var floor2 = Guid.NewGuid();
+            var floor3 = Guid.NewGuid();
+            var nextDungeon = Guid.NewGuid();
+
+            var s1 = new StatisticsAnalysisTool.Network.Tracking.TrackingPacketSnapshot(
+                Now, 0, 1, 0, [], [], [], [], [])
+            {
+                CaptureStartedAt = Now,
+                SessionEvents =
+                [
+                    new StatisticsAnalysisTool.Network.Tracking.TrackingSessionEvent(
+                        1,
+                        Now,
+                        StatisticsAnalysisTool.Network.Tracking.TrackingSessionEventKind.MapChanged)
+                    {
+                        Zone = new StatisticsAnalysisTool.Network.Tracking.TrackingZoneIdentity(
+                            $"@RANDOMDUNGEON@{floor1}", "4312")
+                    }
+                ],
+                LatestSessionEventSequence = 1
+            };
+            adapter.Apply(s1, Now);
+            adapter.CloseTimer.IsVisible.Should().BeTrue();
+            adapter.CloseTimer.IsRunning.Should().BeTrue();
+            adapter.CloseTimer.IsDungeonClosed.Should().BeFalse();
+
+            // Advance 40s, then enter floor 2 of the SAME dungeon: timer must keep counting down
+            adapter.TickCloseTimer(Now.AddSeconds(40));
+            adapter.CloseTimer.Remaining.Should().Be(TimeSpan.FromSeconds(50));
+
+            var s2 = s1 with
+            {
+                CreatedAt = Now.AddSeconds(41),
+                SessionEvents =
+                [
+                    .. s1.SessionEvents,
+                    new StatisticsAnalysisTool.Network.Tracking.TrackingSessionEvent(
+                        2,
+                        Now.AddSeconds(41),
+                        StatisticsAnalysisTool.Network.Tracking.TrackingSessionEventKind.MapChanged)
+                    {
+                        Zone = new StatisticsAnalysisTool.Network.Tracking.TrackingZoneIdentity(
+                            $"@RANDOMDUNGEON@{floor2}", "4312")
+                    }
+                ],
+                LatestSessionEventSequence = 2
+            };
+            adapter.Apply(s2, Now.AddSeconds(41));
+            adapter.CloseTimer.IsRunning.Should().BeTrue();
+            adapter.CloseTimer.EndsAt.Should().Be(Now.AddSeconds(90));
+
+            // Expire timer (dungeon is now Safe), then enter floor 3 of the SAME dungeon: must STAY Safe!
+            adapter.TickCloseTimer(Now.AddSeconds(95));
+            adapter.CloseTimer.IsDungeonClosed.Should().BeTrue();
+            adapter.CloseTimer.IsRunning.Should().BeFalse();
+
+            var s3 = s2 with
+            {
+                CreatedAt = Now.AddSeconds(100),
+                SessionEvents =
+                [
+                    .. s2.SessionEvents,
+                    new StatisticsAnalysisTool.Network.Tracking.TrackingSessionEvent(
+                        3,
+                        Now.AddSeconds(100),
+                        StatisticsAnalysisTool.Network.Tracking.TrackingSessionEventKind.MapChanged)
+                    {
+                        Zone = new StatisticsAnalysisTool.Network.Tracking.TrackingZoneIdentity(
+                            $"@RANDOMDUNGEON@{floor3}", "4312")
+                    }
+                ],
+                LatestSessionEventSequence = 3
+            };
+            adapter.Apply(s3, Now.AddSeconds(100));
+            adapter.CloseTimer.IsVisible.Should().BeTrue();
+            adapter.CloseTimer.IsDungeonClosed.Should().BeTrue();
+            adapter.CloseTimer.IsRunning.Should().BeFalse();
+
+            // Leave to overworld, then enter a new dungeon: timer MUST restart!
+            var s4 = s3 with
+            {
+                CreatedAt = Now.AddSeconds(120),
+                SessionEvents =
+                [
+                    .. s3.SessionEvents,
+                    new StatisticsAnalysisTool.Network.Tracking.TrackingSessionEvent(
+                        4,
+                        Now.AddSeconds(120),
+                        StatisticsAnalysisTool.Network.Tracking.TrackingSessionEventKind.MapChanged)
+                    {
+                        Zone = new StatisticsAnalysisTool.Network.Tracking.TrackingZoneIdentity(
+                            "4312", "4312")
+                    }
+                ],
+                LatestSessionEventSequence = 4
+            };
+            adapter.Apply(s4, Now.AddSeconds(120));
+            adapter.CloseTimer.IsVisible.Should().BeFalse();
+
+            var s5 = s4 with
+            {
+                CreatedAt = Now.AddSeconds(130),
+                SessionEvents =
+                [
+                    .. s4.SessionEvents,
+                    new StatisticsAnalysisTool.Network.Tracking.TrackingSessionEvent(
+                        5,
+                        Now.AddSeconds(130),
+                        StatisticsAnalysisTool.Network.Tracking.TrackingSessionEventKind.MapChanged)
+                    {
+                        Zone = new StatisticsAnalysisTool.Network.Tracking.TrackingZoneIdentity(
+                            $"@RANDOMDUNGEON@{nextDungeon}", "4312")
+                    }
+                ],
+                LatestSessionEventSequence = 5
+            };
+            adapter.Apply(s5, Now.AddSeconds(130));
+            adapter.CloseTimer.IsVisible.Should().BeTrue();
+            adapter.CloseTimer.IsRunning.Should().BeTrue();
+            adapter.CloseTimer.IsDungeonClosed.Should().BeFalse();
+            adapter.CloseTimer.EndsAt.Should().Be(Now.AddSeconds(220));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static DungeonSessionSnapshot Snapshot(
         params DungeonSessionRunSnapshot[] runs)
     {
