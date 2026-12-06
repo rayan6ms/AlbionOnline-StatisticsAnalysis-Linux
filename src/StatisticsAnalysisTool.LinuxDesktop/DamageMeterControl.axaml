@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:StatisticsAnalysisTool.LinuxDesktop"
              xmlns:primitives="using:Avalonia.Controls.Primitives"
              x:Class="StatisticsAnalysisTool.LinuxDesktop.DamageMeterControl"
              Background="Transparent">
@@ -23,12 +24,12 @@
     </DataTemplate>
 
     <DataTemplate x:Key="TopDamageSpellEntryTemplate">
-      <Grid Height="38" ColumnDefinitions="22,38,150,*,62,56">
+      <Grid Height="38" ColumnDefinitions="22,38,1.5*,*,62,52">
         <TextBlock Grid.Column="0" Text="{Binding Rank, StringFormat={}{0}.}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
         <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" ClipToBounds="True" Background="#16000000" HorizontalAlignment="Left" VerticalAlignment="Center">
           <Image Source="{Binding SpellImage}" Width="32" Height="32" Stretch="UniformToFill" />
         </Border>
-        <TextBlock Grid.Column="2" Text="{Binding SpellName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
+        <TextBlock Grid.Column="2" Text="{Binding SpellName}" ToolTip.Tip="{Binding SpellName}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" />
         <ProgressBar Grid.Column="3" Classes="TopStatsBar" Height="6" Minimum="0" Maximum="100" Value="{Binding BarPercentage}" Margin="6,0,8,0" VerticalAlignment="Center" Foreground="#FC6163" />
         <TextBlock Grid.Column="4" Text="{Binding ValueText}" Foreground="#FC6163" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" />
         <TextBlock Grid.Column="5" Text="{Binding SharePercentageText}" Foreground="{DynamicResource SolidColorBrush.Text.2}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -153,7 +154,7 @@
       <StackPanel Margin="0,0,0,6">
         <Button Classes="DamageRow" Command="{Binding ToggleExpandedCommand}">
           <Border MinHeight="64" Padding="10,8" Background="{DynamicResource SolidColorBrush.Background.2}" BorderBrush="{DynamicResource SolidColorBrush.Background.4}" BorderThickness="1" CornerRadius="5" ToolTip.Tip="{Binding UniqueName}">
-            <Grid ColumnDefinitions="*,125,105,105,95,62,185,24">
+            <Grid ColumnDefinitions="*,108,82,84,82,46,148,20">
               <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4" Margin="0,0,8,0">
                 <TextBlock Text="{Binding Name}" Foreground="#E8EEF5" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <WrapPanel>
@@ -165,9 +166,9 @@
                   </Border>
                 </WrapPanel>
               </StackPanel>
-              <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
-                <TextBlock Text="{Binding FirstAttackTimeText}" Foreground="#E8EEF5" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock Text="{Binding $parent[UserControl].DataContext.Translations.FirstAttackTime}" Foreground="{DynamicResource SolidColorBrush.Text.4}" FontSize="10" HorizontalAlignment="Center" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" ToolTip.Tip="{Binding FirstAttackTimeText}">
+                <TextBlock Text="{Binding FirstAttackTimeText}" Foreground="#E8EEF5" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding $parent[UserControl].DataContext.Translations.FirstAttackTime}" Foreground="{DynamicResource SolidColorBrush.Text.4}" FontSize="10" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
               </StackPanel>
               <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding DamageText}" Foreground="#E8EEF5" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" />
@@ -208,8 +209,8 @@
     <DataTemplate x:Key="DamageStatsSnapshotTemplate">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,6,4,12" Spacing="4">
-          <!-- Row 0: 6-column Tinted Highlight KPI Cards -->
-          <UniformGrid Columns="6">
+          <!-- Row 0: 6-column Tinted Highlight KPI Cards (3x2 in compact viewports) -->
+          <UniformGrid Classes="TopHighlightsGrid">
             <Border Classes="TopHighlightRed">
               <Grid ColumnDefinitions="Auto,*">
                 <Border Grid.Column="0" Classes="TopHighlightIconRed">
@@ -290,8 +291,8 @@
             </Border>
           </UniformGrid>
 
-          <!-- Row 1: 4-column Damage Ranking Cards -->
-          <UniformGrid Columns="4">
+          <!-- Row 1: 4-column Damage Ranking Cards (2x2 in compact viewports) -->
+          <UniformGrid Classes="TopRankingsGrid">
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="Auto,*">
@@ -330,8 +331,8 @@
             </Border>
           </UniformGrid>
 
-          <!-- Row 2: 4-column Healing & Defense Ranking Cards -->
-          <UniformGrid Columns="4">
+          <!-- Row 2: 4-column Healing & Defense Ranking Cards (2x2 in compact viewports) -->
+          <UniformGrid Classes="TopRankingsGrid">
             <Border Classes="RankingCard">
               <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="Auto,*">
@@ -441,7 +442,7 @@
                   </StackPanel>
                 </Border>
               </UniformGrid>
-              <UniformGrid Columns="5">
+              <UniformGrid Classes="YourDamageSubMetricsGrid">
                 <Border Classes="YourMetricRed">
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Classes="MetricLabel" Text="{Binding Translations.PeakDpsThreeSeconds}" />
@@ -760,6 +761,60 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <Style Selector="Border.DamageMeterToolbar">
+      <Setter Property="Padding" Value="10,7" />
+    </Style>
+    <Style Selector="Border.DamageMeterToolbar TextBlock.WpfFilterLabel">
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+    <Style Selector="Border.DamageMeterFilterGroup">
+      <Setter Property="BorderBrush" Value="#242C33" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+      <Setter Property="Padding" Value="0,0,8,0" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="ComboBox.DamageMeterDisplayCombo">
+      <Setter Property="Width" Value="160" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="8,0" />
+    </Style>
+    <Style Selector="local|DamageMeterControl.Compact ComboBox.DamageMeterDisplayCombo">
+      <Setter Property="Width" Value="140" />
+    </Style>
+    <Style Selector="ComboBox.DamageMeterContentCombo">
+      <Setter Property="Width" Value="168" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="8,0" />
+    </Style>
+    <Style Selector="local|DamageMeterControl.Compact ComboBox.DamageMeterContentCombo">
+      <Setter Property="Width" Value="144" />
+    </Style>
+    <Style Selector="ComboBox.DamageMeterSnapshotCombo">
+      <Setter Property="Width" Value="240" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="8,0" />
+    </Style>
+    <Style Selector="UniformGrid.TopHighlightsGrid">
+      <Setter Property="Columns" Value="6" />
+    </Style>
+    <Style Selector="local|DamageMeterControl.Compact UniformGrid.TopHighlightsGrid">
+      <Setter Property="Columns" Value="3" />
+    </Style>
+    <Style Selector="UniformGrid.TopRankingsGrid">
+      <Setter Property="Columns" Value="4" />
+    </Style>
+    <Style Selector="local|DamageMeterControl.Compact UniformGrid.TopRankingsGrid">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+    <Style Selector="UniformGrid.YourDamageSubMetricsGrid">
+      <Setter Property="Columns" Value="5" />
+    </Style>
+    <Style Selector="local|DamageMeterControl.Compact UniformGrid.YourDamageSubMetricsGrid">
+      <Setter Property="Columns" Value="3" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*" Margin="8,6,8,6">
@@ -770,17 +825,23 @@
     <TabControl x:Name="DamageMeterOuterTabs" Grid.Row="1" SelectedIndex="{Binding SelectedRootTabIndex, Mode=TwoWay}">
       <!-- LIVE ROOT TAB -->
       <TabItem Header="{Binding Translations.Live}">
-        <TabControl x:Name="DamageMeterLiveInnerTabs" Margin="0,6,0,0" SelectedIndex="{Binding SelectedLiveTabIndex, Mode=TwoWay}">
+        <TabControl x:Name="DamageMeterLiveInnerTabs" Margin="0,4,0,0" SelectedIndex="{Binding SelectedLiveTabIndex, Mode=TwoWay}">
           <!-- Live -> Meter (05a) -->
           <TabItem Header="{Binding Translations.Meter}">
-            <Grid RowDefinitions="Auto,8,*" Margin="0,8,0,0">
-              <Border Grid.Row="0" Classes="WpfTopFilterCard" Margin="0">
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
-                  <Border Grid.Column="0" Classes="WpfFilterGroup">
+            <Grid RowDefinitions="Auto,6,*" Margin="0,6,0,0">
+              <Border x:Name="LiveMeterToolbarCard" Grid.Row="0" Classes="WpfTopFilterCard DamageMeterToolbar" Margin="0">
+                <local:ResponsiveToolbarPanel x:Name="LiveMeterToolbarPanel" HorizontalSpacing="8" VerticalSpacing="8">
+                  <Border Classes="DamageMeterFilterGroup">
                     <StackPanel>
                       <TextBlock Classes="WpfFilterLabel" Text="Status" />
-                      <Button Classes="Neutral" MinWidth="190" Height="30" Command="{Binding ToggleTrackingCommand}" ToolTip.Tip="{Binding Translations.DamageMeterOnOff}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button x:Name="LiveTrackingToggleButton"
+                              Classes="Neutral"
+                              Height="30"
+                              Padding="8,0"
+                              HorizontalAlignment="Left"
+                              Command="{Binding ToggleTrackingCommand}"
+                              ToolTip.Tip="{Binding Translations.DamageMeterOnOff}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
                           <TextBlock Text="{Binding TrackingToggleGlyph}" FontFamily="{DynamicResource FontAwesomeSolid}" Foreground="{Binding TrackingToggleBrush}" FontSize="15" VerticalAlignment="Center" />
                           <TextBlock Text="{Binding TrackingStatusText}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="12" VerticalAlignment="Center" />
                         </StackPanel>
@@ -788,40 +849,52 @@
                     </StackPanel>
                   </Border>
 
-                  <Border Grid.Column="1" Classes="WpfFilterGroup">
+                  <Border Classes="DamageMeterFilterGroup">
                     <StackPanel>
                       <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Display}" />
-                      <ComboBox Width="210" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                      <ComboBox x:Name="LiveDisplaySortComboBox"
+                                Classes="DamageMeterDisplayCombo"
+                                ItemsSource="{Binding SortOptions}"
+                                SelectedItem="{Binding SelectedSort, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate>
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
                       </ComboBox>
                     </StackPanel>
                   </Border>
 
-                  <Border Grid.Column="2" Classes="WpfFilterGroup">
-                    <StackPanel>
-                      <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Content}" />
-                      <ComboBox Width="210" ItemsSource="{Binding ContentFilterOptions}" SelectedItem="{Binding SelectedContentFilter, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </StackPanel>
-                  </Border>
+                  <StackPanel>
+                    <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Content}" />
+                    <ComboBox x:Name="LiveContentFilterComboBox"
+                              Classes="DamageMeterContentCombo"
+                              ItemsSource="{Binding ContentFilterOptions}"
+                              SelectedItem="{Binding SelectedContentFilter, Mode=TwoWay}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
 
-                  <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                    <Button Classes="Neutral" Width="32" Height="30" Padding="0" Click="OpenExtendedDamageMeter_Click" ToolTip.Tip="{Binding Translations.OpenExtendedDamageMeter}">
+                  <StackPanel x:Name="LiveMeterActionsPanel" Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+                    <Button x:Name="OpenExtendedDamageMeterButton" Classes="Neutral" Width="30" Height="30" Padding="0" Click="OpenExtendedDamageMeter_Click" ToolTip.Tip="{Binding Translations.OpenExtendedDamageMeter}">
                       <TextBlock Text="&#xF065;" FontFamily="{DynamicResource FontAwesomeSolid}" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
                     </Button>
-                    <Button Classes="Neutral" Width="32" Height="30" Padding="0" Click="Copy_Click" ToolTip.Tip="{Binding Translations.CopyToClipboard}">
+                    <Button x:Name="CopyDamageMeterButton" Classes="Neutral" Width="30" Height="30" Padding="0" Click="Copy_Click" ToolTip.Tip="{Binding Translations.CopyToClipboard}">
                       <TextBlock Text="&#xF0C5;" FontFamily="{DynamicResource FontAwesomeRegular}" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
                     </Button>
-                    <Button Classes="Neutral" Width="32" Height="30" Padding="0" Command="{Binding TakeSnapshotCommand}" ToolTip.Tip="{Binding Translations.TakeDamageMeterSnapshot}">
+                    <Button x:Name="TakeSnapshotButton" Classes="Neutral" Width="30" Height="30" Padding="0" Command="{Binding TakeSnapshotCommand}" ToolTip.Tip="{Binding Translations.TakeDamageMeterSnapshot}">
                       <TextBlock Text="&#xF030;" FontFamily="{DynamicResource FontAwesomeSolid}" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" />
                     </Button>
-                    <Border Width="32" Height="30" Background="{DynamicResource SolidColorBrush.Button.Neutral}" BorderBrush="{DynamicResource SolidColorBrush.Button.Neutral.Border}" BorderThickness="1" CornerRadius="3" PointerEntered="Info_PointerEntered" PointerExited="Info_PointerExited">
+                    <Border x:Name="DamageMeterInfoButton" Width="30" Height="30" Background="{DynamicResource SolidColorBrush.Button.Neutral}" BorderBrush="{DynamicResource SolidColorBrush.Button.Neutral.Border}" BorderThickness="1" CornerRadius="3" PointerEntered="Info_PointerEntered" PointerExited="Info_PointerExited">
                       <TextBlock Text="&#xF05A;" FontFamily="{DynamicResource FontAwesomeSolid}" Foreground="{DynamicResource SolidColorBrush.Text.1}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <Button Classes="Danger" Height="30" Padding="14,0" Margin="2,0,0,0" Click="Reset_Click" IsEnabled="{Binding CanReset}" Content="{Binding Translations.ResetDamageMeter}" />
+                    <Button x:Name="ResetDamageMeterButton" Classes="Danger" Height="30" Padding="9,0" Margin="2,0,0,0" Click="Reset_Click" IsEnabled="{Binding CanReset}" Content="{Binding Translations.ResetDamageMeter}" />
                   </StackPanel>
-                </Grid>
+                </local:ResponsiveToolbarPanel>
               </Border>
 
               <Grid Grid.Row="2">
@@ -879,54 +952,71 @@
 
       <!-- SNAPSHOTS ROOT TAB (05b, 05b2, 05b3) -->
       <TabItem Header="{Binding Translations.Snapshots}">
-        <Grid RowDefinitions="Auto,8,*" Margin="0,8,0,0">
+        <Grid RowDefinitions="Auto,6,*" Margin="0,6,0,0">
           <!-- Snapshots Top Filter Card -->
-          <Border Grid.Row="0" Classes="WpfTopFilterCard" Margin="0">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-              <Border Grid.Column="0" Classes="WpfFilterGroup">
+          <Border x:Name="SnapshotsToolbarCard" Grid.Row="0" Classes="WpfTopFilterCard DamageMeterToolbar" Margin="0">
+            <local:ResponsiveToolbarPanel x:Name="SnapshotsToolbarPanel" HorizontalSpacing="8" VerticalSpacing="8">
+              <Border Classes="DamageMeterFilterGroup">
                 <StackPanel>
                   <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Snapshots}" />
-                  <ComboBox Width="240" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot, Mode=TwoWay}">
-                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></ComboBox.ItemTemplate>
+                  <ComboBox x:Name="SnapshotSelectorComboBox"
+                            Classes="DamageMeterSnapshotCombo"
+                            ItemsSource="{Binding Snapshots}"
+                            SelectedItem="{Binding SelectedSnapshot, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
                   </ComboBox>
                 </StackPanel>
               </Border>
 
-              <Border Grid.Column="1" Classes="WpfFilterGroup">
-                <StackPanel>
-                  <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Content}" />
-                  <ComboBox Width="210" ItemsSource="{Binding ContentFilterOptions}" SelectedItem="{Binding SelectedSnapshotContentFilter, Mode=TwoWay}">
-                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-                  </ComboBox>
-                </StackPanel>
-              </Border>
+              <StackPanel>
+                <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Content}" />
+                <ComboBox x:Name="SnapshotContentFilterComboBox"
+                          Classes="DamageMeterContentCombo"
+                          ItemsSource="{Binding ContentFilterOptions}"
+                          SelectedItem="{Binding SelectedSnapshotContentFilter, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
 
-              <WrapPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                <Button Classes="Danger" Height="30" Padding="14,0" Margin="0,0,8,0" Command="{Binding DeleteSelectedSnapshotCommand}" Content="{Binding Translations.DeleteSelectedSnapshot}" />
-                <Button Classes="Danger" Height="30" Padding="14,0" Margin="0,0,8,0" Click="DeleteAllSnapshots_Click" IsEnabled="{Binding CanDeleteAllSnapshots}" Content="{Binding Translations.DeleteAllSnapshots}" />
-                <Button Classes="Neutral" Height="30" Padding="12,0" Click="SnapshotCopy_Click" IsEnabled="{Binding CanCopySnapshot}" ToolTip.Tip="{Binding Translations.CopyToClipboard}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
+              <WrapPanel x:Name="SnapshotsActionsPanel" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button x:Name="DeleteSelectedSnapshotButton" Classes="Danger" Height="30" Padding="10,0" Margin="0,0,6,0" Command="{Binding DeleteSelectedSnapshotCommand}" Content="{Binding Translations.DeleteSelectedSnapshot}" />
+                <Button x:Name="DeleteAllSnapshotsButton" Classes="Danger" Height="30" Padding="10,0" Margin="0,0,6,0" Click="DeleteAllSnapshots_Click" IsEnabled="{Binding CanDeleteAllSnapshots}" Content="{Binding Translations.DeleteAllSnapshots}" />
+                <Button x:Name="CopySnapshotButton" Classes="Neutral" Height="30" Padding="10,0" Click="SnapshotCopy_Click" IsEnabled="{Binding CanCopySnapshot}" ToolTip.Tip="{Binding Translations.CopyToClipboard}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="&#xF0C5;" FontFamily="{DynamicResource FontAwesomeRegular}" FontSize="13" Foreground="{DynamicResource SolidColorBrush.Text.1}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Translations.CopyToClipboard}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </WrapPanel>
-            </Grid>
+            </local:ResponsiveToolbarPanel>
           </Border>
 
           <!-- Snapshots Inner Tabs: Meter | Top Stats | Your Stats -->
           <TabControl x:Name="DamageMeterSnapshotInnerTabs" Grid.Row="2" SelectedIndex="{Binding SelectedSnapshotTabIndex, Mode=TwoWay}">
             <TabItem Header="{Binding Translations.Meter}">
-              <Grid RowDefinitions="Auto,8,*" Margin="0,6,0,0">
-                <Border Grid.Row="0" Classes="WpfTopFilterCard" Margin="0">
-                  <Border HorizontalAlignment="Left" Classes="WpfFilterGroup">
-                    <StackPanel>
-                      <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Display}" />
-                      <ComboBox Width="210" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSnapshotSort, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </StackPanel>
-                  </Border>
+              <Grid RowDefinitions="Auto,6,*" Margin="0,6,0,0">
+                <Border Grid.Row="0" Classes="WpfTopFilterCard DamageMeterToolbar" Margin="0">
+                  <StackPanel HorizontalAlignment="Left">
+                    <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Display}" />
+                    <ComboBox x:Name="SnapshotDisplaySortComboBox"
+                              Classes="DamageMeterDisplayCombo"
+                              ItemsSource="{Binding SortOptions}"
+                              SelectedItem="{Binding SelectedSnapshotSort, Mode=TwoWay}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
                 </Border>
                 <Grid Grid.Row="2">
                   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSnapshotPlayerMode}">

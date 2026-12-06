@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -8,11 +9,53 @@ namespace StatisticsAnalysisTool.LinuxDesktop;
 
 public partial class DamageMeterControl : UserControl
 {
+    private const double CompactViewportWidthThreshold = 1020d;
+    private bool? _isCompact;
+
     public event EventHandler? OpenExtendedDamageMeterRequested;
 
     public DamageMeterControl()
     {
         InitializeComponent();
+        SizeChanged += OnControlSizeChanged;
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        UpdateResponsiveLayout(Bounds.Width);
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (!double.IsInfinity(availableSize.Width) && availableSize.Width > 0d)
+        {
+            UpdateResponsiveLayout(availableSize.Width);
+        }
+
+        return base.MeasureOverride(availableSize);
+    }
+
+    private void OnControlSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        UpdateResponsiveLayout(e.NewSize.Width);
+    }
+
+    private void UpdateResponsiveLayout(double width)
+    {
+        if (width <= 0d)
+        {
+            return;
+        }
+
+        var isCompact = width < CompactViewportWidthThreshold;
+        if (_isCompact == isCompact)
+        {
+            return;
+        }
+
+        _isCompact = isCompact;
+        Classes.Set("Compact", isCompact);
     }
 
     private async void Copy_Click(object? sender, RoutedEventArgs e)

@@ -404,6 +404,178 @@ public class DamageMeterV10HeadlessTests
         }
     }
 
+    [AvaloniaTest]
+    public void DamageMeterControl_DefaultWindowViewport_ShowsAllToolbarActionsWithoutClipping_AndUsesCompactGrids()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var panel = CreatePanel(directory);
+            panel.ApplyFixture("populated").Should().BeTrue();
+
+            var control = new DamageMeterControl
+            {
+                DataContext = panel
+            };
+            // Matches the content viewport inside MainWindow's default 1000x550 window with the 190px nav sidebar open.
+            var window = new Window
+            {
+                Width = 788,
+                Height = 420,
+                Background = Brushes.Black,
+                Content = control
+            };
+            window.Show();
+            window.UpdateLayout();
+
+            var dumpDir = Environment.GetEnvironmentVariable("SAT_DUMP_DAMAGEMETER_PREVIEW_DIR");
+
+            // 1. Live -> Meter toolbar: all 5 action buttons must stay fully inside the toolbar card on a single row
+            var toolbarCard = control.FindControl<Border>("LiveMeterToolbarCard")!;
+            var statusButton = control.FindControl<Button>("LiveTrackingToggleButton")!;
+            var displayCombo = control.FindControl<ComboBox>("LiveDisplaySortComboBox")!;
+            var contentCombo = control.FindControl<ComboBox>("LiveContentFilterComboBox")!;
+            var expandButton = control.FindControl<Button>("OpenExtendedDamageMeterButton")!;
+            var copyButton = control.FindControl<Button>("CopyDamageMeterButton")!;
+            var snapshotButton = control.FindControl<Button>("TakeSnapshotButton")!;
+            var infoBorder = control.FindControl<Border>("DamageMeterInfoButton")!;
+            var resetButton = control.FindControl<Button>("ResetDamageMeterButton")!;
+
+            control.Classes.Should().Contain("Compact");
+            statusButton.Bounds.Width.Should().BeLessThan(170);
+            displayCombo.Bounds.Width.Should().BeLessThanOrEqualTo(145);
+            contentCombo.Bounds.Width.Should().BeLessThanOrEqualTo(150);
+
+            foreach (var action in new Control[] { expandButton, copyButton, snapshotButton, infoBorder, resetButton })
+            {
+                action.IsVisible.Should().BeTrue();
+                action.Bounds.Width.Should().BeGreaterThan(20);
+                var topLeft = action.TranslatePoint(new Point(0, 0), toolbarCard);
+                var bottomRight = action.TranslatePoint(new Point(action.Bounds.Width, action.Bounds.Height), toolbarCard);
+                topLeft.Should().NotBeNull();
+                bottomRight.Should().NotBeNull();
+                topLeft!.Value.X.Should().BeGreaterThanOrEqualTo(0);
+                bottomRight!.Value.X.Should().BeLessThanOrEqualTo(toolbarCard.Bounds.Width + 0.5);
+                bottomRight.Value.Y.Should().BeLessThanOrEqualTo(toolbarCard.Bounds.Height + 0.5);
+            }
+
+            // Confirm single-row alignment (Reset button shares vertical band with Status button)
+            var statusTop = statusButton.TranslatePoint(new Point(0, 0), toolbarCard)!.Value.Y;
+            var resetTop = resetButton.TranslatePoint(new Point(0, 0), toolbarCard)!.Value.Y;
+            resetTop.Should().BeApproximately(statusTop, 2.0);
+
+            SavePreviewIfRequested(window, dumpDir, "live-meter-788x420.png");
+
+            // 2. Live -> Meter (Mob mode): mob name column has generous width (>150px)
+            panel.SelectedSort = panel.SortOptions.Single(x => x.Value == DamageMeterDisplaySort.Mob);
+            window.UpdateLayout();
+            SavePreviewIfRequested(window, dumpDir, "live-mob-788x420.png");
+
+            // 3. Live -> Top Stats: compact responsive grids prevent clipping and keep player names visible
+            panel.SelectedLiveTabIndex = 1;
+            window.UpdateLayout();
+            var topHighlightsGrid = control.GetVisualDescendants()
+                .OfType<Avalonia.Controls.Primitives.UniformGrid>()
+                .First(g => g.Classes.Contains("TopHighlightsGrid"));
+            topHighlightsGrid.Columns.Should().Be(3);
+            var topRankingsGrids = control.GetVisualDescendants()
+                .OfType<Avalonia.Controls.Primitives.UniformGrid>()
+                .Where(g => g.Classes.Contains("TopRankingsGrid"))
+                .ToList();
+            topRankingsGrids.Should().HaveCount(2);
+            topRankingsGrids.Should().OnlyContain(g => g.Columns == 2);
+            SavePreviewIfRequested(window, dumpDir, "live-topstats-788x420.png");
+
+            // 4. Live -> Your Stats: compact 3-column damage sub-metrics
+            panel.SelectedLiveTabIndex = 2;
+            window.UpdateLayout();
+            var yourSubMetricsGrid = control.GetVisualDescendants()
+                .OfType<Avalonia.Controls.Primitives.UniformGrid>()
+                .First(g => g.Classes.Contains("YourDamageSubMetricsGrid"));
+            yourSubMetricsGrid.Columns.Should().Be(3);
+            SavePreviewIfRequested(window, dumpDir, "live-yourstats-788x420.png");
+
+            // 5. Snapshots tab: toolbar wraps cleanly with all buttons inside bounds (no right-edge clipping)
+            panel.SelectedRootTabIndex = 1;
+            window.UpdateLayout();
+            var snapshotsToolbar = control.FindControl<Border>("SnapshotsToolbarCard")!;
+            foreach (var name in new[] { "DeleteSelectedSnapshotButton", "DeleteAllSnapshotsButton", "CopySnapshotButton" })
+            {
+                var btn = control.FindControl<Button>(name)!;
+                var topLeft = btn.TranslatePoint(new Point(0, 0), snapshotsToolbar);
+                var bottomRight = btn.TranslatePoint(new Point(btn.Bounds.Width, btn.Bounds.Height), snapshotsToolbar);
+                topLeft.Should().NotBeNull();
+                bottomRight.Should().NotBeNull();
+                topLeft!.Value.X.Should().BeGreaterThanOrEqualTo(0);
+                bottomRight!.Value.X.Should().BeLessThanOrEqualTo(snapshotsToolbar.Bounds.Width + 0.5);
+                bottomRight.Value.Y.Should().BeLessThanOrEqualTo(snapshotsToolbar.Bounds.Height + 0.5);
+            }
+
+            SavePreviewIfRequested(window, dumpDir, "snapshots-788x420.png");
+
+            // 6. Very narrow viewport (620x420): actions wrap onto a second row instead of clipping off the right edge
+            panel.SelectedRootTabIndex = 0;
+            panel.SelectedSort = panel.SortOptions.Single(x => x.Value == DamageMeterDisplaySort.Damage);
+            panel.SelectedLiveTabIndex = 0;
+            window.Content = null;
+            window.Close();
+
+            var narrowWindow = new Window
+            {
+                Width = 620,
+                Height = 420,
+                Background = Brushes.Black,
+                Content = control
+            };
+            narrowWindow.Show();
+            narrowWindow.UpdateLayout();
+            var narrowResetBottomRight = resetButton.TranslatePoint(
+                new Point(resetButton.Bounds.Width, resetButton.Bounds.Height),
+                toolbarCard);
+            narrowResetBottomRight.Should().NotBeNull();
+            narrowResetBottomRight!.Value.X.Should().BeLessThanOrEqualTo(toolbarCard.Bounds.Width + 0.5);
+            narrowResetBottomRight.Value.Y.Should().BeLessThanOrEqualTo(toolbarCard.Bounds.Height + 0.5);
+            resetButton.TranslatePoint(new Point(0, 0), toolbarCard)!.Value.Y
+                .Should().BeGreaterThan(statusButton.TranslatePoint(new Point(0, 0), toolbarCard)!.Value.Y);
+            narrowWindow.Content = null;
+            narrowWindow.Close();
+
+            // 7. Wide viewport (1280x820): restores full 6-col / 4-col / 5-col grids and wider combos
+            var wideWindow = new Window
+            {
+                Width = 1280,
+                Height = 820,
+                Background = Brushes.Black,
+                Content = control
+            };
+            wideWindow.Show();
+            wideWindow.UpdateLayout();
+            control.Classes.Should().NotContain("Compact");
+            displayCombo.Bounds.Width.Should().BeApproximately(160, 1.0);
+            contentCombo.Bounds.Width.Should().BeApproximately(168, 1.0);
+            SavePreviewIfRequested(wideWindow, dumpDir, "live-meter-1280x820.png");
+
+            wideWindow.Close();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static void SavePreviewIfRequested(Window window, string? dumpDir, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(dumpDir))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(dumpDir);
+        using var rendered = RenderToSkBitmap(window);
+        using var data = rendered.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(dumpDir, fileName), data.ToArray());
+    }
+
     private static SKBitmap RenderToSkBitmap(Window window)
     {
         var width = Math.Max(1, (int)Math.Ceiling(window.Bounds.Width));
