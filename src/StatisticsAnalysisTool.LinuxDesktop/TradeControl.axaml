@@ -174,12 +174,12 @@
 
               <StackPanel Margin="0,0,12,6">
                 <TextBlock Classes="WpfFilterLabel" Text="Time range" />
-                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" LineSpacing="4">
                   <DatePicker Name="TradeFromDate" Height="30" SelectedDate="{Binding FromDate, Mode=OneWay}" SelectedDateChanged="TradeDate_SelectedDateChanged" />
                   <TextBlock Name="TradeToLabel" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource SolidColorBrush.Text.2}" Text="{Binding Text.To}" />
                   <DatePicker Name="TradeToDate" Height="30" SelectedDate="{Binding ToDate, Mode=OneWay}" SelectedDateChanged="TradeDate_SelectedDateChanged" />
                   <ItemsControl Name="TradeTimeRangePresets" Margin="10,0,0,0" VerticalAlignment="Center" ItemsSource="{Binding TimeRangePresets}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeTimeRangePreset_Click" />
@@ -202,11 +202,11 @@
             </WrapPanel>
 
             <!-- Filter Row 1: Tier & Enchantment chips -->
-            <WrapPanel Orientation="Horizontal">
+            <WrapPanel Orientation="Horizontal" LineSpacing="8">
               <StackPanel Margin="0,0,16,0">
                 <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Tier}" />
                 <ItemsControl Name="TradeTierFilterChips" ItemsSource="{Binding TierFilterChips}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeTierChip_Click" />
@@ -218,7 +218,7 @@
               <StackPanel>
                 <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Enchantment}" />
                 <ItemsControl Name="TradeEnchantmentFilterChips" ItemsSource="{Binding EnchantmentFilterChips}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeEnchantmentChip_Click" />
@@ -232,7 +232,7 @@
             <StackPanel>
               <TextBlock Classes="WpfFilterLabel" Text="{Binding Text.Locations}" />
               <ItemsControl Name="TradeLocationFilterChips" ItemsSource="{Binding LocationFilterChips}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
                     <ToggleButton Classes="WpfFilterChip" Content="{Binding DisplayName}" IsChecked="{Binding IsSelected, Mode=OneWay}" Click="TradeLocationChip_Click" />
@@ -714,7 +714,7 @@
       </Grid>
     </Border>
 
-    <Grid Name="TradeInformationOverlay" Grid.Row="0" Grid.RowSpan="4" ZIndex="20" Margin="12,140,12,0" Background="{DynamicResource SolidColorBrush.Background.2}" IsVisible="{Binding IsInformationVisible}">
+    <Grid Name="TradeInformationOverlay" Grid.Row="1" Grid.RowSpan="3" ZIndex="20" Margin="12,0,12,0" IsHitTestVisible="False" Background="{DynamicResource SolidColorBrush.Background.2}" IsVisible="{Binding IsInformationVisible}">
       <StackPanel Margin="12">
         <DockPanel Margin="0,0,0,16">
           <TextBlock DockPanel.Dock="Left" FontFamily="{DynamicResource FontAwesomeRegular}" Text="&#xF192;" Foreground="{DynamicResource SolidColorBrush.Accent.Blue.3}" FontSize="15" Margin="0,3,10,0" VerticalAlignment="Top" />

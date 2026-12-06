@@ -97,14 +97,50 @@ public sealed class LoggingControlHeadlessTests
         var window = Show(control, 1280, 620);
         try
         {
-            Required<ItemsControl>(control, "LoggingNotificationFilterList")
-                .GetVisualDescendants().OfType<ToggleButton>().Should().NotBeEmpty();
-            Required<ItemsControl>(control, "LoggingTrackingFilterList")
-                .GetVisualDescendants().OfType<ToggleButton>().Should().NotBeEmpty();
+            var notificationList = Required<ItemsControl>(control, "LoggingNotificationFilterList");
+            var trackingList = Required<ItemsControl>(control, "LoggingTrackingFilterList");
+
+            var notificationChips = notificationList.GetVisualDescendants().OfType<ToggleButton>().ToList();
+            var trackingChips = trackingList.GetVisualDescendants().OfType<ToggleButton>().ToList();
+            notificationChips.Should().HaveCountGreaterThan(1);
+            trackingChips.Should().HaveCountGreaterThan(1);
+
+            AssertPositiveWrapPanelSpacing(notificationList);
+            AssertPositiveWrapPanelSpacing(trackingList);
         }
         finally
         {
             window.Close();
+        }
+    }
+
+    private static void AssertPositiveWrapPanelSpacing(ItemsControl list)
+    {
+        var panel = list.GetVisualDescendants().OfType<WrapPanel>().First();
+        panel.ItemSpacing.Should().BeGreaterThan(0);
+        panel.LineSpacing.Should().BeGreaterThan(0);
+
+        var chips = list.GetVisualDescendants().OfType<ToggleButton>().ToList();
+        var rects = chips
+            .Select(chip =>
+            {
+                var origin = chip.TranslatePoint(default, list)!.Value;
+                return new Rect(origin, chip.Bounds.Size);
+            })
+            .ToList();
+
+        for (var i = 1; i < rects.Count; i++)
+        {
+            var previous = rects[i - 1];
+            var current = rects[i];
+            if (Math.Abs(current.Y - previous.Y) < 1)
+            {
+                (current.X - previous.Right).Should().BeGreaterThanOrEqualTo(panel.ItemSpacing - 0.5);
+            }
+            else
+            {
+                (current.Y - previous.Bottom).Should().BeGreaterThanOrEqualTo(panel.LineSpacing - 0.5);
+            }
         }
     }
 

@@ -494,9 +494,6 @@
       <Setter Property="Grid.ColumnSpan" Value="3" />
       <Setter Property="Margin" Value="0,8,0,0" />
     </Style>
-    <Style Selector="ToggleButton.WpfFilterChip">
-      <Setter Property="Margin" Value="0,0,4,4" />
-    </Style>
     <Style Selector="ProgressBar.DungeonEfficiencyBar">
       <Setter Property="Height" Value="22" />
       <Setter Property="MinHeight" Value="22" />
@@ -668,9 +665,9 @@
             <Border Classes="WpfFilterGroup">
               <StackPanel>
                 <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Tier}" />
-                <ItemsControl Name="DungeonTierFilters" Margin="0,0,-4,-4" ItemsSource="{Binding TierFilters}">
+                <ItemsControl Name="DungeonTierFilters" ItemsSource="{Binding TierFilters}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -687,9 +684,9 @@
             <!-- Enchantment chips -->
             <StackPanel VerticalAlignment="Center">
               <TextBlock Classes="WpfFilterLabel" Text="{Binding Translations.Enchantment}" />
-              <ItemsControl Name="DungeonLevelFilters" Margin="0,0,-4,-4" ItemsSource="{Binding LevelFilters}">
+              <ItemsControl Name="DungeonLevelFilters" ItemsSource="{Binding LevelFilters}">
                 <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

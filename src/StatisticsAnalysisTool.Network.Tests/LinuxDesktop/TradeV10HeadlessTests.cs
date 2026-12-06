@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using NUnit.Framework;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
@@ -74,10 +76,46 @@ public class TradeV10HeadlessTests
             panel.LocationStatistics[0].LocationName.Should().Be("Thetford");
 
             // 2. Time range presets + multi-select chips update projection cleanly
+            panel.IsFilterCardExpanded = true;
+            control.Measure(new Size(1280, 860));
+            control.Arrange(new Rect(0, 0, 1280, 860));
+            control.UpdateLayout();
+
             panel.TimeRangePresets.Should().HaveCount(6);
             panel.TierFilterChips.Should().HaveCount(8);
             panel.EnchantmentFilterChips.Should().HaveCount(5);
             panel.LocationFilterChips.Should().HaveCount(12);
+
+            foreach (var listName in new[]
+                     {
+                         "TradeTimeRangePresets",
+                         "TradeTierFilterChips",
+                         "TradeEnchantmentFilterChips",
+                         "TradeLocationFilterChips"
+                     })
+            {
+                var chipList = control.FindControl<ItemsControl>(listName)!;
+                var wrapPanel = chipList.GetVisualDescendants().OfType<WrapPanel>().First();
+                wrapPanel.ItemSpacing.Should().BeGreaterThan(0);
+                wrapPanel.LineSpacing.Should().BeGreaterThan(0);
+
+                var rects = chipList.GetVisualDescendants()
+                    .OfType<ToggleButton>()
+                    .Select(chip => new Rect(chip.TranslatePoint(default, chipList)!.Value, chip.Bounds.Size))
+                    .ToList();
+                rects.Should().HaveCountGreaterThan(1);
+                for (var i = 1; i < rects.Count; i++)
+                {
+                    if (Math.Abs(rects[i].Y - rects[i - 1].Y) < 1)
+                    {
+                        (rects[i].X - rects[i - 1].Right).Should().BeGreaterThanOrEqualTo(wrapPanel.ItemSpacing - 0.5);
+                    }
+                    else
+                    {
+                        (rects[i].Y - rects[i - 1].Bottom).Should().BeGreaterThanOrEqualTo(wrapPanel.LineSpacing - 0.5);
+                    }
+                }
+            }
 
             await panel.ToggleTierChipAsync(6);
             panel.TierFilterChips.Single(x => x.Value == 6).IsSelected.Should().BeTrue();

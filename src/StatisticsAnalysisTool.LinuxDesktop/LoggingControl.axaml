@@ -246,7 +246,7 @@
                   <ItemsControl x:Name="LoggingNotificationFilterList" ItemsSource="{Binding Current.NotificationFilters}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" />
                       </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -267,7 +267,7 @@
                   <ItemsControl x:Name="LoggingTrackingFilterList" ItemsSource="{Binding Current.TrackingFilters}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" />
                       </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -536,7 +536,7 @@
                   <TextBlock Classes="WpfFilterLabel" Text="Status" />
                   <ItemsControl x:Name="ComparatorStatusFilterList" ItemsSource="{Binding Current.StatusFilters}">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
@@ -552,7 +552,7 @@
                   <TextBlock Classes="WpfFilterLabel" Text="Tier" />
                   <ItemsControl x:Name="ComparatorTierFilterList" ItemsSource="{Binding Current.TierFilters}">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
@@ -568,7 +568,7 @@
                   <TextBlock Classes="WpfFilterLabel" Text="Type" />
                   <ItemsControl x:Name="ComparatorTypeFilterList" ItemsSource="{Binding Current.TypeFilters}">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="vm:LoggingFilterOptionViewModel">
