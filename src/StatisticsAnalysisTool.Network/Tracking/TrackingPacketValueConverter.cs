@@ -65,13 +65,22 @@ internal static class TrackingPacketValueConverter
 
     public static Guid? ToGuid(object value)
     {
-        return value switch
+        switch (value)
         {
-            Guid guid => guid,
-            byte[] bytes when bytes.Length == 16 => new Guid(bytes),
-            string text when Guid.TryParse(text, out var guid) => guid,
-            _ => null
-        };
+            case Guid guid:
+                return guid;
+            case byte[] bytes when bytes.Length == 16:
+                return new Guid(bytes);
+            case string text when Guid.TryParse(text, out var guid):
+                return guid;
+            case System.Collections.IEnumerable enumerable:
+            {
+                var bytes = enumerable.OfType<byte>().ToArray();
+                return bytes.Length == 16 ? new Guid(bytes) : null;
+            }
+            default:
+                return null;
+        }
     }
 
     public static IReadOnlyList<Guid> ToGuids(object value)
@@ -94,6 +103,17 @@ internal static class TrackingPacketValueConverter
 
         if (value is object[] objects)
         {
+            if (objects.Length > 0 && objects.Length % 16 == 0 && objects.All(x => x is byte))
+            {
+                var rawBytes = new byte[objects.Length];
+                for (var index = 0; index < objects.Length; index++)
+                {
+                    rawBytes[index] = (byte) objects[index];
+                }
+
+                return ToGuids(rawBytes);
+            }
+
             return objects
                 .SelectMany(ToGuids)
                 .ToArray();

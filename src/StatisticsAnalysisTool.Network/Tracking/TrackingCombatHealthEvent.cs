@@ -179,12 +179,72 @@ internal sealed class TrackingCombatHealthEventAccumulator
 
     public void Add(ResponsePacket packet, DateTimeOffset observedAt)
     {
-        if ((OperationCodes) packet.OperationCode != OperationCodes.Join)
+        var operationCode = (OperationCodes) packet.OperationCode;
+        if (operationCode == OperationCodes.ChangeCluster)
+        {
+            ClearClusterPlayerObjectIds();
+            ClearClusterTransientState();
+            return;
+        }
+
+        if (operationCode != OperationCodes.Join)
         {
             return;
         }
 
+        // Match Windows JoinResponseHandler/ChangeClusterResponseHandler:
+        // ChangeCluster clears prior-cluster player ObjectIds; Join preserves
+        // any NewCharacter mappings already received for the new cluster and
+        // relies on guarded ObjectId reassignment in AddOrUpdatePlayer.
+        ClearClusterTransientState();
+
+        var objectId = TrackingPacketValueConverter.ToLong(
+            Get(packet.Parameters, 0));
+        var characterGuid = TrackingPacketValueConverter.ToGuid(
+            Get(packet.Parameters, 1));
+        var characterName = Get(packet.Parameters, 2)?.ToString()?.Trim();
+        if (objectId > 0 && characterGuid is not null && characterGuid.Value != Guid.Empty)
+        {
+            _localPlayerGuid = characterGuid;
+            AddOrUpdatePlayer(
+                characterGuid.Value,
+                objectId,
+                characterName,
+                isInParty: true);
+        }
+
+        AddLifecycleEvent(new TrackingCombatLifecycleEvent(
+            ++_latestLifecycleSequence,
+            observedAt,
+            TrackingCombatLifecycleEventKind.ZoneChanged,
+            _latestSequence)
+        {
+            Participant = objectId > 0 && characterGuid is not null && characterGuid.Value != Guid.Empty
+                ? new TrackingCombatParticipant(
+                    objectId,
+                    TrackingCombatParticipantType.Player)
+                {
+                    CharacterGuid = characterGuid,
+                    Name = characterName ?? string.Empty,
+                    IsInParty = true,
+                    IsLocalPlayer = true
+                }
+                : null,
+            Zone = JoinClusterResolver.ExtractZone(packet.Parameters)
+        });
+    }
+
+    private void ClearClusterPlayerObjectIds()
+    {
         _playerGuidsByObjectId.Clear();
+        foreach (var player in _players.Values)
+        {
+            player.ObjectId = null;
+        }
+    }
+
+    private void ClearClusterTransientState()
+    {
         _mobs.Clear();
         _recentlyLeftMobs.Clear();
         _pendingEquipment.Clear();
@@ -206,45 +266,17 @@ internal sealed class TrackingCombatHealthEventAccumulator
             {
                 for (var i = 0; i < toRemove.Count; i++)
                 {
-                    _players.Remove(toRemove[i]);
+                    var guid = toRemove[i];
+                    if (_players.Remove(guid, out var removed)
+                        && removed.ObjectId is > 0
+                        && _playerGuidsByObjectId.TryGetValue(removed.ObjectId.Value, out var owner)
+                        && owner == guid)
+                    {
+                        _playerGuidsByObjectId.Remove(removed.ObjectId.Value);
+                    }
                 }
             }
         }
-
-        var objectId = TrackingPacketValueConverter.ToLong(
-            Get(packet.Parameters, 0));
-        var characterGuid = TrackingPacketValueConverter.ToGuid(
-            Get(packet.Parameters, 1));
-        var characterName = Get(packet.Parameters, 2)?.ToString()?.Trim();
-        if (objectId > 0 && characterGuid is not null)
-        {
-            _localPlayerGuid = characterGuid;
-            AddOrUpdatePlayer(
-                characterGuid.Value,
-                objectId,
-                characterName,
-                isInParty: true);
-        }
-
-        AddLifecycleEvent(new TrackingCombatLifecycleEvent(
-            ++_latestLifecycleSequence,
-            observedAt,
-            TrackingCombatLifecycleEventKind.ZoneChanged,
-            _latestSequence)
-        {
-            Participant = objectId > 0 && characterGuid is not null
-                ? new TrackingCombatParticipant(
-                    objectId,
-                    TrackingCombatParticipantType.Player)
-                {
-                    CharacterGuid = characterGuid,
-                    Name = characterName ?? string.Empty,
-                    IsInParty = true,
-                    IsLocalPlayer = true
-                }
-                : null,
-            Zone = JoinClusterResolver.ExtractZone(packet.Parameters)
-        });
     }
 
     public IReadOnlyList<TrackingCombatHealthEvent> Snapshot()
@@ -319,7 +351,7 @@ internal sealed class TrackingCombatHealthEventAccumulator
         var objectId = TrackingPacketValueConverter.ToLong(Get(parameters, 0));
         var characterGuid =
             TrackingPacketValueConverter.ToGuid(Get(parameters, 7));
-        if (objectId <= 0 || characterGuid is null)
+        if (objectId <= 0 || characterGuid is null || characterGuid.Value == Guid.Empty)
         {
             return;
         }
@@ -328,8 +360,9 @@ internal sealed class TrackingCombatHealthEventAccumulator
             characterGuid.Value,
             objectId,
             Get(parameters, 1)?.ToString()?.Trim(),
-            _players.TryGetValue(characterGuid.Value, out var existing)
-            && existing.IsInParty);
+            (_players.TryGetValue(characterGuid.Value, out var existing)
+             && existing.IsInParty)
+            || characterGuid.Value == _localPlayerGuid);
 
         if (_players.TryGetValue(characterGuid.Value, out var player))
         {
@@ -681,7 +714,7 @@ internal sealed class TrackingCombatHealthEventAccumulator
     {
         var characterGuid =
             TrackingPacketValueConverter.ToGuid(Get(parameters, 1));
-        if (characterGuid is null)
+        if (characterGuid is null || characterGuid.Value == Guid.Empty)
         {
             return;
         }
@@ -703,7 +736,7 @@ internal sealed class TrackingCombatHealthEventAccumulator
     {
         var characterGuid =
             TrackingPacketValueConverter.ToGuid(Get(parameters, 1));
-        if (characterGuid is null)
+        if (characterGuid is null || characterGuid.Value == Guid.Empty)
         {
             return;
         }
@@ -1030,9 +1063,20 @@ internal sealed class TrackingCombatHealthEventAccumulator
             return;
         }
 
-        if (player.ObjectId is > 0)
+        if (player.ObjectId is > 0
+            && player.ObjectId.Value != objectId.Value
+            && _playerGuidsByObjectId.TryGetValue(player.ObjectId.Value, out var previousMappedGuid)
+            && previousMappedGuid == characterGuid)
         {
             _playerGuidsByObjectId.Remove(player.ObjectId.Value);
+        }
+
+        if (_playerGuidsByObjectId.TryGetValue(objectId.Value, out var displacedGuid)
+            && displacedGuid != characterGuid
+            && _players.TryGetValue(displacedGuid, out var displacedPlayer)
+            && displacedPlayer.ObjectId == objectId.Value)
+        {
+            displacedPlayer.ObjectId = null;
         }
 
         player.ObjectId = objectId;

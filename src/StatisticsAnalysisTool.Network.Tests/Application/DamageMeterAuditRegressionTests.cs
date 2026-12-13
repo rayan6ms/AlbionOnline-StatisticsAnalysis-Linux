@@ -322,4 +322,246 @@ public class DamageMeterAuditRegressionTests
 
         partyPanel.HeaderMembers.Select(m => m.Username).Should().Equal("LocalHero");
     }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FivePlayerParty_ReusedObjectIdsAcrossClusterChange_RegistersAllFiveOnDamageMeter(bool withChangeCluster)
+    {
+        var accumulator = new TrackingPacketAccumulator();
+        var guids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
+        var names = new[] { "LocalHero", "AllyTwo", "AllyThree", "AllyFour", "AllyFive" };
+        var townStrangerGuid = Guid.NewGuid();
+
+        // Zone 1 (e.g. Morgana's Rest): all 5 party members + a non-party town player have ObjectIds.
+        accumulator.Add(new ResponsePacket((short) OperationCodes.Join, new Dictionary<byte, object>
+        {
+            [0] = 100L,
+            [1] = guids[0].ToByteArray(),
+            [2] = names[0],
+            [8] = "4001"
+        }), BaseTime);
+        accumulator.Add(new EventPacket((short) EventCodes.PartyJoined, new Dictionary<byte, object>
+        {
+            [8] = guids.SelectMany(g => g.ToByteArray()).ToArray(),
+            [9] = names
+        }), BaseTime.AddSeconds(1));
+
+        for (var i = 1; i < 5; i++)
+        {
+            accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+            {
+                [0] = 200L + i,
+                [1] = names[i],
+                [7] = guids[i].ToByteArray()
+            }), BaseTime.AddSeconds(1 + i));
+        }
+
+        // Non-party player seen in Zone 1 with ObjectId 350.
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 350L,
+            [1] = "TownStranger",
+            [7] = townStrangerGuid.ToByteArray()
+        }), BaseTime.AddSeconds(6));
+
+        // Transition to Zone 2 (e.g. dungeon / portal zone).
+        if (withChangeCluster)
+        {
+            accumulator.Add(new ResponsePacket((short) OperationCodes.ChangeCluster, new Dictionary<byte, object>
+            {
+                [0] = "4002"
+            }), BaseTime.AddSeconds(10));
+        }
+
+        accumulator.Add(new ResponsePacket((short) OperationCodes.Join, new Dictionary<byte, object>
+        {
+            [0] = 101L,
+            [1] = guids[0].ToByteArray(),
+            [2] = names[0],
+            [8] = "4002"
+        }), BaseTime.AddSeconds(11));
+
+        // Zone 2 spawns in a different order and reuses Zone 1 ObjectIds:
+        // AllyFive gets AllyTwo's old ObjectId (201); AllyFour gets TownStranger's old ObjectId (350).
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 201L,
+            [1] = names[4],
+            [7] = guids[4].ToByteArray()
+        }), BaseTime.AddSeconds(12));
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 350L,
+            [1] = names[3],
+            [7] = guids[3].ToByteArray()
+        }), BaseTime.AddSeconds(13));
+        // Now AllyTwo and TownStranger spawn with new ObjectIds — their stale Zone 1 ObjectIds (201, 350)
+        // must NOT erase AllyFive or AllyFour from the ObjectId index.
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 501L,
+            [1] = names[1],
+            [7] = guids[1].ToByteArray()
+        }), BaseTime.AddSeconds(14));
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 502L,
+            [1] = names[2],
+            [7] = guids[2].ToByteArray()
+        }), BaseTime.AddSeconds(15));
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 600L,
+            [1] = "TownStranger",
+            [7] = townStrangerGuid.ToByteArray()
+        }), BaseTime.AddSeconds(16));
+
+        accumulator.Add(new EventPacket((short) EventCodes.NewMob, new Dictionary<byte, object>
+        {
+            [0] = 900L,
+            [1] = 42
+        }), BaseTime.AddSeconds(17));
+
+        // All 5 party members hit the mob.
+        var zone2ObjectIds = new[] { 101L, 501L, 502L, 350L, 201L };
+        for (var i = 0; i < zone2ObjectIds.Length; i++)
+        {
+            accumulator.Add(new EventPacket((short) EventCodes.HealthUpdate, new Dictionary<byte, object>
+            {
+                [0] = 900L,
+                [2] = -500d - (i * 100d),
+                [3] = 5000d - (i * 600d),
+                [4] = (byte) 1,
+                [6] = zone2ObjectIds[i],
+                [7] = (short) (10 + i)
+            }), BaseTime.AddSeconds(20 + i));
+        }
+
+        var snapshot = accumulator.CreateSnapshot(BaseTime.AddSeconds(30));
+        snapshot.CombatHealthEvents.Should().HaveCount(5);
+        snapshot.CombatHealthEvents.Select(e => e.Causer.Name).Should().BeEquivalentTo(names);
+
+        var sessionService = new DamageMeterSessionService();
+        var session = sessionService.Apply(snapshot);
+        session.Players.Should().HaveCount(5);
+        session.Players.Select(p => p.Name).Should().BeEquivalentTo(names);
+    }
+
+    [Test]
+    public void FivePlayerParty_NewCharacterArrivingBetweenChangeClusterAndJoin_IsPreservedOnDamageMeter()
+    {
+        var accumulator = new TrackingPacketAccumulator();
+        var guids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
+        var names = new[] { "LocalHero", "AllyTwo", "AllyThree", "AllyFour", "AllyFive" };
+
+        accumulator.Add(new ResponsePacket((short) OperationCodes.Join, new Dictionary<byte, object>
+        {
+            [0] = 100L,
+            [1] = guids[0].ToByteArray(),
+            [2] = names[0],
+            [8] = "4001"
+        }), BaseTime);
+        accumulator.Add(new EventPacket((short) EventCodes.PartyJoined, new Dictionary<byte, object>
+        {
+            [8] = guids.SelectMany(g => g.ToByteArray()).ToArray(),
+            [9] = names
+        }), BaseTime.AddSeconds(1));
+
+        // Zone change begins with ChangeCluster.
+        accumulator.Add(new ResponsePacket((short) OperationCodes.ChangeCluster, new Dictionary<byte, object>
+        {
+            [0] = "4002"
+        }), BaseTime.AddSeconds(5));
+
+        // AllyFive's NewCharacter arrives before the fragmented Join response finishes.
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 250L,
+            [1] = names[4],
+            [7] = guids[4].ToByteArray()
+        }), BaseTime.AddSeconds(6));
+
+        accumulator.Add(new ResponsePacket((short) OperationCodes.Join, new Dictionary<byte, object>
+        {
+            [0] = 101L,
+            [1] = guids[0].ToByteArray(),
+            [2] = names[0],
+            [8] = "4002"
+        }), BaseTime.AddSeconds(7));
+
+        for (var i = 1; i < 4; i++)
+        {
+            accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+            {
+                [0] = 210L + i,
+                [1] = names[i],
+                [7] = guids[i].ToByteArray()
+            }), BaseTime.AddSeconds(7 + i));
+        }
+
+        // All 5 deal damage to mob 900.
+        var zone2ObjectIds = new[] { 101L, 211L, 212L, 213L, 250L };
+        for (var i = 0; i < zone2ObjectIds.Length; i++)
+        {
+            accumulator.Add(new EventPacket((short) EventCodes.HealthUpdate, new Dictionary<byte, object>
+            {
+                [0] = 900L,
+                [2] = -400d,
+                [3] = 2000d - (i * 400d),
+                [4] = (byte) 1,
+                [6] = zone2ObjectIds[i],
+                [7] = (short) 10
+            }), BaseTime.AddSeconds(15 + i));
+        }
+
+        var snapshot = accumulator.CreateSnapshot(BaseTime.AddSeconds(25));
+        var session = new DamageMeterSessionService().Apply(snapshot);
+        session.Players.Should().HaveCount(5);
+        session.Players.Select(p => p.Name).Should().BeEquivalentTo(names);
+    }
+
+    [Test]
+    public void PartyJoined_BoxedByteGuidArrays_AreRecognizedByCombatAccumulator()
+    {
+        var accumulator = new TrackingPacketAccumulator();
+        var localGuid = Guid.NewGuid();
+        var allyGuid = Guid.NewGuid();
+
+        accumulator.Add(new ResponsePacket((short) OperationCodes.Join, new Dictionary<byte, object>
+        {
+            [0] = 100L,
+            [1] = localGuid.ToByteArray().Cast<object>().ToArray(),
+            [2] = "LocalHero",
+            [8] = "4001"
+        }), BaseTime);
+        accumulator.Add(new EventPacket((short) EventCodes.PartyJoined, new Dictionary<byte, object>
+        {
+            [8] = new object[]
+            {
+                localGuid.ToByteArray().Cast<object>().ToArray(),
+                allyGuid.ToByteArray().Cast<object>().ToArray()
+            },
+            [9] = new object[] { "LocalHero", "BoxedAlly" }
+        }), BaseTime.AddSeconds(1));
+        accumulator.Add(new EventPacket((short) EventCodes.NewCharacter, new Dictionary<byte, object>
+        {
+            [0] = 200L,
+            [1] = "BoxedAlly",
+            [7] = allyGuid.ToByteArray().Cast<object>().ToArray()
+        }), BaseTime.AddSeconds(2));
+        accumulator.Add(new EventPacket((short) EventCodes.HealthUpdate, new Dictionary<byte, object>
+        {
+            [0] = 900L,
+            [2] = -300d,
+            [3] = 700d,
+            [4] = (byte) 1,
+            [6] = 200L,
+            [7] = (short) 10
+        }), BaseTime.AddSeconds(3));
+
+        var snapshot = accumulator.CreateSnapshot(BaseTime.AddSeconds(4));
+        snapshot.CombatHealthEvents.Should().ContainSingle();
+        snapshot.CombatHealthEvents[0].Causer.Name.Should().Be("BoxedAlly");
+        snapshot.CombatHealthEvents[0].Causer.CharacterGuid.Should().Be(allyGuid);
+    }
 }
