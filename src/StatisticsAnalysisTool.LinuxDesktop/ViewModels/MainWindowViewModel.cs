@@ -5121,6 +5121,14 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 ev.JoinParents.Secondary,
                 mapType == StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.StaticDungeon)
             : loc.Index ?? string.Empty;
+        var worldMapDataType = worldEntry?.Type;
+        if (string.IsNullOrWhiteSpace(worldMapDataType)
+            && mapType == StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMapType.RandomDungeon
+            && !string.IsNullOrWhiteSpace(sourceCluster)
+            && _worldCatalog.TryGet(sourceCluster, out var sourceWorldEntry))
+        {
+            worldMapDataType = sourceWorldEntry?.Type;
+        }
         return new StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonCaptureZoneResolution(
             mapType,
             mapGuid,
@@ -5130,7 +5138,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             clusterFile,
             clusterDisplayName,
             clusterDisplayName,
-            worldEntry?.Type ?? string.Empty,
+            worldMapDataType ?? string.Empty,
             StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonMistsRarity.Unknown,
             StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonTier.Unknown,
             StatisticsAnalysisTool.ApplicationCore.Dungeons.CurrentDungeonTier.Unknown);

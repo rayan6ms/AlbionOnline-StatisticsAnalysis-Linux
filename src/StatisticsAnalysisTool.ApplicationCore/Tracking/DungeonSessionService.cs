@@ -123,6 +123,10 @@ public sealed class DungeonSessionService
             foreach (var run in _runs)
             {
                 ReapplyClusterType(run);
+                if (!run.IsRestoredHistory)
+                {
+                    ReapplyMobs(run);
+                }
             }
 
             return UpdateCurrent(
@@ -766,7 +770,7 @@ public sealed class DungeonSessionService
 
         if (!run.IsLevelLockedFromEntrance)
         {
-            run.Level = -1;
+            run.Level = run.HasEntranceZeroLevel ? 0 : -1;
         }
 
         foreach (var dungeonEvent in run.MobEvents)
@@ -1064,12 +1068,16 @@ public sealed class DungeonSessionService
         DungeonRun run,
         RandomDungeonExit entrance)
     {
-        run.MobHitPointsFactor =
-            CurrentDungeonRules.GetDungeonMobHitPointsFactor(
-                entrance.DungeonType);
-        run.ZoneLootFactor =
+        var exitZoneLootFactor =
             CurrentDungeonRules.GetDungeonZoneLootFactor(
                 entrance.DungeonType);
+        if (exitZoneLootFactor > 0d)
+        {
+            run.MobHitPointsFactor =
+                CurrentDungeonRules.GetDungeonMobHitPointsFactor(
+                    entrance.DungeonType);
+            run.ZoneLootFactor = exitZoneLootFactor;
+        }
 
         var exitTier = CurrentDungeonRules.GetDungeonTierFromExit(
             entrance.UniqueName);
@@ -1103,7 +1111,8 @@ public sealed class DungeonSessionService
             && entrance.Level is >= 0 and <= 4)
         {
             run.Level = entrance.Level;
-            run.IsLevelLockedFromEntrance = true;
+            run.HasEntranceZeroLevel = entrance.Level == 0;
+            run.IsLevelLockedFromEntrance = entrance.Level > 0;
         }
     }
 
@@ -1124,6 +1133,20 @@ public sealed class DungeonSessionService
         run.ClusterType = DungeonSessionClassifier.GetClusterType(
             _worldCatalog,
             run.MainMapIndex);
+        if (run.MapType == DungeonSessionMapType.RandomDungeon
+            && run.ZoneLootFactor <= 0d
+            && _worldCatalog.TryGet(run.MainMapIndex, out var entry)
+            && !string.IsNullOrWhiteSpace(entry?.Type))
+        {
+            var worldZoneLootFactor =
+                CurrentDungeonRules.GetDungeonZoneLootFactor(entry.Type);
+            if (worldZoneLootFactor > 0d)
+            {
+                run.MobHitPointsFactor =
+                    CurrentDungeonRules.GetDungeonMobHitPointsFactor(entry.Type);
+                run.ZoneLootFactor = worldZoneLootFactor;
+            }
+        }
     }
 
     private DungeonRun? FindRun(Guid? mapGuid)
@@ -1310,6 +1333,7 @@ public sealed class DungeonSessionService
         public DungeonSessionRunStatus Status { get; set; }
         public int Tier { get; set; }
         public int Level { get; set; } = -1;
+        public bool HasEntranceZeroLevel { get; set; }
         public bool IsLevelLockedFromEntrance { get; set; }
         public bool IsTierLockedFromEntrance { get; set; }
         public double MobHitPointsFactor { get; set; } = 1d;

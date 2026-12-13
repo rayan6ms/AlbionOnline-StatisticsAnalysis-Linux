@@ -60,7 +60,7 @@ internal sealed class TrackingDashboardDungeonAccumulator
                 Position = Position(p.GetValueOrDefault((byte)1), out var incomplete),
                 UniqueName = String(p, 3) ?? string.Empty, DungeonType = String(p, 4) ?? string.Empty,
                 Level = p.ContainsKey(9) ? Int(p[9]) : -1,
-                IsAlreadyEntered = p.GetValueOrDefault((byte)10) as bool? ?? false,
+                IsAlreadyEntered = TrackingPacketValueConverter.ToBool(p.GetValueOrDefault((byte)10)),
                 HasIncompleteEvidence = incomplete || HasNull(p, 3, 4)
             });
         }

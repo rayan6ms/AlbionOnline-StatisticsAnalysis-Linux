@@ -890,12 +890,22 @@ public sealed class CurrentDungeonSessionHost
                     transition.ClusterIndex,
                     transition.ClusterUniqueName,
                     transition.ClusterUniqueClusterName);
+                var fallbackZoneLootFactor =
+                    CurrentDungeonRules.GetDungeonZoneLootFactor(
+                        transition.WorldMapDataType);
                 return new MutableDungeonRun(
                     guid,
                     transition.MapType,
                     mode,
                     mainMapIndex,
-                    transition.UtcNow);
+                    transition.UtcNow)
+                {
+                    MobHitPointsFactor = fallbackZoneLootFactor > 0d
+                        ? CurrentDungeonRules.GetDungeonMobHitPointsFactor(
+                            transition.WorldMapDataType)
+                        : 1d,
+                    ZoneLootFactor = fallbackZoneLootFactor
+                };
             case CurrentDungeonMapType.CorruptedDungeon:
                 return new MutableDungeonRun(
                     guid,
@@ -1021,12 +1031,16 @@ public sealed class CurrentDungeonSessionHost
         switch (run.MapType)
         {
             case CurrentDungeonMapType.RandomDungeon:
-                run.MobHitPointsFactor =
-                    CurrentDungeonRules.GetDungeonMobHitPointsFactor(
-                        exit.DungeonType);
-                run.ZoneLootFactor =
+                var exitZoneLootFactor =
                     CurrentDungeonRules.GetDungeonZoneLootFactor(
                         exit.DungeonType);
+                if (exitZoneLootFactor > 0d)
+                {
+                    run.MobHitPointsFactor =
+                        CurrentDungeonRules.GetDungeonMobHitPointsFactor(
+                            exit.DungeonType);
+                    run.ZoneLootFactor = exitZoneLootFactor;
+                }
                 run.TrySetTierFromEntrance(
                     CurrentDungeonRules.GetDungeonTierFromExit(
                         exit.UniqueName));
@@ -1355,6 +1369,7 @@ public sealed class CurrentDungeonSessionHost
             CurrentDungeonTier.Unknown;
         public int Level { get; private set; } = -1;
         public bool IsLevelLockedFromEntrance { get; private set; }
+        public bool IsLevelLockedFromLootFactor { get; private set; }
         public bool IsTierLockedFromEntrance { get; private set; }
         public double MobHitPointsFactor { get; set; } = 1d;
         public double ZoneLootFactor { get; set; }
@@ -1562,7 +1577,11 @@ public sealed class CurrentDungeonSessionHost
                 return false;
             }
 
-            IsLevelLockedFromEntrance = true;
+            if (level > 0)
+            {
+                IsLevelLockedFromEntrance = true;
+            }
+
             if (Level == level)
             {
                 return false;
@@ -1574,7 +1593,10 @@ public sealed class CurrentDungeonSessionHost
 
         public bool TrySetLevelFromMob(int level)
         {
-            if (IsLevelLockedFromEntrance || level is < 0 or > 4 || level <= Level)
+            if (IsLevelLockedFromEntrance
+                || IsLevelLockedFromLootFactor
+                || level is < 0 or > 4
+                || level <= Level)
             {
                 return false;
             }
@@ -1586,8 +1608,13 @@ public sealed class CurrentDungeonSessionHost
         public bool TrySetLevelFromLootFactor(int level)
         {
             if (IsLevelLockedFromEntrance
-                || level is < 0 or > 4
-                || Level == level)
+                || level is < 0 or > 4)
+            {
+                return false;
+            }
+
+            IsLevelLockedFromLootFactor = true;
+            if (Level == level)
             {
                 return false;
             }

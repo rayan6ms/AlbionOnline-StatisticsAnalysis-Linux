@@ -768,6 +768,120 @@ public class DungeonSessionServiceTests
     }
 
     [Test]
+    public void Apply_UpgradesProvisionalZeroEntranceLevelFromMobHpAndChestLootFactor()
+    {
+        var captureStartedAt = At(0);
+        var characterGuid = Guid.NewGuid();
+        var dungeonGuid = Guid.NewGuid();
+        var exitPos = new TrackingWorldPosition(10f, 10f);
+        var service = new DungeonSessionService(captureStartedAt);
+        service.SetWorldCatalog(new WorldCatalog(
+        [
+            new WorldCatalogEntry(
+                "0313",
+                "Drownfield Fen",
+                "OPENPVP_BLACK_5",
+                "0313_WRL_SW_AUTO_T5_KPR_OUT_Q5.cluster.xml",
+                "true",
+                "OUT_Q5",
+                [])
+        ]));
+        service.SetMobCatalog(new MobCatalog(
+        [
+            new MobCatalogEntry("T6_MOB_RD_KEEPER", 6, 1000, "@MOB_T6_RD", string.Empty, "KEEPER")
+        ]));
+
+        var sourceMap = Map(1, At(1), "0313", "0313") with { CharacterGuid = characterGuid };
+        var dungeonMap = Map(2, At(3), Random(dungeonGuid), "0313") with
+        {
+            Zone = new TrackingZoneIdentity(Random(dungeonGuid), "0313")
+            {
+                SourceExitPosition = exitPos
+            },
+            CharacterGuid = characterGuid
+        };
+        var snapshot = Snapshot(At(10), captureStartedAt, 2, sourceMap, dungeonMap) with
+        {
+            DashboardDungeonEvents =
+            [
+                new TrackingDashboardDungeonEvent(
+                    1,
+                    1,
+                    TrackingDashboardDungeonEventKind.ExitDiscovered,
+                    new TrackingDashboardDungeonLocation("0313", string.Empty))
+                {
+                    ObjectId = 9010,
+                    Position = exitPos,
+                    UniqueName = "T6_KEEPER",
+                    DungeonType = "DUNGEON",
+                    Level = 0,
+                    IsAlreadyEntered = false
+                },
+                new TrackingDashboardDungeonEvent(
+                    2,
+                    2,
+                    TrackingDashboardDungeonEventKind.ExitSelected,
+                    new TrackingDashboardDungeonLocation("0313", string.Empty))
+                {
+                    ObjectId = 9010
+                }
+            ],
+            LatestDashboardDungeonEventSequence = 2,
+            DungeonEvents =
+            [
+                Dungeon(1, At(4), TrackingDungeonEventKind.MobDiscovered, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 505,
+                    MobIndex = 16,
+                    // Quality 5 zone HP factor = 1.20; .4 dungeon HP factor = 1.84
+                    HitPointsMax = 1000 * 1.20 * 1.84
+                },
+                Dungeon(2, At(5), TrackingDungeonEventKind.PointOfInterestDiscovered, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 780,
+                    UniqueName = "KEEPER_VETERAN_CHEST_RARE"
+                },
+                Dungeon(3, At(6), TrackingDungeonEventKind.PointOfInterestOpened, 2, Random(dungeonGuid), characterGuid) with
+                {
+                    ObjectId = 780,
+                    OpenedByParty = true,
+                    // Quality 5 zone loot factor = 3.4; .4 dungeon loot factor = 3.1832
+                    LootFactor = 3.4d * 3.1832d
+                }
+            ],
+            LatestDungeonEventSequence = 3
+        };
+
+        var result = service.Apply(snapshot, At(10));
+        result.ActiveRun!.Tier.Should().Be(6);
+        result.ActiveRun.Level.Should().Be(4);
+        result.ActiveRun.IsLevelLockedFromEntrance.Should().BeFalse();
+    }
+
+    [Test]
+    public void Accumulator_ParsesNumericAlreadyEnteredFlagOnRandomDungeonExit()
+    {
+        var accumulator = new TrackingPacketAccumulator();
+        accumulator.Add(new EventPacket(
+            (short)EventCodes.NewRandomDungeonExit,
+            new Dictionary<byte, object>
+            {
+                [0] = 9011,
+                [1] = new[] { 10f, 20f },
+                [3] = "T6_KEEPER",
+                [4] = "OPENPVP_BLACK_5",
+                [9] = (byte)0,
+                [10] = (byte)1
+            }),
+            At(1));
+
+        var exit = accumulator.CreateSnapshot(At(2)).DashboardDungeonEvents
+            .Single(x => x.Kind == TrackingDashboardDungeonEventKind.ExitDiscovered);
+        exit.Level.Should().Be(0);
+        exit.IsAlreadyEntered.Should().BeTrue();
+    }
+
+    [Test]
     public void SetMistsCatalog_PreservesTierAndLevelOfRestoredHistoryRuns()
     {
         var service = new DungeonSessionService(At(40));

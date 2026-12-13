@@ -138,6 +138,119 @@ public sealed class CurrentDungeonSessionHostTests
     }
 
     [Test]
+    public void EntranceZeroLevel_RemainsProvisionalAndUpgradesFromMobHpOrChestLootFactor()
+    {
+        var host = new CurrentDungeonSessionHost();
+        var mobCatalog = new MobCatalog([
+            new MobCatalogEntry(
+                "T6_MOB_RD_KEEPER_AXE",
+                6,
+                1000,
+                string.Empty,
+                string.Empty,
+                "KEEPER")
+        ]);
+
+        // Group dungeon exit where butterflies were cleared (Level = 0, IsAlreadyEntered = false)
+        // and DungeonType lacks zone quality, falling back to WorldMapDataType = OPENPVP_BLACK_5.
+        host.AddRandomDungeonExit(new CurrentDungeonExitInfo(
+            42,
+            "0313",
+            new CurrentDungeonWorldPosition(10, 10),
+            "T6_EXIT_KEEPER",
+            "DUNGEON",
+            Level: 0,
+            IsAlreadyEntered: false));
+        host.SelectRandomDungeonExit(42);
+
+        var runGuid = Guid.NewGuid();
+        var entered = host.EnterCluster(CreateTransition(
+            CurrentDungeonMapType.RandomDungeon,
+            runGuid,
+            sourceClusterIndex: "0313",
+            clusterSourceClusterIndex: "0313",
+            sourceExitPosition: new CurrentDungeonWorldPosition(10, 10),
+            worldMapDataType: "OPENPVP_BLACK_5",
+            partySize: 5,
+            utcNow: BaseUtc));
+
+        entered.ActiveRun.Should().NotBeNull();
+        entered.ActiveRun!.Tier.Should().Be(CurrentDungeonTier.T6);
+        entered.ActiveRun.Level.Should().Be(0);
+
+        // Quality 5 Black Zone HP factor = 1.20; .4 dungeon HP factor = 1.84 => 2208 HP upgrades 0 -> 4.
+        host.ApplyMobObserved(16, 1000 * 1.20 * 1.84, runGuid, mobCatalog)
+            .Should()
+            .BeTrue();
+        host.GetRunsSnapshot(BaseUtc.AddSeconds(30))[0].Level.Should().Be(4);
+
+        // Exact chest loot factor (3.4 * 3.1832 for Q5 BZ .4) confirms level 4 and locks against mob noise.
+        host.RegisterDungeonChest(
+                88,
+                "KEEPER_VETERAN_CHEST_RARE",
+                CurrentDungeonTreasureRarity.Rare)
+            .Should()
+            .BeTrue();
+        host.ApplyLootChestFactor(88, 3.4d * 3.1832d);
+        host.GetRunsSnapshot(BaseUtc.AddSeconds(40))[0].Level.Should().Be(4);
+    }
+
+    [Test]
+    public void LootFactor_OverridesMisestimatedMobLevelAndLocksAgainstLaterMobNoise()
+    {
+        var host = new CurrentDungeonSessionHost();
+        var mobCatalog = new MobCatalog([
+            new MobCatalogEntry(
+                "T6_MOB_RD_KEEPER_AXE",
+                6,
+                1000,
+                string.Empty,
+                string.Empty,
+                "KEEPER")
+        ]);
+
+        host.AddRandomDungeonExit(new CurrentDungeonExitInfo(
+            43,
+            "0313",
+            new CurrentDungeonWorldPosition(10, 10),
+            "T6_EXIT_KEEPER",
+            "OPENPVP_BLACK_5",
+            Level: 0,
+            IsAlreadyEntered: false));
+        host.SelectRandomDungeonExit(43);
+
+        var runGuid = Guid.NewGuid();
+        host.EnterCluster(CreateTransition(
+            CurrentDungeonMapType.RandomDungeon,
+            runGuid,
+            sourceClusterIndex: "0313",
+            clusterSourceClusterIndex: "0313",
+            sourceExitPosition: new CurrentDungeonWorldPosition(10, 10),
+            utcNow: BaseUtc));
+
+        // First mob overestimates level 2; exact .0 chest loot factor (3.4 * 1.0) corrects it back to 0
+        // and prevents a later high-HP mob from overwriting the exact chest-derived level.
+        host.ApplyMobObserved(16, 1000 * 1.20 * 1.35, runGuid, mobCatalog)
+            .Should()
+            .BeTrue();
+        host.GetRunsSnapshot(BaseUtc.AddSeconds(10))[0].Level.Should().Be(2);
+
+        host.RegisterDungeonChest(
+                89,
+                "KEEPER_VETERAN_CHEST_STANDARD",
+                CurrentDungeonTreasureRarity.Common)
+            .Should()
+            .BeTrue();
+        host.ApplyLootChestFactor(89, 3.4d * 1.0d).Should().BeTrue();
+        host.GetRunsSnapshot(BaseUtc.AddSeconds(20))[0].Level.Should().Be(0);
+
+        host.ApplyMobObserved(16, 1000 * 1.20 * 1.84, runGuid, mobCatalog)
+            .Should()
+            .BeFalse();
+        host.GetRunsSnapshot(BaseUtc.AddSeconds(30))[0].Level.Should().Be(0);
+    }
+
+    [Test]
     public void V10Modes_HandleDragonAreaStaticDungeonMistsAndFloorLifecycle()
     {
         var host = new CurrentDungeonSessionHost();
