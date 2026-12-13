@@ -1581,10 +1581,13 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
     private readonly LinuxItemImageService? _itemImageService;
     private readonly CancellationToken _cancellationToken;
     private readonly Action<bool>? _onTrackingActiveChanged;
+    private readonly Func<DateTimeOffset> _nowProvider;
     private readonly HashSet<DungeonRunIdentity> _expandedLootRuns = [];
     private readonly HashSet<DungeonRunIdentity> _expandedChestRuns = [];
     private readonly HashSet<DungeonRunIdentity> _expandedCombatEventRuns = [];
     private readonly Dictionary<DungeonRunIdentity, HashSet<(bool IsOtherLoot, long SourceObjectId)>> _expandedLootGroups = [];
+    private readonly HashSet<string> _selectedV10Hashes = new(StringComparer.Ordinal);
+    private Dictionary<DungeonRunIdentity, string> _v10OnlyHashesByIdentity = [];
     private readonly CurrentDungeonSessionHost _v10Host = new();
     private readonly Func<TrackingDashboardDungeonEvent, CurrentDungeonCaptureZoneResolution?> _v10ClusterResolver;
     private readonly Func<int, string> _v10UniqueItemNameResolver;
@@ -1627,13 +1630,15 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         MistsCatalog? v10MistsCatalog = null,
         Func<int, string>? v10UniqueItemNameResolver = null,
         Func<int>? getPartySize = null,
-        Action<bool>? onTrackingActiveChanged = null)
+        Action<bool>? onTrackingActiveChanged = null,
+        Func<DateTimeOffset>? nowProvider = null)
     {
         _feature = feature ?? throw new ArgumentNullException(nameof(feature));
         Translations = translations
             ?? throw new ArgumentNullException(nameof(translations));
         _fixtureMode = NormalizeFixture(fixtureMode);
         _fixtureNow = fixtureNow ?? FixtureNow;
+        _nowProvider = nowProvider ?? (() => DateTimeOffset.UtcNow);
         _mapNameResolver = mapNameResolver
             ?? (index => string.IsNullOrWhiteSpace(index)
                 ? Translations.Unknown
@@ -1789,7 +1794,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
     public bool IsSoundActive =>
         _feature.PresentationSettings.IsDungeonClosedSoundActive;
     public bool CanDeleteSelected =>
-        _projection.SelectedRuns.Count > 0;
+        _projection.SelectedRuns.Count > 0 || _selectedV10Hashes.Count > 0;
     public string MostValuableLootName =>
         _projection.Statistics.MostValuableLoot?.UniqueName ?? string.Empty;
     public string MostValuableLootValue =>
@@ -2141,10 +2146,12 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             case DungeonRunDeleteScope.Selected:
                 var hashesToRemove = selectedRunsBeforeDelete
                     .Select(run => FindMatchingV10Run(run, v10RunsBeforeDelete)?.DungeonHash)
+                    .Concat(_selectedV10Hashes)
                     .Where(hash => !string.IsNullOrWhiteSpace(hash))
                     .Cast<string>()
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
+                _selectedV10Hashes.Clear();
                 if (hashesToRemove.Length > 0)
                 {
                     v10Changed = _v10Host.RemoveByHashes(hashesToRemove) > 0;
@@ -2154,7 +2161,9 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
 
         if (v10Changed)
         {
-            _hasV10LiveRuns = _v10Host.GetRunsSnapshot().Count > 0;
+            var remainingV10 = _v10Host.GetRunsSnapshot();
+            _hasV10LiveRuns = remainingV10.Count > 0;
+            _selectedV10Hashes.IntersectWith(remainingV10.Select(run => run.DungeonHash));
             if (_v10Lifecycle is { IsQuiesced: false } lifecycle)
             {
                 ScheduleV10Save(lifecycle);
@@ -2241,7 +2250,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                 .Select(option => option.Value)
                 .ToHashSet());
         _projection = _fixtureSession is null
-            ? _feature.SetFilter(filter)
+            ? _feature.SetFilter(filter, CurrentNow())
             : DungeonFeatureProjection.Create(
                 _fixtureSession,
                 filter,
@@ -2250,8 +2259,12 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         Rebuild();
     }
 
+    private DateTimeOffset CurrentNow() =>
+        _fixtureSession is not null ? _fixtureNow : _nowProvider();
+
     private void Rebuild()
     {
+        var now = CurrentNow();
         var stats = _projection.Statistics;
         _metrics =
         [
@@ -2280,28 +2293,41 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         var v10Runs = _hasV10LiveRuns
             ? _v10Host.GetRunsSnapshot()
             : [];
-        _historyRuns = _projection.FilteredRuns
-            .Where(run =>
-                (run.MapType == DungeonSessionMapType.RandomDungeon
-                 && run.Mode is (DungeonSessionMode.Solo
-                     or DungeonSessionMode.Standard
-                     or DungeonSessionMode.Avalon))
-                || run.MapType == DungeonSessionMapType.HellGate
-                || run.Mode == DungeonSessionMode.HellGate
-                || run.MapType == DungeonSessionMapType.CorruptedDungeon
-                || run.Mode == DungeonSessionMode.Corrupted
-                || run.MapType == DungeonSessionMapType.Expedition
-                || run.Mode == DungeonSessionMode.Expedition
-                || run.MapType == DungeonSessionMapType.Mists
-                || run.Mode == DungeonSessionMode.Mists
-                || run.MapType == DungeonSessionMapType.MistsDungeon
-                || run.Mode == DungeonSessionMode.MistsDungeon
-                || run.MapType == DungeonSessionMapType.AbyssalDepths
-                || run.Mode == DungeonSessionMode.AbyssalDepths)
-            .Select(run =>
+        _selectedV10Hashes.IntersectWith(v10Runs.Select(run => run.DungeonHash));
+
+        var unifiedEntries = BuildUnifiedDungeonEntries(v10Runs);
+        _v10OnlyHashesByIdentity = unifiedEntries
+            .Where(entry => entry.IsV10Only && entry.MatchedV10Run is not null)
+            .GroupBy(entry => DungeonRunIdentity.From(entry.LegacyRun))
+            .ToDictionary(
+                group => group.Key,
+                group => group.First().MatchedV10Run!.DungeonHash);
+
+        var entryByV10Record = new Dictionary<CurrentDungeonRunRecord, UnifiedDungeonEntry>(
+            unifiedEntries.Count,
+            ReferenceEqualityComparer.Instance);
+        var sourceRuns = new List<CurrentDungeonRunRecord>(unifiedEntries.Count);
+        foreach (var entry in unifiedEntries)
+        {
+            entryByV10Record[entry.UnifiedV10Run] = entry;
+            sourceRuns.Add(entry.UnifiedV10Run);
+        }
+
+        var periods = FilterUnifiedV10Periods(sourceRuns, now.UtcDateTime);
+        RebuildV10Analytics(periods);
+
+        _historyRuns = periods.Current
+            .Select(record => entryByV10Record[record])
+            .Where(entry => IsSupportedHistoryRun(entry.LegacyRun))
+            .Select(entry =>
             {
+                var run = entry.LegacyRun;
                 var identity = DungeonRunIdentity.From(run);
                 _expandedLootGroups.TryGetValue(identity, out var expandedGroups);
+                var isSelected = entry.IsV10Only
+                    ? entry.MatchedV10Run is not null
+                      && _selectedV10Hashes.Contains(entry.MatchedV10Run.DungeonHash)
+                    : _projection.SelectedRuns.Contains(identity);
                 return new DungeonHistoryRunViewModel(
                     run,
                     Translations,
@@ -2310,11 +2336,11 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                     _fallbackItemImage,
                     _itemImageService,
                     _cancellationToken,
-                    _projection.SelectedRuns.Contains(identity),
+                    isSelected,
                     _expandedLootRuns.Contains(identity),
                     SetRunSelected,
                     SetLootVisibility,
-                    FindMatchingV10Run(run, v10Runs),
+                    entry.MatchedV10Run,
                     _expandedChestRuns.Contains(identity),
                     _expandedCombatEventRuns.Contains(identity),
                     expandedGroups,
@@ -2366,7 +2392,6 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanDeleteSelected));
         OnPropertyChanged(nameof(MostValuableLootName));
         OnPropertyChanged(nameof(MostValuableLootValue));
-        RebuildV10Analytics();
         OnPropertyChanged(nameof(V10Analytics));
         OnPropertyChanged(nameof(V10TrackedRunsCount));
         RaiseTrackingToggleProperties();
@@ -2374,10 +2399,10 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         RaiseStatus();
     }
 
-    private void RebuildV10Analytics()
+    private CurrentDungeonFilteredPeriods FilterUnifiedV10Periods(
+        IReadOnlyList<CurrentDungeonRunRecord> sourceRuns,
+        DateTime utcNow)
     {
-        var sourceRuns = BuildUnifiedV10Runs();
-        var utcNow = _fixtureSession is not null ? _fixtureNow.UtcDateTime : DateTime.UtcNow;
         var mode = MapModeToV10(SelectedMode.Value);
         var selectedTiers = TierFilters
             .Where(t => t.IsSelected)
@@ -2387,6 +2412,32 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             .Where(l => l.IsSelected)
             .Select(l => l.Value)
             .ToHashSet();
+
+        if (SelectedTime.Value is DungeonStatisticsTimeRange.Total
+            or DungeonStatisticsTimeRange.Unknown)
+        {
+            var effectiveEnd = utcNow;
+            foreach (var run in sourceRuns)
+            {
+                var entered = run.EnterDungeonFirstTimeUtc.Kind == DateTimeKind.Utc
+                    ? run.EnterDungeonFirstTimeUtc
+                    : DateTime.SpecifyKind(run.EnterDungeonFirstTimeUtc, DateTimeKind.Utc);
+                if (entered > effectiveEnd)
+                {
+                    effectiveEnd = entered;
+                }
+            }
+
+            var allPeriods = CurrentDungeonProjection.FilterPeriods(
+                sourceRuns,
+                mode,
+                selectedTiers,
+                selectedLevels,
+                TimeSpan.FromDays(36500),
+                effectiveEnd);
+            return new CurrentDungeonFilteredPeriods(allPeriods.Current, []);
+        }
+
         var rangeDuration = SelectedTime.Value switch
         {
             DungeonStatisticsTimeRange.Today => TimeSpan.FromDays(1),
@@ -2396,13 +2447,17 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             _ => TimeSpan.FromDays(3650)
         };
 
-        var periods = CurrentDungeonProjection.FilterPeriods(
+        return CurrentDungeonProjection.FilterPeriods(
             sourceRuns,
             mode,
             selectedTiers,
             selectedLevels,
             rangeDuration,
             utcNow);
+    }
+
+    private void RebuildV10Analytics(CurrentDungeonFilteredPeriods periods)
+    {
         var analytics = CurrentDungeonProjection.ComputeAnalytics(
             periods.Current,
             periods.Previous,
@@ -2497,24 +2552,49 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
             : $"{(int)span.TotalMinutes}:{span.Seconds:00}";
     }
 
-    private IReadOnlyList<CurrentDungeonRunRecord> BuildUnifiedV10Runs()
+    private sealed record UnifiedDungeonEntry(
+        DungeonSessionRunSnapshot LegacyRun,
+        CurrentDungeonRunRecord? MatchedV10Run,
+        CurrentDungeonRunRecord UnifiedV10Run,
+        bool IsV10Only);
+
+    private static bool IsSupportedHistoryRun(DungeonSessionRunSnapshot run)
+    {
+        return run.MapType == DungeonSessionMapType.RandomDungeon
+               || run.Mode is (DungeonSessionMode.Solo
+                   or DungeonSessionMode.Standard
+                   or DungeonSessionMode.Avalon)
+               || run.MapType == DungeonSessionMapType.HellGate
+               || run.Mode == DungeonSessionMode.HellGate
+               || run.MapType == DungeonSessionMapType.CorruptedDungeon
+               || run.Mode == DungeonSessionMode.Corrupted
+               || run.MapType == DungeonSessionMapType.Expedition
+               || run.Mode == DungeonSessionMode.Expedition
+               || run.MapType == DungeonSessionMapType.Mists
+               || run.Mode == DungeonSessionMode.Mists
+               || run.MapType == DungeonSessionMapType.MistsDungeon
+               || run.Mode == DungeonSessionMode.MistsDungeon
+               || run.MapType == DungeonSessionMapType.AbyssalDepths
+               || run.Mode == DungeonSessionMode.AbyssalDepths;
+    }
+
+    private IReadOnlyList<UnifiedDungeonEntry> BuildUnifiedDungeonEntries(
+        IReadOnlyList<CurrentDungeonRunRecord> v10Runs)
     {
         var legacyRuns = _projection.Session.Runs;
-        var v10Runs = _hasV10LiveRuns
-            ? _v10Host.GetRunsSnapshot()
-            : [];
         if (v10Runs.Count == 0)
         {
-            return ConvertLegacyRunsToCurrent(legacyRuns);
-        }
-
-        if (legacyRuns.Count == 0)
-        {
-            return v10Runs;
+            return legacyRuns
+                .Select(legacy => new UnifiedDungeonEntry(
+                    legacy,
+                    null,
+                    ConvertLegacyRunToCurrent(legacy),
+                    IsV10Only: false))
+                .ToArray();
         }
 
         var matchedV10Hashes = new HashSet<string>(StringComparer.Ordinal);
-        var unified = new List<CurrentDungeonRunRecord>(legacyRuns.Count + v10Runs.Count);
+        var entries = new List<UnifiedDungeonEntry>(legacyRuns.Count + v10Runs.Count);
         foreach (var legacy in legacyRuns)
         {
             var converted = ConvertLegacyRunToCurrent(legacy);
@@ -2526,7 +2606,7 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                     item.SourceType == CurrentDungeonLootSourceType.Chest);
                 var hasLegacyChestLoot = converted.Loot.Any(item =>
                     item.SourceType == CurrentDungeonLootSourceType.Chest);
-                unified.Add(converted with
+                var unified = converted with
                 {
                     Tier = converted.Tier != CurrentDungeonTier.Unknown
                         ? converted.Tier
@@ -2552,11 +2632,33 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
                     Loot = hasV10ChestLoot && !hasLegacyChestLoot
                         ? matched.Loot
                         : converted.Loot
-                });
+                };
+                var enrichedLegacy = legacy with
+                {
+                    Tier = legacy.Tier > 0
+                        ? legacy.Tier
+                        : matched.Tier != CurrentDungeonTier.Unknown
+                            ? (int)matched.Tier
+                            : legacy.Tier,
+                    Level = legacy.Level >= 0
+                        ? legacy.Level
+                        : matched.Level >= 0
+                            ? matched.Level
+                            : legacy.Level
+                };
+                entries.Add(new UnifiedDungeonEntry(
+                    enrichedLegacy,
+                    matched,
+                    unified,
+                    IsV10Only: false));
             }
             else
             {
-                unified.Add(converted);
+                entries.Add(new UnifiedDungeonEntry(
+                    legacy,
+                    null,
+                    converted,
+                    IsV10Only: false));
             }
         }
 
@@ -2564,17 +2666,196 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         {
             if (!matchedV10Hashes.Contains(v10Only.DungeonHash))
             {
-                unified.Add(v10Only);
+                entries.Add(new UnifiedDungeonEntry(
+                    ConvertCurrentRunToLegacySnapshot(v10Only),
+                    v10Only,
+                    v10Only,
+                    IsV10Only: true));
             }
         }
 
-        return unified;
+        return entries;
     }
 
-    private static IReadOnlyList<CurrentDungeonRunRecord> ConvertLegacyRunsToCurrent(
-        IReadOnlyList<DungeonSessionRunSnapshot> runs)
+    private static DungeonSessionRunSnapshot ConvertCurrentRunToLegacySnapshot(
+        CurrentDungeonRunRecord run)
     {
-        return runs.Select(ConvertLegacyRunToCurrent).ToArray();
+        var enteredAt = new DateTimeOffset(
+            run.EnterDungeonFirstTimeUtc.Kind == DateTimeKind.Utc
+                ? run.EnterDungeonFirstTimeUtc
+                : DateTime.SpecifyKind(run.EnterDungeonFirstTimeUtc, DateTimeKind.Utc));
+        var durationSeconds = Math.Max(0, run.EffectiveRunTimeInSeconds);
+        var events = run.Events
+            .Select(ev => new DungeonSessionPointOfInterest(
+                ev.Id,
+                ev.UniqueName ?? string.Empty,
+                ev.Type switch
+                {
+                    CurrentDungeonEventType.Chest => DungeonSessionPointOfInterestType.Chest,
+                    CurrentDungeonEventType.BookChest => DungeonSessionPointOfInterestType.BookChest,
+                    CurrentDungeonEventType.CombatShrine => DungeonSessionPointOfInterestType.CombatShrine,
+                    CurrentDungeonEventType.SilverShrine => DungeonSessionPointOfInterestType.SilverShrine,
+                    CurrentDungeonEventType.FameShrine => DungeonSessionPointOfInterestType.FameShrine,
+                    _ => DungeonSessionPointOfInterestType.Unknown
+                },
+                ev.Rarity switch
+                {
+                    CurrentDungeonTreasureRarity.Common => DungeonSessionTreasureRarity.Common,
+                    CurrentDungeonTreasureRarity.Uncommon => DungeonSessionTreasureRarity.Uncommon,
+                    CurrentDungeonTreasureRarity.Rare => DungeonSessionTreasureRarity.Rare,
+                    CurrentDungeonTreasureRarity.Legendary => DungeonSessionTreasureRarity.Legendary,
+                    _ => DungeonSessionTreasureRarity.Unknown
+                },
+                ev.ShrineType switch
+                {
+                    CurrentDungeonShrineType.Combat => DungeonSessionShrineType.Combat,
+                    CurrentDungeonShrineType.Standard => DungeonSessionShrineType.Standard,
+                    _ => DungeonSessionShrineType.Unknown
+                },
+                ev.ShrineBuff switch
+                {
+                    CurrentDungeonShrineBuff.Fame => DungeonSessionShrineBuff.Fame,
+                    CurrentDungeonShrineBuff.Silver => DungeonSessionShrineBuff.Silver,
+                    CurrentDungeonShrineBuff.Combat => DungeonSessionShrineBuff.Combat,
+                    _ => DungeonSessionShrineBuff.Unknown
+                },
+                ev.IsBossChest,
+                ev.Status == CurrentDungeonChestStatus.Open
+                    ? DungeonSessionPointOfInterestStatus.Open
+                    : DungeonSessionPointOfInterestStatus.Closed,
+                ev.OpenedUtc == default
+                    ? null
+                    : new DateTimeOffset(
+                        ev.OpenedUtc.Kind == DateTimeKind.Utc
+                            ? ev.OpenedUtc
+                            : DateTime.SpecifyKind(ev.OpenedUtc, DateTimeKind.Utc))))
+            .ToArray();
+        var loot = run.Loot
+            .Select((item, idx) => new DungeonSessionLootItem(
+                idx + 1,
+                0,
+                item.UniqueName ?? string.Empty,
+                item.Quantity,
+                item.UtcDiscoveryTime == default
+                    ? enteredAt
+                    : new DateTimeOffset(
+                        item.UtcDiscoveryTime.Kind == DateTimeKind.Utc
+                            ? item.UtcDiscoveryTime
+                            : DateTime.SpecifyKind(item.UtcDiscoveryTime, DateTimeKind.Utc)),
+                item.EstimatedMarketValueInternal)
+            {
+                SourceObjectId = item.SourceObjectId,
+                SourceName = item.SourceName ?? string.Empty,
+                SourceType = item.SourceType switch
+                {
+                    CurrentDungeonLootSourceType.Chest => DungeonSessionLootSourceType.Chest,
+                    CurrentDungeonLootSourceType.Mob => DungeonSessionLootSourceType.Mob,
+                    CurrentDungeonLootSourceType.Player => DungeonSessionLootSourceType.Player,
+                    _ => DungeonSessionLootSourceType.Unknown
+                }
+            })
+            .ToArray();
+        var checkPoints = run.CheckPoints
+            .Select(cp => new DungeonSessionCheckPoint(
+                cp.Id,
+                cp.Status switch
+                {
+                    CurrentDungeonCheckPointStatus.Active => DungeonSessionCheckPointStatus.Active,
+                    CurrentDungeonCheckPointStatus.Done => DungeonSessionCheckPointStatus.Done,
+                    _ => DungeonSessionCheckPointStatus.Unknown
+                }))
+            .ToArray();
+
+        return new DungeonSessionRunSnapshot(
+            run.GuidList,
+            run.MapType switch
+            {
+                CurrentDungeonMapType.RandomDungeon => DungeonSessionMapType.RandomDungeon,
+                CurrentDungeonMapType.HellGate => DungeonSessionMapType.HellGate,
+                CurrentDungeonMapType.CorruptedDungeon => DungeonSessionMapType.CorruptedDungeon,
+                CurrentDungeonMapType.Island => DungeonSessionMapType.Island,
+                CurrentDungeonMapType.Hideout => DungeonSessionMapType.Hideout,
+                CurrentDungeonMapType.Expedition => DungeonSessionMapType.Expedition,
+                CurrentDungeonMapType.Arena => DungeonSessionMapType.Arena,
+                CurrentDungeonMapType.Mists => DungeonSessionMapType.Mists,
+                CurrentDungeonMapType.MistsDungeon => DungeonSessionMapType.MistsDungeon,
+                CurrentDungeonMapType.AbyssalDepths => DungeonSessionMapType.AbyssalDepths,
+                _ => DungeonSessionMapType.Unknown
+            },
+            run.Mode switch
+            {
+                CurrentDungeonMode.Solo => DungeonSessionMode.Solo,
+                CurrentDungeonMode.Standard => DungeonSessionMode.Standard,
+                CurrentDungeonMode.Avalon => DungeonSessionMode.Avalon,
+                CurrentDungeonMode.HellGate => DungeonSessionMode.HellGate,
+                CurrentDungeonMode.Corrupted => DungeonSessionMode.Corrupted,
+                CurrentDungeonMode.Expedition => DungeonSessionMode.Expedition,
+                CurrentDungeonMode.Mists => DungeonSessionMode.Mists,
+                CurrentDungeonMode.MistsDungeon => DungeonSessionMode.MistsDungeon,
+                CurrentDungeonMode.AbyssalDepths => DungeonSessionMode.AbyssalDepths,
+                _ => DungeonSessionMode.Unknown
+            },
+            run.MainMapIndex ?? string.Empty,
+            enteredAt,
+            run.Status == CurrentDungeonStatus.Active
+                ? DungeonSessionRunStatus.Active
+                : DungeonSessionRunStatus.Done,
+            [
+                new DungeonSessionInterval(
+                    enteredAt,
+                    run.Status == CurrentDungeonStatus.Active
+                        ? null
+                        : enteredAt.AddSeconds(durationSeconds))
+            ],
+            durationSeconds,
+            new DungeonSessionValues(
+                run.Fame,
+                run.ReSpec,
+                run.Silver,
+                run.Might,
+                run.Favor),
+            run.Tier != CurrentDungeonTier.Unknown ? (int)run.Tier : -1,
+            run.Level,
+            false,
+            run.Faction switch
+            {
+                CurrentDungeonFaction.Keeper => DungeonSessionFaction.Keeper,
+                CurrentDungeonFaction.Undead => DungeonSessionFaction.Undead,
+                CurrentDungeonFaction.Morgana => DungeonSessionFaction.Morgana,
+                CurrentDungeonFaction.Heretic => DungeonSessionFaction.Heretic,
+                CurrentDungeonFaction.Avalon => DungeonSessionFaction.Avalon,
+                CurrentDungeonFaction.HellGate => DungeonSessionFaction.HellGate,
+                CurrentDungeonFaction.Corrupted => DungeonSessionFaction.Corrupted,
+                CurrentDungeonFaction.Mists => DungeonSessionFaction.Mists,
+                CurrentDungeonFaction.MistsDungeon => DungeonSessionFaction.MistsDungeon,
+                CurrentDungeonFaction.AbyssalDepths => DungeonSessionFaction.AbyssalDepths,
+                _ => DungeonSessionFaction.Unknown
+            },
+            events)
+        {
+            Loot = loot,
+            TotalLootValue = loot.Sum(item => item.TotalEstimatedMarketValue),
+            MostValuableLoot = loot.MaxBy(item => item.EstimatedMarketValueInternal),
+            DiedName = run.DiedName ?? string.Empty,
+            KilledBy = run.KilledBy ?? string.Empty,
+            KillStatus = run.KillStatus switch
+            {
+                CurrentDungeonKillStatus.LocalPlayerDead => DungeonSessionKillStatus.LocalPlayerDead,
+                CurrentDungeonKillStatus.OpponentDead => DungeonSessionKillStatus.OpponentDead,
+                _ => DungeonSessionKillStatus.Unknown
+            },
+            CheckPoints = checkPoints,
+            BrecilienStanding = run.BrecilianStanding,
+            MistsRarity = run.MistsRarity switch
+            {
+                CurrentDungeonMistsRarity.Common => DungeonSessionMistsRarity.Common,
+                CurrentDungeonMistsRarity.Uncommon => DungeonSessionMistsRarity.Uncommon,
+                CurrentDungeonMistsRarity.Rare => DungeonSessionMistsRarity.Rare,
+                CurrentDungeonMistsRarity.Epic => DungeonSessionMistsRarity.Epic,
+                CurrentDungeonMistsRarity.Legendary => DungeonSessionMistsRarity.Legendary,
+                _ => DungeonSessionMistsRarity.Unknown
+            }
+        };
     }
 
     private static CurrentDungeonRunRecord ConvertLegacyRunToCurrent(
@@ -2966,12 +3247,23 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
         DungeonRunIdentity identity,
         bool isSelected)
     {
-        if (_fixtureSession is null)
+        if (_v10OnlyHashesByIdentity.TryGetValue(identity, out var v10Hash))
+        {
+            if (isSelected)
+            {
+                _selectedV10Hashes.Add(v10Hash);
+            }
+            else
+            {
+                _selectedV10Hashes.Remove(v10Hash);
+            }
+        }
+        else if (_fixtureSession is null)
         {
             _projection = _feature.SelectRun(
                 identity,
                 isSelected,
-                DateTimeOffset.UtcNow);
+                CurrentNow());
         }
         else
         {

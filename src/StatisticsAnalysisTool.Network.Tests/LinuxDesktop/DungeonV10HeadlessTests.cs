@@ -650,6 +650,168 @@ public class DungeonV10HeadlessTests
             replay.ProcessedDashboardDungeonEventCount.Should().BeGreaterThanOrEqualTo(2);
             panel.V10TrackedRunsCount.Should().BeGreaterThanOrEqualTo(1);
             panel.V10Analytics.TotalRuns.ValueText.Should().NotBe("0");
+            panel.DungeonHistoryRuns.Should().NotBeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TodayFilter_AcrossUtcMidnight_KeepsAnalyticsAndContentRunsInParity()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var historyPath = Path.Combine(directory, "DungeonRuns.json");
+            var nowAfterUtcMidnight = new DateTimeOffset(
+                2026, 12, 10, 1, 17, 23, TimeSpan.Zero);
+            var run1 = new DungeonSessionRunSnapshot(
+                [Guid.NewGuid()],
+                DungeonSessionMapType.RandomDungeon,
+                DungeonSessionMode.Standard,
+                "4355",
+                new DateTimeOffset(2026, 12, 9, 23, 33, 55, TimeSpan.Zero),
+                DungeonSessionRunStatus.Done,
+                [new DungeonSessionInterval(
+                    new DateTimeOffset(2026, 12, 9, 23, 33, 55, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 12, 9, 23, 55, 0, TimeSpan.Zero))],
+                1_265,
+                new DungeonSessionValues(2_000_000, 800_000, 100_000, 4_000, 1_000),
+                8,
+                0,
+                true,
+                DungeonSessionFaction.Morgana,
+                []);
+            var run2 = new DungeonSessionRunSnapshot(
+                [Guid.NewGuid()],
+                DungeonSessionMapType.RandomDungeon,
+                DungeonSessionMode.Standard,
+                "4355",
+                new DateTimeOffset(2026, 12, 9, 17, 55, 19, TimeSpan.Zero),
+                DungeonSessionRunStatus.Done,
+                [new DungeonSessionInterval(
+                    new DateTimeOffset(2026, 12, 9, 17, 55, 19, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 12, 9, 18, 15, 19, TimeSpan.Zero))],
+                1_200,
+                new DungeonSessionValues(2_500_000, 900_000, 120_000, 5_000, 1_200),
+                7,
+                4,
+                true,
+                DungeonSessionFaction.Keeper,
+                []);
+            var olderRun = new DungeonSessionRunSnapshot(
+                [Guid.NewGuid()],
+                DungeonSessionMapType.RandomDungeon,
+                DungeonSessionMode.Standard,
+                "4355",
+                new DateTimeOffset(2026, 12, 5, 14, 35, 35, TimeSpan.Zero),
+                DungeonSessionRunStatus.Done,
+                [new DungeonSessionInterval(
+                    new DateTimeOffset(2026, 12, 5, 14, 35, 35, TimeSpan.Zero),
+                    new DateTimeOffset(2026, 12, 5, 14, 55, 35, TimeSpan.Zero))],
+                1_200,
+                new DungeonSessionValues(1_000_000, 300_000, 50_000, 1_000, 300),
+                6,
+                0,
+                true,
+                DungeonSessionFaction.Undead,
+                []);
+
+            new DungeonHistoryStore(historyPath).Save(new DungeonSessionSnapshot(
+                [run1, run2, olderRun],
+                null,
+                false,
+                null,
+                nowAfterUtcMidnight));
+
+            var adapter = new DungeonFeatureAdapter(
+                new DungeonHistoryStore(historyPath),
+                new DungeonPresentationSettings(false, 125),
+                nowAfterUtcMidnight);
+            var panel = new DungeonPanelViewModel(
+                adapter,
+                LoadTranslations(),
+                fixtureMode: null,
+                nowAfterUtcMidnight,
+                mapIndex => mapIndex,
+                nowProvider: () => nowAfterUtcMidnight);
+
+            panel.SelectedMode = panel.ModeOptions.Single(o => o.Value == DungeonSessionMode.Standard);
+            panel.SelectedTime = panel.TimeOptions.Single(o => o.Value == DungeonStatisticsTimeRange.Today);
+
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("2");
+            panel.EnteredText.Should().Be("2");
+            panel.DungeonHistoryRuns.Should().HaveCount(2);
+            panel.RandomDungeonRuns.Should().HaveCount(2);
+            panel.DungeonHistoryRuns.Select(r => r.TierDisplayText).Should().Equal("T8", "T7");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task V10OnlyRuns_AppearInContentRuns_AndSupportSelectionAndDeletion()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var now = new DateTimeOffset(2026, 12, 10, 1, 17, 23, TimeSpan.Zero);
+            var v10StorePath = Path.Combine(directory, "Dungeons-v10.json");
+            var v10Run = new CurrentDungeonRunRecord
+            {
+                Mode = CurrentDungeonMode.Standard,
+                MapType = CurrentDungeonMapType.RandomDungeon,
+                MainMapIndex = "4355",
+                GuidList = [Guid.NewGuid()],
+                Tier = CurrentDungeonTier.T7,
+                Level = 4,
+                Faction = CurrentDungeonFaction.Morgana,
+                EnterDungeonFirstTimeUtc = new DateTime(2026, 12, 9, 19, 13, 58, DateTimeKind.Utc),
+                TotalRunTimeInSeconds = 1_087,
+                PartySize = 5,
+                Status = CurrentDungeonStatus.Done,
+                Fame = 2_790_000,
+                ReSpec = 950_000,
+                Silver = 120_000
+            };
+            var store = new CurrentDungeonStore(v10StorePath);
+            store.Save([v10Run]).Should().Be(CurrentDungeonSaveStatus.Saved);
+
+            var adapter = new DungeonFeatureAdapter(
+                new DungeonHistoryStore(Path.Combine(directory, "DungeonRuns.json")),
+                new DungeonPresentationSettings(false, 125),
+                now);
+            var panel = new DungeonPanelViewModel(
+                adapter,
+                LoadTranslations(),
+                fixtureMode: null,
+                now,
+                mapIndex => mapIndex == "4355" ? "Glacierfall Cross" : mapIndex,
+                nowProvider: () => now);
+
+            await panel.InitializeV10StoreAsync(v10StorePath, now.UtcDateTime);
+            panel.SelectedMode = panel.ModeOptions.Single(o => o.Value == DungeonSessionMode.Standard);
+            panel.SelectedTime = panel.TimeOptions.Single(o => o.Value == DungeonStatisticsTimeRange.Today);
+
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("1");
+            var row = panel.DungeonHistoryRuns.Should().ContainSingle().Subject;
+            row.ContentDisplayName.Should().Be("Group Dungeon");
+            row.TierDisplayText.Should().Be("T7");
+            row.EnchantmentDisplayText.Should().Be(".4");
+            row.MapName.Should().Be("Glacierfall Cross");
+            row.PartySize.Should().Be(5);
+
+            row.IsSelected = true;
+            panel.CanDeleteSelected.Should().BeTrue();
+            panel.DeleteConfirmed(DungeonRunDeleteScope.Selected);
+
+            panel.V10Analytics.TotalRuns.ValueText.Should().Be("0");
+            panel.DungeonHistoryRuns.Should().BeEmpty();
+            panel.CanDeleteSelected.Should().BeFalse();
         }
         finally
         {

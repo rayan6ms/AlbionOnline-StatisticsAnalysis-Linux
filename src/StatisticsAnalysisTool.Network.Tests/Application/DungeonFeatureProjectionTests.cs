@@ -70,6 +70,61 @@ public class DungeonFeatureProjectionTests
     }
 
     [Test]
+    public void Projection_TodayTimeRange_IncludesRolling24HourRunsAcrossUtcMidnight()
+    {
+        var afterUtcMidnight = new DateTimeOffset(
+            2026, 12, 10, 1, 17, 23, TimeSpan.Zero);
+        var eveningBeforeUtcMidnight = Run(
+            1,
+            new DateTimeOffset(2026, 12, 9, 23, 33, 55, TimeSpan.Zero),
+            DungeonSessionMapType.RandomDungeon,
+            DungeonSessionMode.Standard,
+            tier: 8,
+            level: 0);
+        var afternoonBeforeUtcMidnight = Run(
+            2,
+            new DateTimeOffset(2026, 12, 9, 17, 55, 19, TimeSpan.Zero),
+            DungeonSessionMapType.RandomDungeon,
+            DungeonSessionMode.Standard,
+            tier: 6,
+            level: 4);
+        var afterMidnightRun = Run(
+            3,
+            new DateTimeOffset(2026, 12, 10, 0, 30, 0, TimeSpan.Zero),
+            DungeonSessionMapType.RandomDungeon,
+            DungeonSessionMode.Standard,
+            tier: 7,
+            level: 4);
+        var olderThan24Hours = Run(
+            4,
+            new DateTimeOffset(2026, 12, 9, 1, 17, 22, TimeSpan.Zero),
+            DungeonSessionMapType.RandomDungeon,
+            DungeonSessionMode.Standard,
+            tier: 6,
+            level: 0);
+
+        var projection = DungeonFeatureProjection.Create(
+            Snapshot(
+                eveningBeforeUtcMidnight,
+                afternoonBeforeUtcMidnight,
+                afterMidnightRun,
+                olderThan24Hours),
+            new DungeonFeatureFilter(
+                DungeonStatisticsTimeRange.Today,
+                DungeonSessionMode.Standard,
+                new HashSet<int> { -1, 1, 2, 3, 4, 5, 6, 7, 8 },
+                new HashSet<int> { -1, 0, 1, 2, 3, 4 }),
+            null,
+            afterUtcMidnight);
+
+        projection.FilteredRuns.Should().Equal(
+            afterMidnightRun,
+            eveningBeforeUtcMidnight,
+            afternoonBeforeUtcMidnight);
+        projection.Statistics.Entered.Should().Be(3);
+    }
+
+    [Test]
     public void Projection_TreatsNoTierOrLevelSelectionsAsNoFilter()
     {
         var unknown = Run(

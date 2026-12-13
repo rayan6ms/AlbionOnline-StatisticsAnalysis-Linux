@@ -339,8 +339,8 @@ public sealed record DungeonFeatureProjection(
         return range switch
         {
             DungeonStatisticsTimeRange.Today =>
-                run.EnteredAt.UtcDateTime.Date
-                == utcNow.UtcDateTime.Date,
+                run.EnteredAt >= utcNow.AddDays(-1)
+                && run.EnteredAt <= utcNow,
             DungeonStatisticsTimeRange.Last7Days =>
                 run.EnteredAt > utcNow.AddDays(-7),
             DungeonStatisticsTimeRange.Last30Days =>
