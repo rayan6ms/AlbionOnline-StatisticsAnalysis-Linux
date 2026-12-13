@@ -506,7 +506,7 @@ public class DungeonV10HeadlessTests
                         && ReferenceEquals(candidate.DataContext, row));
                 Grid.GetColumn(banner).Should().Be(0);
                 banner.Bounds.Width.Should().Be(220);
-                banner.Background.Should().BeOfType<ImageBrush>()
+                banner.Background.Should().BeAssignableTo<IImageBrush>()
                     .Which.Stretch.Should().Be(Stretch.UniformToFill);
 
                 // Expansion state survives refresh
@@ -539,7 +539,7 @@ public class DungeonV10HeadlessTests
 
             row.IsActive.Should().BeTrue();
             row.CardBorderThickness.Should().Be(new Thickness(2));
-            row.CardBorderBrush.Should().BeOfType<SolidColorBrush>()
+            row.CardBorderBrush.Should().BeAssignableTo<ISolidColorBrush>()
                 .Which.Color.Should().Be(Color.Parse("#F6C96A"));
         }
         finally

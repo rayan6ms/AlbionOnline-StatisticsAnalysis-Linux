@@ -5,6 +5,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using StatisticsAnalysisTool.ApplicationCore.Dungeons;
 using StatisticsAnalysisTool.ApplicationCore.GameData;
@@ -283,8 +284,8 @@ internal sealed record DungeonCombatEventViewModel(
     string KilledBy,
     string KilledByLabel)
 {
-    private static readonly IBrush OpponentDeadBrush = new SolidColorBrush(Color.Parse("#35DB6C"));
-    private static readonly IBrush LocalPlayerDeadBrush = new SolidColorBrush(Color.Parse("#FA494C"));
+    private static readonly IBrush OpponentDeadBrush = new ImmutableSolidColorBrush(Color.Parse("#35DB6C"));
+    private static readonly IBrush LocalPlayerDeadBrush = new ImmutableSolidColorBrush(Color.Parse("#FA494C"));
 
     public bool IsOpponentDead => Status == DungeonSessionKillStatus.OpponentDead;
     public bool ShowKilledBy => !string.IsNullOrEmpty(KilledBy);
@@ -297,13 +298,13 @@ internal sealed record DungeonCombatEventViewModel(
 
 internal sealed class DungeonLootGroupViewModel : INotifyPropertyChanged
 {
-    private static readonly IBrush DefaultBorderBrush = new SolidColorBrush(Color.Parse("#242C33"));
-    private static readonly IBrush CommonBrush = new SolidColorBrush(Color.Parse("#6BFF91"));
-    private static readonly IBrush UncommonBrush = new SolidColorBrush(Color.Parse("#4FF0FD"));
-    private static readonly IBrush RareBrush = new SolidColorBrush(Color.Parse("#B866FE"));
-    private static readonly IBrush LegendaryBrush = new SolidColorBrush(Color.Parse("#F3DC59"));
-    private static readonly IBrush OtherLootBrush = new SolidColorBrush(Color.Parse("#F3F6F8"));
-    private static readonly IBrush UnopenedBadgeTextBrush = new SolidColorBrush(Color.Parse("#C8D1D9"));
+    private static readonly IBrush DefaultBorderBrush = new ImmutableSolidColorBrush(Color.Parse("#242C33"));
+    private static readonly IBrush CommonBrush = new ImmutableSolidColorBrush(Color.Parse("#6BFF91"));
+    private static readonly IBrush UncommonBrush = new ImmutableSolidColorBrush(Color.Parse("#4FF0FD"));
+    private static readonly IBrush RareBrush = new ImmutableSolidColorBrush(Color.Parse("#B866FE"));
+    private static readonly IBrush LegendaryBrush = new ImmutableSolidColorBrush(Color.Parse("#F3DC59"));
+    private static readonly IBrush OtherLootBrush = new ImmutableSolidColorBrush(Color.Parse("#F3F6F8"));
+    private static readonly IBrush UnopenedBadgeTextBrush = new ImmutableSolidColorBrush(Color.Parse("#C8D1D9"));
 
     private readonly DashboardTranslations _translations;
     private readonly Action<bool, long, bool>? _expandedChanged;
@@ -679,7 +680,7 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
                     AlignmentX = AlignmentX.Left,
                     AlignmentY = AlignmentY.Center,
                     Opacity = key.Opacity
-                }
+                }.ToImmutable()
                 : null;
         });
     public IImage? LevelImage => LinuxAssetBitmapCache.TryGetOrLoad(LevelImageUri, decodeWidth: 64);
@@ -839,7 +840,7 @@ internal sealed class DungeonHistoryRunViewModel : INotifyPropertyChanged
     public string DisplayTierLevel => IsTierOnly ? Tier : TierLevel;
     private static readonly ConcurrentDictionary<string, IBrush> CachedBrushes = new(StringComparer.OrdinalIgnoreCase);
     private static IBrush GetCachedBrush(string hex) =>
-        CachedBrushes.GetOrAdd(hex, static key => new SolidColorBrush(Color.Parse(key)));
+        CachedBrushes.GetOrAdd(hex, static key => new ImmutableSolidColorBrush(Color.Parse(key)));
 
     public IBrush DisplayTierLevelBrush => IsTierOnly
         ? GetCachedBrush("#DDE3E9")
@@ -1569,9 +1570,9 @@ internal sealed class DungeonPanelViewModel : INotifyPropertyChanged
     private static readonly DateTimeOffset FixtureNow =
         new(2026, 7, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly IBrush TrackingActiveBrush =
-        new SolidColorBrush(Color.Parse("#3AA6E8"));
+        new ImmutableSolidColorBrush(Color.Parse("#3AA6E8"));
     private static readonly IBrush TrackingInactiveBrush =
-        new SolidColorBrush(Color.Parse("#8C99A6"));
+        new ImmutableSolidColorBrush(Color.Parse("#8C99A6"));
     private readonly Services.DungeonFeatureAdapter _feature;
     private readonly string? _fixtureMode;
     private readonly DateTimeOffset _fixtureNow;

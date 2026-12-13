@@ -23,7 +23,7 @@ public class DamageMeterPanelViewModelTests
             panel.Rows.Select(x => x.Name).Should()
                 .Equal("PlayerOne", "Healer", "Tank");
             panel.Rows[0].IsDamage.Should().BeTrue();
-            ((SolidColorBrush) panel.Rows[0].BarBrush).Color
+            ((ISolidColorBrush) panel.Rows[0].BarBrush).Color
                 .Should().Be(Color.Parse("#FAA307"));
             panel.ClipboardText.Should().Contain(
                 "1. PlayerOne: 18420(64.47%)|248.92 DPS");
@@ -168,7 +168,7 @@ public class DamageMeterPanelViewModelTests
                 .And.NotContain(panel.Translations.Autosave);
             panel.Rows.Select(x => x.Name).Should()
                 .Equal("PlayerOne", "Healer", "Tank");
-            ((SolidColorBrush) panel.Rows[0].BarBrush).Color
+            ((ISolidColorBrush) panel.Rows[0].BarBrush).Color
                 .Should().Be(Color.Parse("#FAA307"));
             panel.Rows[0].Spells[0].BarPercentage.Should().Be(100);
             panel.Rows[0].Spells[0].TotalPercentage.Should()

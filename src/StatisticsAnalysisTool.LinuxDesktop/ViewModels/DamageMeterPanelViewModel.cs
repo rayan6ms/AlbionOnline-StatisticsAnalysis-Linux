@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using StatisticsAnalysisTool.ApplicationCore.DamageMeter;
 using StatisticsAnalysisTool.ApplicationCore.Dashboard;
@@ -39,7 +40,7 @@ internal sealed class DamageMeterPanelViewModel : INotifyPropertyChanged
     private const double MaximumDps = 9999;
     private static readonly ConcurrentDictionary<string, IBrush> CachedBrushes = new(StringComparer.OrdinalIgnoreCase);
     private static IBrush GetCachedBrush(string hex) =>
-        CachedBrushes.GetOrAdd(hex, static key => new SolidColorBrush(Color.Parse(key)));
+        CachedBrushes.GetOrAdd(hex, static key => new ImmutableSolidColorBrush(Color.Parse(key)));
     private readonly DamageMeterFeatureAdapter _feature;
     private readonly Func<int, string?> _shopCategoryResolver;
     private readonly Func<int, CancellationToken, Task<IImage?>>
@@ -2871,8 +2872,8 @@ internal sealed class DamageMeterPlayerRowViewModel :
 
 internal sealed class DamageMeterSpellRowViewModel : INotifyPropertyChanged
 {
-    private static readonly IBrush DamageValueBrush = new SolidColorBrush(Color.Parse("#D03639"));
-    private static readonly IBrush HealValueBrush = new SolidColorBrush(Color.Parse("#24A850"));
+    private static readonly IBrush DamageValueBrush = new ImmutableSolidColorBrush(Color.Parse("#D03639"));
+    private static readonly IBrush HealValueBrush = new ImmutableSolidColorBrush(Color.Parse("#24A850"));
     private IImage? _itemImage;
     private IImage? _spellImage;
 

@@ -8,6 +8,7 @@ using System.Windows.Input;
 using Avalonia.Threading;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
@@ -941,8 +942,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public string FooterPatreonUrl => PatreonUrl;
     public string FooterUpdateMessage => _footerUpdateMessage;
     public bool IsFooterUpdateAvailable => _isFooterUpdateAvailable;
-    private static readonly IBrush FooterVersionDefaultBrush = new SolidColorBrush(Color.Parse("#2280BF"));
-    private static readonly IBrush FooterVersionUpdateBrush = new SolidColorBrush(Color.Parse("#FC6163"));
+    private static readonly IBrush FooterVersionDefaultBrush = new ImmutableSolidColorBrush(Color.Parse("#2280BF"));
+    private static readonly IBrush FooterVersionUpdateBrush = new ImmutableSolidColorBrush(Color.Parse("#FC6163"));
 
     public IBrush FooterVersionBrush =>
         IsFooterUpdateAvailable && _isFooterUpdateBlinkRed
@@ -3314,7 +3315,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             var filter = new GatheringChartSeriesFilterViewModel(
                 category,
                 GetGatheringCategoryName(category),
-                new SolidColorBrush(
+                new ImmutableSolidColorBrush(
                     Avalonia.Media.Color.FromArgb(
                         color.Alpha,
                         color.Red,
@@ -6296,10 +6297,10 @@ internal sealed record PartyHeaderCircleViewModel(
     IBrush IconBrush,
     string ToolTipText)
 {
-    private static readonly IBrush DefaultBrush = new SolidColorBrush(Color.Parse("#E3E8ED"));
-    private static readonly IBrush YellowBrush = new SolidColorBrush(Color.Parse("#F2B83B"));
-    private static readonly IBrush RedBrush = new SolidColorBrush(Color.Parse("#FC6163"));
-    private static readonly IBrush VanityBrush = new SolidColorBrush(Color.Parse("#C084FC"));
+    private static readonly IBrush DefaultBrush = new ImmutableSolidColorBrush(Color.Parse("#E3E8ED"));
+    private static readonly IBrush YellowBrush = new ImmutableSolidColorBrush(Color.Parse("#F2B83B"));
+    private static readonly IBrush RedBrush = new ImmutableSolidColorBrush(Color.Parse("#FC6163"));
+    private static readonly IBrush VanityBrush = new ImmutableSolidColorBrush(Color.Parse("#C084FC"));
 
     public static PartyHeaderCircleViewModel Create(Guid userGuid, string name)
     {
