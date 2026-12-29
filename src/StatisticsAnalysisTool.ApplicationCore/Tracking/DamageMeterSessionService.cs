@@ -563,15 +563,16 @@ public sealed class DamageMeterSessionService
             lifecycleEvent.Participant.Name);
         ObserveLocalPlayer(lifecycleEvent.Participant);
         player.UpdateCombatTime(isInCombat, lifecycleEvent.OccurredAt);
-        if (!isInCombat)
-        {
-            _combatModeWasCombatOver = true;
-        }
 
         TrackCombatState(
             lifecycleEvent.Participant.ObjectId,
             isInCombat,
             lifecycleEvent.OccurredAt);
+
+        if (!isInCombat && _partyPlayersInCombat.Count == 0)
+        {
+            _combatModeWasCombatOver = true;
+        }
     }
 
     private void ApplyZoneChange(
@@ -698,6 +699,15 @@ public sealed class DamageMeterSessionService
                     }
                 }
             }
+        }
+
+        if (isDamage
+            && combatEvent.Affected.Type == TrackingCombatParticipantType.Player
+            && combatEvent.Affected.CharacterGuid is { } damagedPlayerGuid
+            && damagedPlayerGuid != Guid.Empty
+            && combatEvent.NewHealthValue is { } damagedNewHealth)
+        {
+            _lastPlayerHealth[damagedPlayerGuid] = damagedNewHealth;
         }
 
         if (!isDamage

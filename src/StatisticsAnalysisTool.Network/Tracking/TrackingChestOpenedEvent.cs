@@ -70,7 +70,10 @@ internal sealed class TrackingChestEventAccumulator
     {
         var objectId = TrackingPacketValueConverter.ToInt(Get(parameters, 0));
         var openedBy = TrackingPacketValueConverter.ToGuids(Get(parameters, 3));
-        if (objectId == 0 || openedBy.Count == 0 || _scanned.Contains(objectId)
+        var isOpened = parameters.TryGetValue(1, out var rawState)
+            ? TrackingPacketValueConverter.ToInt(rawState) == 7
+            : openedBy.Count > 0;
+        if (objectId == 0 || !isOpened || openedBy.Count == 0 || _scanned.Contains(objectId)
                           || !_pending.TryGetValue(objectId, out var uniqueName))
         {
             return;

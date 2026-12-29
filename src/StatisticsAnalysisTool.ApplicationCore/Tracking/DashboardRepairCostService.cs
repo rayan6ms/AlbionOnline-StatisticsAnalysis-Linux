@@ -102,8 +102,8 @@ public sealed class DashboardRepairCostService
 
         var currentLocal = TimeZoneInfo.ConvertTime(now, _timeZone).DateTime;
         var today = currentLocal.Date;
-        var cutoff7 = currentLocal.AddDays(-7);
-        var cutoff30 = currentLocal.AddDays(-30);
+        var cutoff7 = today.AddDays(-7);
+        var cutoff30 = today.AddDays(-30);
         double sumToday = 0;
         double sum7 = 0;
         double sum30 = 0;

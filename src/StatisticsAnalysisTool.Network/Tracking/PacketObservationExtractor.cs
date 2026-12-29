@@ -568,30 +568,12 @@ public static class PacketObservationExtractor
 
     private static int ToInt(object value)
     {
-        return value switch
-        {
-            byte x => x,
-            short x => x,
-            int x => x,
-            long x => checked((int)x),
-            float x => checked((int)x),
-            double x => checked((int)x),
-            _ => 0
-        };
+        return TrackingPacketValueConverter.ToInt(value);
     }
 
     private static long ToLong(object value)
     {
-        return value switch
-        {
-            byte x => x,
-            short x => x,
-            int x => x,
-            long x => x,
-            float x => checked((long)x),
-            double x => checked((long)x),
-            _ => 0
-        };
+        return TrackingPacketValueConverter.ToLong(value);
     }
 
     private static bool ToBool(object value)

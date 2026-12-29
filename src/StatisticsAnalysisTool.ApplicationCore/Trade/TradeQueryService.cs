@@ -366,7 +366,7 @@ public sealed class TradeQueryService
 
     private static bool IsSameWindowsWeek(DateTime first, DateTime second)
     {
-        return first.Year == second.Year
+        return ISOWeek.GetYear(first) == ISOWeek.GetYear(second)
                && ISOWeek.GetWeekOfYear(first)
                == ISOWeek.GetWeekOfYear(second);
     }

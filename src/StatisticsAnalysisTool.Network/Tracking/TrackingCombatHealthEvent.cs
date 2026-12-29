@@ -415,7 +415,11 @@ internal sealed class TrackingCombatHealthEventAccumulator
     {
         var itemIndex = TrackingPacketValueConverter.ToInt(
             Get(parameters, 1));
-        var spells = ToObjects(Get(parameters, 8))
+        var usesShiftedItemParameters =
+            parameters.TryGetValue(6, out var parameterSix)
+            && parameterSix is string;
+        var spellsParameterKey = usesShiftedItemParameters ? (byte) 9 : (byte) 8;
+        var spells = ToObjects(Get(parameters, spellsParameterKey))
             .Select(TrackingPacketValueConverter.ToInt)
             .Where(x => x >= 0)
             .ToHashSet();

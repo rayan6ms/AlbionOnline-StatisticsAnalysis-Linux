@@ -559,9 +559,12 @@ public static class CurrentDungeonProjection
 
     private static DateTime NormalizeUtc(DateTime value)
     {
-        return value.Kind == DateTimeKind.Utc
-            ? value
-            : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
     }
 
     private sealed record PeriodTotals(

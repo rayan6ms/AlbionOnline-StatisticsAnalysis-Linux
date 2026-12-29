@@ -132,10 +132,10 @@ public class Extractor
         string mainGameFolder,
         ServerType serverType)
     {
-        var root = Path.GetFullPath(
-            string.IsNullOrWhiteSpace(mainGameFolder)
-                ? "."
-                : mainGameFolder.Replace("'", ""));
+        var sanitized = string.IsNullOrWhiteSpace(mainGameFolder)
+            ? "."
+            : (OperatingSystem.IsLinux() ? mainGameFolder.Trim() : mainGameFolder.Replace("'", ""));
+        var root = Path.GetFullPath(sanitized);
         var serverFolderName = GetServerTypeString(serverType);
         var candidates = new[]
         {

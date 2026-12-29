@@ -226,7 +226,7 @@ public sealed class TrackingPacketAccumulator
                 receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null));
             _dashboardMobCache.Add(packet, _captureSequence,
                 receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null));
-            _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot());
+            _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot(), receivedAt ?? timestamp);
             var isTakeSilver = (EventCodes)packet.EventCode == EventCodes.TakeSilver;
             var silverTaxes = isTakeSilver ? ResolveSilverTaxes(packet.Parameters) : null;
             var observations = isTakeSilver && silverTaxes is null
@@ -258,7 +258,8 @@ public sealed class TrackingPacketAccumulator
             _dungeonEventAccumulator.Add(
                 packet,
                 timestamp,
-                _sessionEventAccumulator.LatestSequence);
+                _sessionEventAccumulator.LatestSequence,
+                _captureSequence);
             _sessionEventAccumulator.AddLoot(_dashboardLoot.Add(packet), timestamp,
                 receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null), _captureSequence,
                 _dashboardLocation.Snapshot(), _dungeonEventAccumulator.LatestSequence ?? 0);
@@ -299,7 +300,7 @@ public sealed class TrackingPacketAccumulator
             }
             SetGatheringSessionContext();
             var observations = PacketObservationExtractor.Extract(packet);
-            _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot());
+            _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot(), receivedAt ?? timestamp);
             Increment(_requests, packet.OperationCode);
             _totalRequests++;
             _observationAccumulator.Add(observations);
@@ -313,7 +314,8 @@ public sealed class TrackingPacketAccumulator
             _dungeonEventAccumulator.Add(
                 packet,
                 timestamp,
-                _sessionEventAccumulator.LatestSequence);
+                _sessionEventAccumulator.LatestSequence,
+                _captureSequence);
             _sessionEventAccumulator.AddLoot(_dashboardLoot.Add(packet), timestamp,
                 receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null), _captureSequence,
                 _dashboardLocation.Snapshot(), _dungeonEventAccumulator.LatestSequence ?? 0);
@@ -355,7 +357,7 @@ public sealed class TrackingPacketAccumulator
                 receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null));
             _dashboardMobCache.Add(packet, _captureSequence,
                 receivedAt ?? (observedAt is null ? timestamp : (DateTimeOffset?)null));
-            _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot());
+            _dashboardDungeon.Add(packet, _captureSequence, _dashboardLocation.Snapshot(), receivedAt ?? timestamp);
             var observations = PacketObservationExtractor.Extract(packet);
             Increment(_responses, packet.OperationCode);
             _totalResponses++;

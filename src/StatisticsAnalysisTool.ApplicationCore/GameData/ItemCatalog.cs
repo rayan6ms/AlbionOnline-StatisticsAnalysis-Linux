@@ -126,7 +126,7 @@ public sealed record ItemCatalogEntry(
             "mount" => ItemCatalogType.Mount,
             "mountskin" => ItemCatalogType.MountSkin,
             "crystalleagueitem" => ItemCatalogType.CrystalLeague,
-            "killtrophyitem" => ItemCatalogType.KillTrophy,
+            "killtrophy" or "killtrophyitem" => ItemCatalogType.KillTrophy,
             "trackingitem" => ItemCatalogType.TrackingItem,
             "transformationweapon" => ItemCatalogType.TransformationWeapon,
             _ => ItemCatalogType.Unknown

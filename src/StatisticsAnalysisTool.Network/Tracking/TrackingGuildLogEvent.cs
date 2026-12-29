@@ -91,9 +91,9 @@ internal sealed class TrackingGuildLogEventAccumulator
         }
 
         var p = packet.Parameters;
-        var timestamps = p is not null && p.TryGetValue(1, out var ts) ? ToLongList(ts) : [];
-        var usernames = p is not null && p.TryGetValue(2, out var users) ? ToStringList(users) : [];
-        var quantities = p is not null && p.TryGetValue(3, out var qty) ? ToLongList(qty) : [];
+        var usernames = p is not null && p.TryGetValue(0, out var users) ? ToReversedStringList(users) : [];
+        var quantities = p is not null && p.TryGetValue(3, out var qty) ? ToReversedLongList(qty) : [];
+        var timestamps = p is not null && p.TryGetValue(4, out var ts) ? ToReversedLongList(ts) : [];
 
         Enqueue(new TrackingGuildLogEvent(
             ++_latestSequence,
@@ -119,7 +119,7 @@ internal sealed class TrackingGuildLogEventAccumulator
         }
     }
 
-    private static IReadOnlyList<long> ToLongList(object value)
+    private static IReadOnlyList<long> ToReversedLongList(object value)
     {
         if (value is null || value is string || value is not IEnumerable enumerable)
         {
@@ -129,17 +129,23 @@ internal sealed class TrackingGuildLogEventAccumulator
         var result = new List<long>();
         foreach (var item in enumerable)
         {
-            result.Add(TrackingPacketValueConverter.ToLong(item));
+            result.Insert(0, TrackingPacketValueConverter.ToLong(item));
         }
 
         return result;
     }
 
-    private static IReadOnlyList<string> ToStringList(object value)
+    private static IReadOnlyList<string> ToReversedStringList(object value)
     {
         if (value is string[] strings)
         {
-            return [.. strings];
+            var reversed = new string[strings.Length];
+            for (var i = 0; i < strings.Length; i++)
+            {
+                reversed[i] = strings[strings.Length - 1 - i] ?? string.Empty;
+            }
+
+            return reversed;
         }
 
         if (value is null || value is string || value is not IEnumerable enumerable)
@@ -150,7 +156,7 @@ internal sealed class TrackingGuildLogEventAccumulator
         var result = new List<string>();
         foreach (var item in enumerable)
         {
-            result.Add(item?.ToString() ?? string.Empty);
+            result.Insert(0, item?.ToString() ?? string.Empty);
         }
 
         return result;

@@ -136,7 +136,8 @@ public sealed class CurrentSavedCraftingStore
         }
 
         var migrated = ApplyLegacyNotes(craftings, legacyNotes);
-        var canDelete = true;
+        var hasLegacyEntries = legacyNotes is { Count: > 0 };
+        var canDelete = !hasLegacyEntries;
         if (migrated)
         {
             canDelete = await SaveAsync(craftings, cancellationToken).ConfigureAwait(false);

@@ -156,7 +156,7 @@ public sealed class AlbionKillDeathClient
         [property: JsonPropertyName("Name")] string? Name);
 
     private sealed record ApiKillDeathEvent(
-        int EventId,
+        long EventId,
         DateTimeOffset TimeStamp,
         ApiParticipant? Killer,
         ApiParticipant? Victim)

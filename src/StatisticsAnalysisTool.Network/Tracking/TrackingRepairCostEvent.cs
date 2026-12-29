@@ -43,10 +43,12 @@ internal sealed class TrackingRepairCostEventAccumulator
         }
 
         _latestSequence++;
+        var paidRepairCosts = (double) _upcomingRepairCosts / FixPointFactor;
+        _upcomingRepairCosts = 0;
         _paid.Enqueue(new TrackingRepairCostEvent(
             _latestSequence,
             observedAt,
-            (double) _upcomingRepairCosts / FixPointFactor,
+            paidRepairCosts,
             _characterGuid,
             _server));
 

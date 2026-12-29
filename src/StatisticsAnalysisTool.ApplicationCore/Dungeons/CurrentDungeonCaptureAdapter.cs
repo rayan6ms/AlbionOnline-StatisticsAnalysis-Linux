@@ -110,10 +110,9 @@ public sealed class CurrentDungeonCaptureAdapter
         var processedDungeon = 0;
         var processedSession = 0;
 
-        // 1) Process v10 DashboardDungeonEvents (exits, exit selection, Join transitions, POIs)
         var dashDungeonEvents = snapshot.DashboardDungeonEvents ?? [];
         var latestDashDungeonSeq = snapshot.LatestDashboardDungeonEventSequence ?? 0;
-
+        var pendingDashDungeon = new List<TrackingDashboardDungeonEvent>();
         if (dashDungeonEvents.Count == 0)
         {
             if (latestDashDungeonSeq > _lastDashboardDungeonSequence)
@@ -131,27 +130,16 @@ public sealed class CurrentDungeonCaptureAdapter
 
             foreach (var ev in dashDungeonEvents)
             {
-                if (ev.Sequence <= _lastDashboardDungeonSequence)
+                if (ev.Sequence > _lastDashboardDungeonSequence)
                 {
-                    continue;
+                    pendingDashDungeon.Add(ev);
                 }
-
-                ApplyDashboardDungeonEvent(ev, snapshot.CreatedAt.UtcDateTime);
-                _lastDashboardDungeonSequence = ev.Sequence;
-                processedDashDungeon++;
-            }
-
-            if (latestDashDungeonSeq > _lastDashboardDungeonSequence)
-            {
-                _hasSequenceGap = true;
-                _lastDashboardDungeonSequence = latestDashDungeonSeq;
             }
         }
 
-        // 2) Process rich DungeonEvents (mobs, chest opens, loot, deaths, checkpoints, Brecilien standing)
         var dungeonEvents = snapshot.DungeonEvents ?? [];
         var latestDungeonSeq = snapshot.LatestDungeonEventSequence ?? 0;
-
+        var pendingDungeon = new List<TrackingDungeonEvent>();
         if (dungeonEvents.Count == 0)
         {
             if (latestDungeonSeq > _lastDungeonSequence)
@@ -169,27 +157,16 @@ public sealed class CurrentDungeonCaptureAdapter
 
             foreach (var ev in dungeonEvents)
             {
-                if (ev.Sequence <= _lastDungeonSequence)
+                if (ev.Sequence > _lastDungeonSequence)
                 {
-                    continue;
+                    pendingDungeon.Add(ev);
                 }
-
-                ApplyDungeonEvent(ev);
-                _lastDungeonSequence = ev.Sequence;
-                processedDungeon++;
-            }
-
-            if (latestDungeonSeq > _lastDungeonSequence)
-            {
-                _hasSequenceGap = true;
-                _lastDungeonSequence = latestDungeonSeq;
             }
         }
 
-        // 3) Process SessionEvents scalar value gains into active dungeon run
         var sessionEvents = snapshot.SessionEvents ?? [];
         var latestSessionSeq = snapshot.LatestSessionEventSequence ?? 0;
-
+        var pendingSession = new List<TrackingSessionEvent>();
         if (sessionEvents.Count == 0)
         {
             if (latestSessionSeq > _lastSessionSequence)
@@ -207,37 +184,96 @@ public sealed class CurrentDungeonCaptureAdapter
 
             foreach (var ev in sessionEvents)
             {
-                if (ev.Sequence <= _lastSessionSequence)
+                if (ev.Sequence > _lastSessionSequence)
                 {
-                    continue;
+                    pendingSession.Add(ev);
                 }
+            }
+        }
 
-                if (ev.Kind == TrackingSessionEventKind.ValueGained && ev.ValueKind.HasValue)
+        var hasCaptureSequence =
+            pendingDashDungeon.All(e => e.CaptureSequence > 0)
+            && pendingDungeon.All(e => e.CaptureSequence.HasValue)
+            && pendingSession.All(e => e.CaptureSequence.HasValue);
+
+        if (hasCaptureSequence && pendingDashDungeon.Count > 0 && (pendingDungeon.Count > 0 || pendingSession.Count > 0))
+        {
+            var iDash = 0;
+            var iDung = 0;
+            var iSess = 0;
+            while (iDash < pendingDashDungeon.Count || iDung < pendingDungeon.Count || iSess < pendingSession.Count)
+            {
+                var dashSeq = iDash < pendingDashDungeon.Count ? pendingDashDungeon[iDash].CaptureSequence : long.MaxValue;
+                var dungSeq = iDung < pendingDungeon.Count ? pendingDungeon[iDung].CaptureSequence!.Value : long.MaxValue;
+                var sessSeq = iSess < pendingSession.Count ? pendingSession[iSess].CaptureSequence!.Value : long.MaxValue;
+
+                if (dashSeq <= dungSeq && dashSeq <= sessSeq)
                 {
-                    var mapped = MapValueKind(ev.ValueKind.Value);
-                    if (mapped.HasValue)
+                    var ev = pendingDashDungeon[iDash++];
+                    ApplyDashboardDungeonEvent(ev, (ev.ObservedAt ?? snapshot.CreatedAt).UtcDateTime);
+                    _lastDashboardDungeonSequence = ev.Sequence;
+                    processedDashDungeon++;
+                }
+                else if (dungSeq <= sessSeq)
+                {
+                    var ev = pendingDungeon[iDung++];
+                    ApplyDungeonEvent(ev);
+                    _lastDungeonSequence = ev.Sequence;
+                    processedDungeon++;
+                }
+                else
+                {
+                    var ev = pendingSession[iSess++];
+                    if (ApplySessionEvent(ev))
                     {
-                        var faction = ev.CityFaction.HasValue
-                                      && Enum.IsDefined(typeof(CurrentDungeonCityFaction), ev.CityFaction.Value)
-                            ? (CurrentDungeonCityFaction)ev.CityFaction.Value
-                            : CurrentDungeonCityFaction.Unknown;
-                        _host.AddValue(
-                            ev.Value,
-                            mapped.Value,
-                            (ev.ReceivedAtUtc ?? ev.ObservedAt).UtcDateTime,
-                            faction);
                         processedSession++;
                     }
+                    _lastSessionSequence = ev.Sequence;
                 }
+            }
+        }
+        else
+        {
+            foreach (var ev in pendingDashDungeon)
+            {
+                ApplyDashboardDungeonEvent(ev, (ev.ObservedAt ?? snapshot.CreatedAt).UtcDateTime);
+                _lastDashboardDungeonSequence = ev.Sequence;
+                processedDashDungeon++;
+            }
 
+            foreach (var ev in pendingDungeon)
+            {
+                ApplyDungeonEvent(ev);
+                _lastDungeonSequence = ev.Sequence;
+                processedDungeon++;
+            }
+
+            foreach (var ev in pendingSession)
+            {
+                if (ApplySessionEvent(ev))
+                {
+                    processedSession++;
+                }
                 _lastSessionSequence = ev.Sequence;
             }
+        }
 
-            if (latestSessionSeq > _lastSessionSequence)
-            {
-                _hasSequenceGap = true;
-                _lastSessionSequence = latestSessionSeq;
-            }
+        if (latestDashDungeonSeq > _lastDashboardDungeonSequence)
+        {
+            _hasSequenceGap = true;
+            _lastDashboardDungeonSequence = latestDashDungeonSeq;
+        }
+
+        if (latestDungeonSeq > _lastDungeonSequence)
+        {
+            _hasSequenceGap = true;
+            _lastDungeonSequence = latestDungeonSeq;
+        }
+
+        if (latestSessionSeq > _lastSessionSequence)
+        {
+            _hasSequenceGap = true;
+            _lastSessionSequence = latestSessionSeq;
         }
 
         return new CurrentDungeonCaptureReplayResult(
@@ -248,6 +284,31 @@ public sealed class CurrentDungeonCaptureAdapter
             _lastDashboardDungeonSequence == 0 ? null : _lastDashboardDungeonSequence,
             _lastDungeonSequence == 0 ? null : _lastDungeonSequence,
             _lastSessionSequence == 0 ? null : _lastSessionSequence);
+    }
+
+    private bool ApplySessionEvent(TrackingSessionEvent ev)
+    {
+        if (ev.Kind != TrackingSessionEventKind.ValueGained || !ev.ValueKind.HasValue)
+        {
+            return false;
+        }
+
+        var mapped = MapValueKind(ev.ValueKind.Value);
+        if (!mapped.HasValue)
+        {
+            return false;
+        }
+
+        var faction = ev.CityFaction.HasValue
+                      && Enum.IsDefined(typeof(CurrentDungeonCityFaction), ev.CityFaction.Value)
+            ? (CurrentDungeonCityFaction)ev.CityFaction.Value
+            : CurrentDungeonCityFaction.Unknown;
+        _host.AddValue(
+            ev.Value,
+            mapped.Value,
+            (ev.ReceivedAtUtc ?? ev.ObservedAt).UtcDateTime,
+            faction);
+        return true;
     }
 
     private void ApplyDashboardDungeonEvent(TrackingDashboardDungeonEvent ev, DateTime fallbackUtc)

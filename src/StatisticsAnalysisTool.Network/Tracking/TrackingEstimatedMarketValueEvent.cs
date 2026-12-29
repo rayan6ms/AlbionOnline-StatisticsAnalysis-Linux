@@ -45,7 +45,8 @@ internal sealed class TrackingEstimatedMarketValueAccumulator
                 or EventCodes.NewFurnitureItem
                 or EventCodes.NewJournalItem
                 or EventCodes.NewKillTrophyItem
-                or EventCodes.NewLaborerItem))
+                or EventCodes.NewLaborerItem
+                or EventCodes.NewSiegeBannerItem))
         {
             return;
         }
@@ -132,7 +133,11 @@ internal sealed class TrackingEstimatedMarketValueAccumulator
     private static TrackingItemQuality MapEquipmentQuality(
         Dictionary<byte, object> parameters)
     {
-        var quality = parameters.TryGetValue(6, out var rawQuality)
+        var usesShiftedItemParameters =
+            parameters.TryGetValue(6, out var parameterSix)
+            && parameterSix is string;
+        var qualityParameterKey = usesShiftedItemParameters ? (byte) 7 : (byte) 6;
+        var quality = parameters.TryGetValue(qualityParameterKey, out var rawQuality)
             ? TrackingPacketValueConverter.ToInt(rawQuality)
             : 1;
         return quality switch

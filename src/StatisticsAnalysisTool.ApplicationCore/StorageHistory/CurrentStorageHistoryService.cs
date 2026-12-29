@@ -283,7 +283,7 @@ public sealed class CurrentStorageHistoryService
     public void AddDiscoveredItem(CurrentDiscoveredVaultItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        _discoveredItems.TryAdd(item.ObjectId, item);
+        _discoveredItems[item.ObjectId] = item;
     }
 
     public void AddContainer(
@@ -556,7 +556,7 @@ public sealed class CurrentStorageHistoryService
             var meta = resolveItemMetadata(discovered.ItemIndex);
             if (meta is null)
             {
-                return 0d;
+                continue;
             }
 
             double lostDurability;
@@ -618,9 +618,14 @@ public sealed class CurrentStorageHistoryService
             return;
         }
 
-        var containers = BuildContainersForCurrentVault(bankLabel);
         var existingIndex = _vaults.FindIndex(x =>
             string.Equals(x.Location, _currentVault.UniqueClusterName, StringComparison.Ordinal));
+        var existingContainersByGuid = existingIndex >= 0
+            ? _vaults[existingIndex].Containers
+                .GroupBy(c => c.Guid)
+                .ToDictionary(g => g.Key, g => g.First())
+            : null;
+        var containers = BuildContainersForCurrentVault(bankLabel, existingContainersByGuid);
         if (existingIndex >= 0)
         {
             if (containers.Count > 0)
@@ -665,7 +670,9 @@ public sealed class CurrentStorageHistoryService
         PersistenceRevision++;
     }
 
-    private List<CurrentVaultContainerState> BuildContainersForCurrentVault(string bankLabel)
+    private List<CurrentVaultContainerState> BuildContainersForCurrentVault(
+        string bankLabel,
+        IReadOnlyDictionary<Guid, CurrentVaultContainerState>? existingContainersByGuid)
     {
         var list = new List<CurrentVaultContainerState>();
         if (_currentVault is null)
@@ -679,14 +686,16 @@ public sealed class CurrentStorageHistoryService
             _currentVault.ContainerNames,
             _currentVault.ContainerIcons,
             isGuild: false,
-            bankLabel);
+            bankLabel,
+            existingContainersByGuid);
         AppendContainers(
             list,
             _currentVault.GuildContainerGuids,
             _currentVault.GuildContainerNames,
             _currentVault.GuildContainerIcons,
             isGuild: true,
-            bankLabel);
+            bankLabel,
+            existingContainersByGuid);
 
         return list;
     }
@@ -697,7 +706,8 @@ public sealed class CurrentStorageHistoryService
         IReadOnlyList<string> names,
         IReadOnlyList<string> icons,
         bool isGuild,
-        string bankLabel)
+        string bankLabel,
+        IReadOnlyDictionary<Guid, CurrentVaultContainerState>? existingContainersByGuid)
     {
         for (var i = 0; i < guids.Count; i++)
         {
@@ -734,6 +744,14 @@ public sealed class CurrentStorageHistoryService
                         });
                     }
                 }
+            }
+            else if (existingContainersByGuid is not null
+                && existingContainersByGuid.TryGetValue(guid, out var preserved)
+                && (preserved.Items.Count > 0 || preserved.LastUpdate != default))
+            {
+                lastUpdate = preserved.LastUpdate;
+                repairCosts = preserved.RepairCosts;
+                items.AddRange(preserved.Items);
             }
 
             target.Add(new CurrentVaultContainerState(

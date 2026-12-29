@@ -151,7 +151,12 @@ internal sealed class TrackingStorageVaultEventAccumulator
                 }
 
                 var quantity = p.TryGetValue(2, out var qty) ? (int)TrackingPacketValueConverter.ToLong(qty) : 1;
-                var durability = code == EventCodes.NewEquipmentItem && p.TryGetValue(7, out var dur)
+                var usesShiftedItemParameters =
+                    code == EventCodes.NewEquipmentItem
+                    && p.TryGetValue(6, out var parameterSix)
+                    && parameterSix is string;
+                var durabilityKey = usesShiftedItemParameters ? (byte) 8 : (byte) 7;
+                var durability = code == EventCodes.NewEquipmentItem && p.TryGetValue(durabilityKey, out var dur)
                     ? TrackingPacketValueConverter.ToLong(dur)
                     : 0L;
 

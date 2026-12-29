@@ -688,13 +688,13 @@ public sealed class LoggingSessionService
                     : loot.LootedByName,
                 unitValue,
                 observedAt));
+            _bestSingleLootItems.Sort(static (a, b) =>
+            {
+                var cmp = b.UnitValue.CompareTo(a.UnitValue);
+                return cmp != 0 ? cmp : b.ObservedAt.CompareTo(a.ObservedAt);
+            });
             if (_bestSingleLootItems.Count > 32)
             {
-                _bestSingleLootItems.Sort(static (a, b) =>
-                {
-                    var cmp = b.UnitValue.CompareTo(a.UnitValue);
-                    return cmp != 0 ? cmp : b.ObservedAt.CompareTo(a.ObservedAt);
-                });
                 _bestSingleLootItems.RemoveRange(32, _bestSingleLootItems.Count - 32);
             }
         }

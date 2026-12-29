@@ -133,16 +133,18 @@ public sealed class TradeRecordValueService
 
         return record.Type switch
         {
-            TradeRecordType.Mail when mailType
-                == TradeMailType.MarketplaceSellOrderFinished => new(
+            TradeRecordType.Mail when mailType is
+                TradeMailType.MarketplaceSellOrderFinished
+                or TradeMailType.MarketplaceSellOrderExpired => new(
                     timestamp,
                     mailTotalPrice,
                     0,
                     GetMailTax(mail) + GetMailSetupTax(mail),
                     GetMailQuantity(mail),
                     0),
-            TradeRecordType.Mail when mailType
-                == TradeMailType.MarketplaceBuyOrderFinished => new(
+            TradeRecordType.Mail when mailType is
+                TradeMailType.MarketplaceBuyOrderFinished
+                or TradeMailType.MarketplaceBuyOrderExpired => new(
                     timestamp,
                     0,
                     mailTotalPrice,

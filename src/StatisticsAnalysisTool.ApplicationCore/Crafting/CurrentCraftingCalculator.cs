@@ -66,7 +66,8 @@ public static class CurrentCraftingRules
         var name = uniqueName ?? string.Empty;
         if (craftingCategory is "offhand" or null)
         {
-            if (name.Contains("OFF_SCHIELD", StringComparison.Ordinal)
+            if (name.Contains("OFF_SHIELD", StringComparison.Ordinal)
+                || name.Contains("OFF_SCHIELD", StringComparison.Ordinal)
                 || name.Contains("OFF_TOWERSHIELD", StringComparison.Ordinal)
                 || name.Contains("OFF_SPIKEDSHIELD", StringComparison.Ordinal))
             {

@@ -34,6 +34,7 @@ public sealed class CurrentDamageMeterCaptureAdapter
     private readonly Func<int, double, int, CurrentCombatMobMetadata?>? _resolveMobMetadata;
     private readonly Dictionary<Guid, int> _mainHandByPlayerGuid = [];
     private readonly Dictionary<Guid, double> _lastPlayerHealthByGuid = [];
+    private readonly HashSet<Guid> _inCombatPartyMembers = [];
     private readonly Dictionary<DashboardContentType, CurrentDamageStatsTracker> _statsTrackersByContent = [];
     private readonly Dictionary<DashboardContentType, Dictionary<Guid, ContentPlayerState>> _playersByContent = [];
     private readonly Dictionary<long, CurrentCombatMobMetadata> _mobMetadataByObjectId = [];
@@ -350,6 +351,7 @@ public sealed class CurrentDamageMeterCaptureAdapter
                 }
             }
 
+            _inCombatPartyMembers.Clear();
             _currentZone = _resolveZone(lc.Zone);
             if (resetByMapChange)
             {
@@ -377,11 +379,13 @@ public sealed class CurrentDamageMeterCaptureAdapter
 
             if (isInCombat)
             {
+                _inCombatPartyMembers.Add(combatGuid);
                 var contentPlayer = GetOrAddContentPlayer(_currentZone.ContentType, combatGuid, lc.Participant.Name);
                 contentPlayer.UpdateCombatTime(true, lc.OccurredAt);
             }
             else
             {
+                _inCombatPartyMembers.Remove(combatGuid);
                 foreach (var contentMap in _playersByContent.Values)
                 {
                     if (contentMap.TryGetValue(combatGuid, out var existing))
@@ -390,7 +394,10 @@ public sealed class CurrentDamageMeterCaptureAdapter
                     }
                 }
 
-                _combatModeWasCombatOver = true;
+                if (_inCombatPartyMembers.Count == 0)
+                {
+                    _combatModeWasCombatOver = true;
+                }
             }
 
             return;
@@ -532,6 +539,15 @@ public sealed class CurrentDamageMeterCaptureAdapter
                     }
                 }
             }
+        }
+
+        if (he.HealthChange < 0
+            && he.Affected.Type == TrackingCombatParticipantType.Player
+            && he.Affected.CharacterGuid is { } damagedPlayerGuid
+            && damagedPlayerGuid != Guid.Empty
+            && he.NewHealthValue is { } damagedNewHealth)
+        {
+            _lastPlayerHealthByGuid[damagedPlayerGuid] = damagedNewHealth;
         }
 
         if (he.HealthChange < 0

@@ -1471,10 +1471,11 @@ public sealed class CurrentDungeonSessionHost
         public void EndTimer(DateTime utcNow)
         {
             var open = _intervals.FirstOrDefault(x => x.EndUtc is null);
-            if (open is not null && open.StartUtc < utcNow)
+            if (open is not null)
             {
-                open.EndUtc = utcNow;
-                TotalRunTimeInSeconds = ComputeRunTimeInSeconds(utcNow);
+                var closedAt = utcNow > open.StartUtc ? utcNow : open.StartUtc;
+                open.EndUtc = closedAt;
+                TotalRunTimeInSeconds = ComputeRunTimeInSeconds(closedAt);
             }
         }
 

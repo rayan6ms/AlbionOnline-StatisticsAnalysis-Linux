@@ -137,7 +137,9 @@ public sealed class CurrentMapHistoryCaptureAdapter
 
         if (location?.HasChangeCluster == true
             || !string.IsNullOrWhiteSpace(zone.InstanceName)
-            || !string.IsNullOrWhiteSpace(zone.WorldMapDataType))
+            || !string.IsNullOrWhiteSpace(zone.WorldMapDataType)
+            || (!string.IsNullOrWhiteSpace(zone.MapIndex)
+                && !string.Equals(zone.MapIndex, _service.CurrentCluster.Index, StringComparison.Ordinal)))
         {
             var changeIndex = location?.ChangeClusterMapIndex ?? zone.MapIndex;
             _service.ChangeClusterInformation(

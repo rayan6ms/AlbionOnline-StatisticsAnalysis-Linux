@@ -17,6 +17,7 @@ public sealed record TrackingDashboardDungeonEvent(long Sequence, long CaptureSe
     public bool IsAlreadyEntered { get; init; }
     public bool IsLootChest { get; init; }
     public bool HasIncompleteEvidence { get; init; }
+    public DateTimeOffset? ObservedAt { get; init; }
 }
 
 internal sealed class TrackingDashboardDungeonAccumulator
@@ -27,7 +28,7 @@ internal sealed class TrackingDashboardDungeonAccumulator
     public long LatestSequence => _sequence;
     public IReadOnlyList<TrackingDashboardDungeonEvent> Snapshot() => Array.AsReadOnly(_events.ToArray());
 
-    public void Add(ResponsePacket packet, long capture, TrackingDashboardLocation location)
+    public void Add(ResponsePacket packet, long capture, TrackingDashboardLocation location, DateTimeOffset? observedAt = null)
     {
         if ((OperationCodes) packet.OperationCode != OperationCodes.Join) return;
         var p = packet.Parameters;
@@ -36,20 +37,21 @@ internal sealed class TrackingDashboardDungeonAccumulator
             JoinMapIndex = String(p, 8),
             JoinParents = new(JoinClusterResolver.GetClusterIndex(p, 65), JoinClusterResolver.GetClusterIndex(p, 66)),
             Position = Position(p.GetValueOrDefault((byte)64), out var incomplete),
-            HasIncompleteEvidence = incomplete || HasNull(p, 2, 8, 58)
+            HasIncompleteEvidence = incomplete || HasNull(p, 2, 8, 58),
+            ObservedAt = observedAt
         });
     }
 
-    public void Add(RequestPacket packet, long capture, TrackingDashboardLocation location)
+    public void Add(RequestPacket packet, long capture, TrackingDashboardLocation location, DateTimeOffset? observedAt = null)
     {
         var key = (OperationCodes) packet.OperationCode switch
         { OperationCodes.ExitEnterStart => 1, OperationCodes.ChangeCluster => 0, _ => -1 };
         if (key < 0) return;
         Enqueue(new(++_sequence, capture, TrackingDashboardDungeonEventKind.ExitSelected, Location(location))
-        { ObjectId = Int(packet.Parameters.GetValueOrDefault((byte)key)) });
+        { ObjectId = Int(packet.Parameters.GetValueOrDefault((byte)key)), ObservedAt = observedAt });
     }
 
-    public void Add(EventPacket packet, long capture, TrackingDashboardLocation location)
+    public void Add(EventPacket packet, long capture, TrackingDashboardLocation location, DateTimeOffset? observedAt = null)
     {
         var code = (EventCodes) packet.EventCode; var p = packet.Parameters;
         if (code == EventCodes.NewRandomDungeonExit)
@@ -61,7 +63,8 @@ internal sealed class TrackingDashboardDungeonAccumulator
                 UniqueName = String(p, 3) ?? string.Empty, DungeonType = String(p, 4) ?? string.Empty,
                 Level = p.ContainsKey(9) ? Int(p[9]) : -1,
                 IsAlreadyEntered = TrackingPacketValueConverter.ToBool(p.GetValueOrDefault((byte)10)),
-                HasIncompleteEvidence = incomplete || HasNull(p, 3, 4)
+                HasIncompleteEvidence = incomplete || HasNull(p, 3, 4),
+                ObservedAt = observedAt
             });
         }
         else if (code is EventCodes.NewLootChest or EventCodes.NewShrine or EventCodes.NewHellDungeonRoomShrineObject)
@@ -73,7 +76,7 @@ internal sealed class TrackingDashboardDungeonAccumulator
             int.TryParse(String(p, 0), out var id);
             Enqueue(new(++_sequence, capture, TrackingDashboardDungeonEventKind.PointOfInterest, Location(location))
             { ObjectId = id, UniqueName = name, IsLootChest = code == EventCodes.NewLootChest,
-                HasIncompleteEvidence = HasNull(p, 0, 3, 4) });
+                HasIncompleteEvidence = HasNull(p, 0, 3, 4), ObservedAt = observedAt });
         }
     }
 

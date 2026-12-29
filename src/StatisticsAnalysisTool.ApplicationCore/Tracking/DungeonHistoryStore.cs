@@ -415,9 +415,12 @@ public sealed class DungeonHistoryStore
     private static DateTimeOffset AsUtc(DateTime value)
     {
         return new DateTimeOffset(
-            value.Kind == DateTimeKind.Utc
-                ? value
-                : DateTime.SpecifyKind(value, DateTimeKind.Utc));
+            value.Kind switch
+            {
+                DateTimeKind.Utc => value,
+                DateTimeKind.Local => value.ToUniversalTime(),
+                _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            });
     }
 
     private static byte[] Serialize<T>(T value)

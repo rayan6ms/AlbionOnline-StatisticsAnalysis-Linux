@@ -174,6 +174,7 @@ public sealed class CurrentLossExplorerService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheFilePath);
         CurrentLossExplorerCache? loaded = null;
+        var loadFailed = false;
         if (File.Exists(cacheFilePath))
         {
             try
@@ -188,6 +189,7 @@ public sealed class CurrentLossExplorerService
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
                 loaded = null;
+                loadFailed = true;
             }
         }
 
@@ -195,8 +197,12 @@ public sealed class CurrentLossExplorerService
             loaded,
             _utcNow(),
             _localTimeZone);
-        await SaveCacheAsync(cache, cacheFilePath, cancellationToken)
-            .ConfigureAwait(false);
+        if (!loadFailed)
+        {
+            await SaveCacheAsync(cache, cacheFilePath, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return cache;
     }
 

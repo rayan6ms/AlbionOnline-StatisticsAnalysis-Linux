@@ -510,6 +510,7 @@ internal sealed class TrackingLoggingEventAccumulator
         }
 
         var guild = Text(Get(parameters, 8));
+        var alliance = Text(Get(parameters, 51));
         var previous = GetAffiliation(name);
         if (_players.Count >= MaxTrackedPlayers && !_players.ContainsKey(name))
         {
@@ -523,7 +524,7 @@ internal sealed class TrackingLoggingEventAccumulator
 
         _players[name] = new PlayerAffiliation(
             string.IsNullOrWhiteSpace(guild) ? previous.Guild : guild,
-            previous.Alliance);
+            string.IsNullOrWhiteSpace(alliance) ? previous.Alliance : alliance);
     }
 
     private PlayerAffiliation GetAffiliation(string name)

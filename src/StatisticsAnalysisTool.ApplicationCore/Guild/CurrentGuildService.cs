@@ -316,7 +316,7 @@ public sealed class CurrentGuildService
         {
             DateTimeKind.Utc => value,
             DateTimeKind.Local => value.ToUniversalTime(),
-            _ => value.ToUniversalTime()
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
         };
     }
 }

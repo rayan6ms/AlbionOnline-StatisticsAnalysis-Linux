@@ -793,19 +793,26 @@ public sealed class CurrentBlackMarketHistoryStore
             return [];
         }
 
-        await using var stream = new FileStream(
-            _filePath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            65_536,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return await JsonSerializer.DeserializeAsync<List<CurrentBlackMarketHistoryEntry>>(
-                stream,
-                JsonOptions,
-                cancellationToken)
-            .ConfigureAwait(false)
-            ?? [];
+        try
+        {
+            await using var stream = new FileStream(
+                _filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                65_536,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            return await JsonSerializer.DeserializeAsync<List<CurrentBlackMarketHistoryEntry>>(
+                    stream,
+                    JsonOptions,
+                    cancellationToken)
+                .ConfigureAwait(false)
+                ?? [];
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     public async Task SaveAsync(

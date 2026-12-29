@@ -580,18 +580,25 @@ public sealed class CurrentAlertStore
             return null;
         }
 
-        await using var stream = new FileStream(
-            _filePath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            16_384,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return await JsonSerializer.DeserializeAsync<List<CurrentAlertSaveObject>>(
-                stream,
-                JsonOptions,
-                cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            await using var stream = new FileStream(
+                _filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                16_384,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            return await JsonSerializer.DeserializeAsync<List<CurrentAlertSaveObject>>(
+                    stream,
+                    JsonOptions,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public async Task SaveAsync(

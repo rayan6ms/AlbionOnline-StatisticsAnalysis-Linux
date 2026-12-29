@@ -231,6 +231,7 @@ public sealed class CurrentMapHistoryService
 
         _currentCluster.ClusterInfoFullyAvailable = false;
         _currentCluster.Entered = observedUtc ?? DateTime.UtcNow;
+        _currentCluster.Guid = mapGuid;
         _currentCluster.MapType = mapType;
         _currentCluster.Index = index;
         _currentCluster.InstanceName = instanceName ?? string.Empty;

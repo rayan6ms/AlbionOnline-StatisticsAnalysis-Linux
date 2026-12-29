@@ -35,6 +35,7 @@ public sealed record TrackingDungeonEvent(
     public double HitPointsMax { get; init; }
     public string UniqueName { get; init; } = string.Empty;
     public string DungeonType { get; init; } = string.Empty;
+    public long? CaptureSequence { get; init; }
     public IReadOnlyList<Guid> AllowedToOpen { get; init; } = [];
     public bool OpenedByParty { get; init; }
     public bool IsChestOpened { get; init; } = true;
@@ -89,7 +90,8 @@ internal sealed class TrackingDungeonEventAccumulator
     public void Add(
         EventPacket packet,
         DateTimeOffset observedAt,
-        long afterSessionEventSequence)
+        long afterSessionEventSequence,
+        long? captureSequence = null)
     {
         var dungeonEvent = (EventCodes) packet.EventCode switch
         {
@@ -153,13 +155,16 @@ internal sealed class TrackingDungeonEventAccumulator
             _ => null
         };
 
-        Enqueue(dungeonEvent);
+        Enqueue(dungeonEvent is null || captureSequence is null
+            ? dungeonEvent
+            : dungeonEvent with { CaptureSequence = captureSequence });
     }
 
     public void Add(
         RequestPacket packet,
         DateTimeOffset observedAt,
-        long afterSessionEventSequence)
+        long afterSessionEventSequence,
+        long? captureSequence = null)
     {
         IReadOnlyList<TrackingDungeonEvent> dungeonEvents =
             (OperationCodes) packet.OperationCode switch
@@ -179,7 +184,9 @@ internal sealed class TrackingDungeonEventAccumulator
 
         foreach (var dungeonEvent in dungeonEvents)
         {
-            Enqueue(dungeonEvent);
+            Enqueue(captureSequence is null
+                ? dungeonEvent
+                : dungeonEvent with { CaptureSequence = captureSequence });
         }
     }
 
@@ -369,7 +376,9 @@ internal sealed class TrackingDungeonEventAccumulator
                          ?? string.Empty,
             DungeonType = Get(parameters, 4)?.ToString()?.Trim()
                           ?? string.Empty,
-            Level = TrackingPacketValueConverter.ToInt(Get(parameters, 8)),
+            Level = parameters.TryGetValue(9, out var rawLevel)
+                ? TrackingPacketValueConverter.ToInt(rawLevel)
+                : -1,
             IsAlreadyEntered =
                 TrackingPacketValueConverter.ToBool(Get(parameters, 10))
         };

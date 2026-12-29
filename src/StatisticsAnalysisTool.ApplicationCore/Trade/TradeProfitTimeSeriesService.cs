@@ -230,7 +230,9 @@ public sealed class TradeProfitTimeSeriesService
 
         if (normalizedEndExclusive <= normalizedStart)
         {
-            normalizedEndExclusive = normalizedStart.AddDays(1);
+            normalizedEndExclusive = normalizedStart == DateTime.MaxValue.Date
+                ? DateTime.MaxValue
+                : normalizedStart.AddDays(1);
         }
 
         return new TradeProfitTimeSeriesRange(
@@ -389,14 +391,21 @@ public sealed class TradeProfitTimeSeriesService
         TradeProfitTimeBucketUnit bucketUnit,
         int step)
     {
-        return bucketUnit switch
+        try
         {
-            TradeProfitTimeBucketUnit.Minute => bucketStart.AddMinutes(step),
-            TradeProfitTimeBucketUnit.Hour => bucketStart.AddHours(step),
-            TradeProfitTimeBucketUnit.Day => bucketStart.AddDays(step),
-            TradeProfitTimeBucketUnit.Month => bucketStart.AddMonths(step),
-            _ => bucketStart
-        };
+            return bucketUnit switch
+            {
+                TradeProfitTimeBucketUnit.Minute => bucketStart.AddMinutes(step),
+                TradeProfitTimeBucketUnit.Hour => bucketStart.AddHours(step),
+                TradeProfitTimeBucketUnit.Day => bucketStart.AddDays(step),
+                TradeProfitTimeBucketUnit.Month => bucketStart.AddMonths(step),
+                _ => bucketStart
+            };
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return step >= 0 ? DateTime.MaxValue : DateTime.MinValue;
+        }
     }
 
     private sealed class TradeProfitBucketAccumulator(

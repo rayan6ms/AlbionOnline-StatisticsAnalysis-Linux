@@ -15,7 +15,7 @@ public sealed record PlayerKillDeathParticipant(
 
 public sealed record PlayerKillDeathEvent(
     PlayerKillDeathEventKind Kind,
-    int EventId,
+    long EventId,
     DateTimeOffset TimeStamp,
     PlayerKillDeathParticipant? Killer,
     PlayerKillDeathParticipant? Victim);

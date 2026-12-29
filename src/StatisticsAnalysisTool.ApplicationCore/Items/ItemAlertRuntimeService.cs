@@ -72,6 +72,7 @@ public static class ItemAlertEvaluationService
         {
             if (ItemWindowMarketService.ResolveLocation(price.City)
                     == ItemWindowMarketLocation.BlackMarket
+                || price.SellPriceMin == 0
                 || price.SellPriceMinDate < freshestAllowed
                 || price.SellPriceMin
                     > (ulong) alert.MinSellUndercutPrice)

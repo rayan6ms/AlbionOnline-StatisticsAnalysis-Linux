@@ -179,6 +179,7 @@ public sealed class CurrentPartyCaptureAdapter
         {
             if (ev.CharacterGuid.HasValue && ev.CharacterGuid.Value != Guid.Empty)
             {
+                var previousLocalGuid = _localPlayerGuid;
                 _localPlayerGuid = ev.CharacterGuid.Value;
                 _localPlayerName = ev.Name ?? string.Empty;
                 if (ev.ObjectId.HasValue)
@@ -186,10 +187,18 @@ public sealed class CurrentPartyCaptureAdapter
                     _objectIdToGuid[ev.ObjectId.Value] = ev.CharacterGuid.Value;
                 }
 
-                if (_partyMembers.Count == 0 && !string.IsNullOrWhiteSpace(_localPlayerName))
+                if (!string.IsNullOrWhiteSpace(_localPlayerName))
                 {
-                    _partyMembers[_localPlayerGuid.Value] = _localPlayerName;
-                    SyncToService(observedUtc);
+                    var isSoloOldCharacter = _partyMembers.Count == 1
+                        && previousLocalGuid.HasValue
+                        && previousLocalGuid.Value != _localPlayerGuid.Value
+                        && _partyMembers.ContainsKey(previousLocalGuid.Value);
+                    if (_partyMembers.Count == 0 || isSoloOldCharacter)
+                    {
+                        _partyMembers.Clear();
+                        _partyMembers[_localPlayerGuid.Value] = _localPlayerName;
+                        SyncToService(observedUtc);
+                    }
                 }
             }
 

@@ -134,8 +134,12 @@ internal class ItemData : IDisposable
                     continue;
                 }
 
-                foreach (XmlElement childNode in element.ChildNodes)
+                foreach (XmlNode rawChild in element.ChildNodes)
                 {
+                    if (rawChild is not XmlElement childNode)
+                    {
+                        continue;
+                    }
                     var enchantmentName = node.Attributes["uniquename"]?.Value + "@" +
                                           childNode.Attributes["enchantmentlevel"]?.Value;
                     container = new ItemContainer()

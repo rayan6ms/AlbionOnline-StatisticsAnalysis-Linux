@@ -424,9 +424,10 @@ public sealed class CurrentPlayerInformationHost : IDisposable
         LocalPlayerLookupKey key,
         TaskCompletionSource completion)
     {
-        var hostToken = _disposeCts.Token;
+        CancellationToken hostToken = CancellationToken.None;
         try
         {
+            hostToken = _disposeCts.Token;
             var searchResults = await _source.SearchAsync(
                     key.ServerLocation,
                     key.PlayerName,
@@ -450,6 +451,9 @@ public sealed class CurrentPlayerInformationHost : IDisposable
                     _lastError = null;
                 }
             }
+        }
+        catch (ObjectDisposedException)
+        {
         }
         catch (OperationCanceledException) when (hostToken.IsCancellationRequested)
         {
