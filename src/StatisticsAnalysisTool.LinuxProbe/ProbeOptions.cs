@@ -32,7 +32,7 @@ internal sealed class ProbeOptions
 
         for (var i = 0; i < args.Length; i++)
         {
-            switch (args[i])
+            switch (args[i].ToLowerInvariant())
             {
                 case "--device" when i + 1 < args.Length:
                     options = options.WithDevice(args[++i]);
@@ -42,24 +42,33 @@ internal sealed class ProbeOptions
                     options = options.WithFilter(args[++i]);
                     break;
 
-                case "--duration" when i + 1 < args.Length && int.TryParse(args[++i], out var seconds):
-                    options = options.WithDuration(TimeSpan.FromSeconds(seconds));
+                case "--duration" when i + 1 < args.Length:
+                    if (int.TryParse(args[++i], out var durationSeconds) && durationSeconds > 0)
+                    {
+                        options = options.WithDuration(TimeSpan.FromSeconds(durationSeconds));
+                    }
                     break;
 
                 case "--snapshot-json" when i + 1 < args.Length:
                     options = options.WithSnapshotJsonPath(args[++i]);
                     break;
 
-                case "--snapshot-interval" when i + 1 < args.Length && int.TryParse(args[++i], out var seconds):
-                    options = options.WithSnapshotInterval(TimeSpan.FromSeconds(seconds));
+                case "--snapshot-interval" when i + 1 < args.Length:
+                    if (int.TryParse(args[++i], out var snapshotSeconds) && snapshotSeconds > 0)
+                    {
+                        options = options.WithSnapshotInterval(TimeSpan.FromSeconds(snapshotSeconds));
+                    }
                     break;
 
                 case "--ipc-socket" when i + 1 < args.Length:
                     options = options.WithIpcSocketPath(args[++i]);
                     break;
 
-                case "--ipc-interval" when i + 1 < args.Length && int.TryParse(args[++i], out var seconds):
-                    options = options.WithIpcInterval(TimeSpan.FromSeconds(seconds));
+                case "--ipc-interval" when i + 1 < args.Length:
+                    if (int.TryParse(args[++i], out var ipcSeconds) && ipcSeconds > 0)
+                    {
+                        options = options.WithIpcInterval(TimeSpan.FromSeconds(ipcSeconds));
+                    }
                     break;
             }
         }
@@ -128,7 +137,7 @@ internal sealed class ProbeOptions
             Capture = Capture,
             Device = Device,
             Filter = Filter,
-            Duration = duration,
+            Duration = duration > TimeSpan.Zero ? duration : Duration,
             PrintAlbionSockets = PrintAlbionSockets,
             UseAlbionFilter = UseAlbionFilter,
             PrintPermissionHelp = PrintPermissionHelp,

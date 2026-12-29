@@ -122,8 +122,25 @@ internal sealed class PcapPhotonProbe(
             catch (PcapException ex)
             {
                 Console.Error.WriteLine($"pcap dispatch failed: {ex.Message}");
-                await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
             }
+        }
+
+        lock (_ipv4FragmentsLock)
+        {
+            foreach (var remaining in _ipv4Fragments.Values)
+            {
+                remaining.Dispose();
+            }
+
+            _ipv4Fragments.Clear();
         }
 
         PrintStats();
@@ -527,15 +544,26 @@ internal sealed class PcapPhotonProbe(
             }
 
             buffer.LastSeenUtc = now;
+            var fragmentEnd = fragmentOffset + fragmentPayload.Length;
+            if (buffer.TotalLength is { } existingTotal && fragmentEnd > existingTotal)
+            {
+                return false;
+            }
+
             if (!hasMoreFragments)
             {
-                buffer.TotalLength = fragmentOffset + fragmentPayload.Length;
+                if (buffer.TotalLength is { } prevTotal && prevTotal != fragmentEnd)
+                {
+                    return false;
+                }
+
+                buffer.TotalLength = fragmentEnd;
             }
 
             fragmentPayload.CopyTo(buffer.Payload.AsSpan(fragmentOffset));
             buffer.MarkReceived(fragmentOffset, fragmentPayload.Length);
 
-            if (buffer.TotalLength is not { } expectedLength || buffer.ReceivedCount < expectedLength)
+            if (buffer.TotalLength is not { } expectedLength || !buffer.IsComplete(expectedLength))
             {
                 return false;
             }
@@ -650,6 +678,36 @@ internal sealed class PcapPhotonProbe(
                     ReceivedCount++;
                 }
             }
+        }
+
+        public bool IsComplete(int expectedLength)
+        {
+            if (ReceivedCount < expectedLength)
+            {
+                return false;
+            }
+
+            var bits = _receivedBits!;
+            var fullWords = expectedLength >> 6;
+            for (var i = 0; i < fullWords; i++)
+            {
+                if (bits[i] != ulong.MaxValue)
+                {
+                    return false;
+                }
+            }
+
+            var rem = expectedLength & 63;
+            if (rem > 0)
+            {
+                var mask = (1UL << rem) - 1;
+                if ((bits[fullWords] & mask) != mask)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public byte[] DetachPayload()

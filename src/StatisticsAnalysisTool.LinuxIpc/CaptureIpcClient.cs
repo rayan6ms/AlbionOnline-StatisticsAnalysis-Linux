@@ -56,7 +56,6 @@ public sealed class CaptureIpcClient(
             }
 
             var clientConnection = connection.Connection;
-            SetActiveConnection(clientConnection);
             var disconnectedMessage = "Capture helper disconnected";
 
             try
@@ -73,6 +72,8 @@ public sealed class CaptureIpcClient(
                 }
                 else if (mode == ProtocolMode.BinarySatp)
                 {
+                    clientConnection.EnableBinaryDecoder();
+                    SetActiveConnection(clientConnection);
                     await foreach (var update in ReadBinarySessionUpdatesAsync(clientConnection, cancellationToken)
                                        .ConfigureAwait(false))
                     {
@@ -81,6 +82,7 @@ public sealed class CaptureIpcClient(
                 }
                 else
                 {
+                    SetActiveConnection(clientConnection);
                     while (!cancellationToken.IsCancellationRequested)
                     {
                         var read = await clientConnection.ReadLineAsync(cancellationToken).ConfigureAwait(false);

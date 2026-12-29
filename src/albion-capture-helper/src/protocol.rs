@@ -98,38 +98,77 @@ pub fn encode_stats(packets: u64, udp_packets: u64, photon_candidates: u64) -> V
     buf
 }
 
-pub fn read_command<R: Read>(reader: &mut R) -> io::Result<Option<IncomingCommand>> {
-    let mut header = [0u8; 5];
-    match reader.read_exact(&mut header) {
-        Ok(()) => {}
-        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(e) => return Err(e),
-    }
+pub struct CommandReader {
+    buf: [u8; 22],
+    filled: usize,
+}
 
-    let msg_type = header[0];
-    let payload_len = u32::from_le_bytes([header[1], header[2], header[3], header[4]]) as usize;
-    if msg_type != MSG_COMMAND || payload_len != 17 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("unexpected client frame type={msg_type} len={payload_len}"),
-        ));
-    }
-
-    let mut payload = [0u8; 17];
-    reader.read_exact(&mut payload)?;
-    let mut command_id = [0u8; 16];
-    command_id.copy_from_slice(&payload[..16]);
-    let kind = match payload[16] {
-        1 => CommandKind::StartCapture,
-        2 => CommandKind::StopCapture,
-        other => {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("unsupported command kind {other}"),
-            ))
+impl CommandReader {
+    pub fn new() -> Self {
+        Self {
+            buf: [0u8; 22],
+            filled: 0,
         }
-    };
-    Ok(Some(IncomingCommand { command_id, kind }))
+    }
+
+    pub fn read_command<R: Read>(&mut self, reader: &mut R) -> io::Result<Option<IncomingCommand>> {
+        while self.filled < 22 {
+            match reader.read(&mut self.buf[self.filled..]) {
+                Ok(0) => {
+                    if self.filled == 0 {
+                        return Ok(None);
+                    }
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "truncated client command frame",
+                    ));
+                }
+                Ok(n) => {
+                    self.filled += n;
+                    if self.filled >= 5 {
+                        let msg_type = self.buf[0];
+                        let payload_len = u32::from_le_bytes([
+                            self.buf[1],
+                            self.buf[2],
+                            self.buf[3],
+                            self.buf[4],
+                        ]) as usize;
+                        if msg_type != MSG_COMMAND || payload_len != 17 {
+                            self.filled = 0;
+                            return Err(io::Error::new(
+                                io::ErrorKind::InvalidData,
+                                format!(
+                                    "unexpected client frame type={msg_type} len={payload_len}"
+                                ),
+                            ));
+                        }
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+
+        self.filled = 0;
+        let mut command_id = [0u8; 16];
+        command_id.copy_from_slice(&self.buf[5..21]);
+        let kind = match self.buf[21] {
+            1 => CommandKind::StartCapture,
+            2 => CommandKind::StopCapture,
+            other => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("unsupported command kind {other}"),
+                ))
+            }
+        };
+        Ok(Some(IncomingCommand { command_id, kind }))
+    }
+}
+
+#[cfg(test)]
+pub fn read_command<R: Read>(reader: &mut R) -> io::Result<Option<IncomingCommand>> {
+    let mut cmd_reader = CommandReader::new();
+    cmd_reader.read_command(reader)
 }
 
 pub fn write_all_frame<W: Write>(writer: &mut W, frame: &[u8]) -> io::Result<()> {
@@ -171,5 +210,53 @@ mod tests {
         let cmd = read_command(&mut cursor).unwrap().unwrap();
         assert_eq!(cmd.command_id, id);
         assert_eq!(cmd.kind, CommandKind::StartCapture);
+    }
+
+    #[test]
+    fn command_reader_preserves_partial_frame_across_would_block() {
+        struct SplitReader {
+            chunks: Vec<io::Result<Vec<u8>>>,
+            index: usize,
+        }
+        impl Read for SplitReader {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if self.index >= self.chunks.len() {
+                    return Ok(0);
+                }
+                let next = std::mem::replace(&mut self.chunks[self.index], Ok(Vec::new()));
+                self.index += 1;
+                match next {
+                    Ok(bytes) => {
+                        let n = bytes.len().min(buf.len());
+                        buf[..n].copy_from_slice(&bytes[..n]);
+                        Ok(n)
+                    }
+                    Err(e) => Err(e),
+                }
+            }
+        }
+
+        let mut raw = vec![MSG_COMMAND];
+        raw.extend_from_slice(&17u32.to_le_bytes());
+        let id = [9u8; 16];
+        raw.extend_from_slice(&id);
+        raw.push(CommandKind::StopCapture as u8);
+
+        let mut reader = SplitReader {
+            chunks: vec![
+                Ok(raw[..5].to_vec()),
+                Err(io::Error::new(io::ErrorKind::WouldBlock, "timeout")),
+                Ok(raw[5..].to_vec()),
+            ],
+            index: 0,
+        };
+        let mut cmd_reader = CommandReader::new();
+        assert_eq!(
+            cmd_reader.read_command(&mut reader).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
+        let cmd = cmd_reader.read_command(&mut reader).unwrap().unwrap();
+        assert_eq!(cmd.command_id, id);
+        assert_eq!(cmd.kind, CommandKind::StopCapture);
     }
 }

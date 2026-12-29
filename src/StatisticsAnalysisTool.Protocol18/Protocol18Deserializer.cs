@@ -11,6 +11,9 @@ namespace StatisticsAnalysisTool.Protocol18;
 public static class Protocol18Deserializer
 {
     private const byte MaxSlimCustomTypeCode = 228;
+    private const int MaxRecursionDepth = 64;
+    private const int MaxNestedArrayDepth = 16;
+    private const int MaxDictionaryCacheEntries = 4096;
 
     private static readonly object BoxedFalse = false;
     private static readonly object BoxedTrue = true;
@@ -145,59 +148,67 @@ public static class Protocol18Deserializer
 
     private static object? Deserialize(ref Protocol18Reader input, byte typeCode)
     {
-        if (typeCode >= (byte) Protocol18Type.CustomTypeSlim && typeCode <= MaxSlimCustomTypeCode)
+        input.EnterDepth(MaxRecursionDepth);
+        try
         {
-            return DeserializeCustomType(ref input, typeCode);
-        }
+            if (typeCode >= (byte) Protocol18Type.CustomTypeSlim && typeCode <= MaxSlimCustomTypeCode)
+            {
+                return DeserializeCustomType(ref input, typeCode);
+            }
 
-        return (Protocol18Type) typeCode switch
+            return (Protocol18Type) typeCode switch
+            {
+                Protocol18Type.Boolean => DeserializeBoolean(ref input),
+                Protocol18Type.Byte => ReadByte(ref input),
+                Protocol18Type.Short => DeserializeShort(ref input),
+                Protocol18Type.Float => DeserializeFloat(ref input),
+                Protocol18Type.Double => DeserializeDouble(ref input),
+                Protocol18Type.String => DeserializeString(ref input),
+                Protocol18Type.Null => null,
+                Protocol18Type.CompressedInt => ReadCompressedInt32(ref input),
+                Protocol18Type.CompressedLong => ReadCompressedInt64(ref input),
+                Protocol18Type.Int1 => ReadInt1(ref input, signNegative: false),
+                Protocol18Type.Int1Negative => ReadInt1(ref input, signNegative: true),
+                Protocol18Type.Int2 => ReadInt2(ref input, signNegative: false),
+                Protocol18Type.Int2Negative => ReadInt2(ref input, signNegative: true),
+                Protocol18Type.Long1 => ReadLong1(ref input, signNegative: false),
+                Protocol18Type.Long1Negative => ReadLong1(ref input, signNegative: true),
+                Protocol18Type.Long2 => ReadLong2(ref input, signNegative: false),
+                Protocol18Type.Long2Negative => ReadLong2(ref input, signNegative: true),
+                Protocol18Type.Custom => DeserializeCustomType(ref input),
+                Protocol18Type.Dictionary => DeserializeDictionary(ref input),
+                Protocol18Type.Hashtable => DeserializeHashtable(ref input),
+                Protocol18Type.ObjectArray => DeserializeObjectArray(ref input),
+                Protocol18Type.OperationRequest => DeserializeOperationRequest(ref input),
+                Protocol18Type.OperationResponse => DeserializeOperationResponse(ref input),
+                Protocol18Type.EventData => DeserializeEventData(ref input),
+                Protocol18Type.BooleanFalse => BoxedFalse,
+                Protocol18Type.BooleanTrue => BoxedTrue,
+                Protocol18Type.ShortZero => BoxedShortZero,
+                Protocol18Type.IntZero => BoxedIntZero,
+                Protocol18Type.LongZero => BoxedLongZero,
+                Protocol18Type.FloatZero => BoxedFloatZero,
+                Protocol18Type.DoubleZero => BoxedDoubleZero,
+                Protocol18Type.ByteZero => BoxedByteZero,
+                Protocol18Type.Array => DeserializeArrayInArray(ref input),
+                Protocol18Type.BooleanArray => DeserializeBooleanArray(ref input),
+                Protocol18Type.ByteArray => DeserializeByteArray(ref input),
+                Protocol18Type.ShortArray => DeserializeShortArray(ref input),
+                Protocol18Type.FloatArray => DeserializeFloatArray(ref input),
+                Protocol18Type.DoubleArray => DeserializeDoubleArray(ref input),
+                Protocol18Type.StringArray => DeserializeStringArray(ref input),
+                Protocol18Type.CompressedIntArray => DeserializeCompressedIntArray(ref input),
+                Protocol18Type.CompressedLongArray => DeserializeCompressedLongArray(ref input),
+                Protocol18Type.CustomTypeArray => DeserializeCustomTypeArray(ref input),
+                Protocol18Type.DictionaryArray => DeserializeDictionaryArray(ref input),
+                Protocol18Type.HashtableArray => DeserializeHashtableArray(ref input),
+                _ => throw new ArgumentException($"Protocol18 type code {typeCode} is not supported."),
+            };
+        }
+        finally
         {
-            Protocol18Type.Boolean => DeserializeBoolean(ref input),
-            Protocol18Type.Byte => ReadByte(ref input),
-            Protocol18Type.Short => DeserializeShort(ref input),
-            Protocol18Type.Float => DeserializeFloat(ref input),
-            Protocol18Type.Double => DeserializeDouble(ref input),
-            Protocol18Type.String => DeserializeString(ref input),
-            Protocol18Type.Null => null,
-            Protocol18Type.CompressedInt => ReadCompressedInt32(ref input),
-            Protocol18Type.CompressedLong => ReadCompressedInt64(ref input),
-            Protocol18Type.Int1 => ReadInt1(ref input, signNegative: false),
-            Protocol18Type.Int1Negative => ReadInt1(ref input, signNegative: true),
-            Protocol18Type.Int2 => ReadInt2(ref input, signNegative: false),
-            Protocol18Type.Int2Negative => ReadInt2(ref input, signNegative: true),
-            Protocol18Type.Long1 => ReadLong1(ref input, signNegative: false),
-            Protocol18Type.Long1Negative => ReadLong1(ref input, signNegative: true),
-            Protocol18Type.Long2 => ReadLong2(ref input, signNegative: false),
-            Protocol18Type.Long2Negative => ReadLong2(ref input, signNegative: true),
-            Protocol18Type.Custom => DeserializeCustomType(ref input),
-            Protocol18Type.Dictionary => DeserializeDictionary(ref input),
-            Protocol18Type.Hashtable => DeserializeHashtable(ref input),
-            Protocol18Type.ObjectArray => DeserializeObjectArray(ref input),
-            Protocol18Type.OperationRequest => DeserializeOperationRequest(ref input),
-            Protocol18Type.OperationResponse => DeserializeOperationResponse(ref input),
-            Protocol18Type.EventData => DeserializeEventData(ref input),
-            Protocol18Type.BooleanFalse => BoxedFalse,
-            Protocol18Type.BooleanTrue => BoxedTrue,
-            Protocol18Type.ShortZero => BoxedShortZero,
-            Protocol18Type.IntZero => BoxedIntZero,
-            Protocol18Type.LongZero => BoxedLongZero,
-            Protocol18Type.FloatZero => BoxedFloatZero,
-            Protocol18Type.DoubleZero => BoxedDoubleZero,
-            Protocol18Type.ByteZero => BoxedByteZero,
-            Protocol18Type.Array => DeserializeArrayInArray(ref input),
-            Protocol18Type.BooleanArray => DeserializeBooleanArray(ref input),
-            Protocol18Type.ByteArray => DeserializeByteArray(ref input),
-            Protocol18Type.ShortArray => DeserializeShortArray(ref input),
-            Protocol18Type.FloatArray => DeserializeFloatArray(ref input),
-            Protocol18Type.DoubleArray => DeserializeDoubleArray(ref input),
-            Protocol18Type.StringArray => DeserializeStringArray(ref input),
-            Protocol18Type.CompressedIntArray => DeserializeCompressedIntArray(ref input),
-            Protocol18Type.CompressedLongArray => DeserializeCompressedLongArray(ref input),
-            Protocol18Type.CustomTypeArray => DeserializeCustomTypeArray(ref input),
-            Protocol18Type.DictionaryArray => DeserializeDictionaryArray(ref input),
-            Protocol18Type.HashtableArray => DeserializeHashtableArray(ref input),
-            _ => throw new ArgumentException($"Protocol18 type code {typeCode} is not supported."),
-        };
+            input.ExitDepth();
+        }
     }
 
     private static OperationRequest DeserializeOperationRequest(ref Protocol18Reader input)
@@ -265,10 +276,8 @@ public static class Protocol18Deserializer
             return [];
         }
 
-        byte[] buffer = new byte[arrayLength];
-        input.ReadSpan(arrayLength).CopyTo(buffer);
-
-        return buffer;
+        ReadOnlySpan<byte> source = input.ReadSpan(arrayLength);
+        return source.ToArray();
     }
 
     private static short[] DeserializeShortArray(ref Protocol18Reader input)
@@ -279,9 +288,9 @@ public static class Protocol18Deserializer
             return [];
         }
 
-        var array = new short[arrayLength];
         int byteLength = checked(arrayLength * sizeof(short));
         ReadOnlySpan<byte> source = input.ReadSpan(byteLength);
+        var array = new short[arrayLength];
         if (BitConverter.IsLittleEndian)
         {
             source.CopyTo(MemoryMarshal.AsBytes(array.AsSpan()));
@@ -306,8 +315,8 @@ public static class Protocol18Deserializer
         }
 
         int byteLength = checked(arrayLength * sizeof(float));
-        var array = new float[arrayLength];
         ReadOnlySpan<byte> source = input.ReadSpan(byteLength);
+        var array = new float[arrayLength];
         if (BitConverter.IsLittleEndian)
         {
             source.CopyTo(MemoryMarshal.AsBytes(array.AsSpan()));
@@ -332,8 +341,8 @@ public static class Protocol18Deserializer
         }
 
         int byteLength = checked(arrayLength * sizeof(double));
-        var array = new double[arrayLength];
         ReadOnlySpan<byte> source = input.ReadSpan(byteLength);
+        var array = new double[arrayLength];
         if (BitConverter.IsLittleEndian)
         {
             source.CopyTo(MemoryMarshal.AsBytes(array.AsSpan()));
@@ -352,8 +361,16 @@ public static class Protocol18Deserializer
     private static bool[] DeserializeBooleanArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
-        var array = new bool[arrayLength];
+        if (arrayLength == 0)
+        {
+            return [];
+        }
+
         int fullByteCount = arrayLength / 8;
+        int requiredBytes = fullByteCount + ((arrayLength & 7) != 0 ? 1 : 0);
+        input.EnsureRemaining(requiredBytes);
+
+        var array = new bool[arrayLength];
         int index = 0;
 
         for (int i = 0; i < fullByteCount; i++)
@@ -386,6 +403,7 @@ public static class Protocol18Deserializer
     private static string[] DeserializeStringArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         var array = new string[arrayLength];
         for (int i = 0; i < arrayLength; i++)
         {
@@ -398,6 +416,7 @@ public static class Protocol18Deserializer
     private static int[] DeserializeCompressedIntArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         var array = new int[arrayLength];
         for (int i = 0; i < arrayLength; i++)
         {
@@ -410,6 +429,7 @@ public static class Protocol18Deserializer
     private static long[] DeserializeCompressedLongArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         var array = new long[arrayLength];
         for (int i = 0; i < arrayLength; i++)
         {
@@ -422,6 +442,7 @@ public static class Protocol18Deserializer
     private static object[] DeserializeObjectArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         var array = new object[arrayLength];
         for (int i = 0; i < arrayLength; i++)
         {
@@ -434,6 +455,7 @@ public static class Protocol18Deserializer
     private static Hashtable[] DeserializeHashtableArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         var array = new Hashtable[arrayLength];
         for (int i = 0; i < arrayLength; i++)
         {
@@ -448,11 +470,13 @@ public static class Protocol18Deserializer
         Type dictionaryType = DeserializeDictionaryType(ref input, out Protocol18Type keyTypeCode, out Protocol18Type valueTypeCode);
         Func<int, IDictionary> factory = GetDictionaryFactory(dictionaryType);
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         var array = (IDictionary[]) Array.CreateInstance(dictionaryType, arrayLength);
 
         for (int i = 0; i < arrayLength; i++)
         {
             int size = checked((int) ReadCompressedUInt32(ref input));
+            ValidateDictionaryCapacity(ref input, size, keyTypeCode, valueTypeCode);
             IDictionary dictionary = factory(size);
             DeserializeDictionaryElements(ref input, dictionary, size, keyTypeCode, valueTypeCode);
             array[i] = dictionary;
@@ -464,6 +488,7 @@ public static class Protocol18Deserializer
     private static Array? DeserializeArrayInArray(ref Protocol18Reader input)
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(arrayLength);
         Array? result = null;
         Type? resultType = null;
 
@@ -493,6 +518,7 @@ public static class Protocol18Deserializer
     private static Hashtable DeserializeHashtable(ref Protocol18Reader input)
     {
         int size = checked((int) ReadCompressedUInt32(ref input));
+        input.EnsureRemaining(checked(size * 2));
         var output = new Hashtable(size);
 
         for (int i = 0; i < size; i++)
@@ -512,9 +538,55 @@ public static class Protocol18Deserializer
     {
         Type dictionaryType = DeserializeDictionaryType(ref input, out Protocol18Type keyTypeCode, out Protocol18Type valueTypeCode);
         int size = checked((int) ReadCompressedUInt32(ref input));
+        ValidateDictionaryCapacity(ref input, size, keyTypeCode, valueTypeCode);
         IDictionary dictionary = GetDictionaryFactory(dictionaryType)(size);
         DeserializeDictionaryElements(ref input, dictionary, size, keyTypeCode, valueTypeCode);
         return dictionary;
+    }
+
+    private static void ValidateDictionaryCapacity(
+        ref Protocol18Reader input,
+        int size,
+        Protocol18Type keyTypeCode,
+        Protocol18Type valueTypeCode)
+    {
+        if (size == 0)
+        {
+            return;
+        }
+
+        int minKeyBytes = GetMinSerializedSize(keyTypeCode);
+        if (minKeyBytes == 0 && size > 1)
+        {
+            throw new InvalidDataException($"Protocol18 dictionary with zero-length key type '{keyTypeCode}' cannot contain {size} entries.");
+        }
+
+        int minEntryBytes = minKeyBytes + GetMinSerializedSize(valueTypeCode);
+        if (minEntryBytes > 0)
+        {
+            input.EnsureRemaining(checked(size * minEntryBytes));
+        }
+    }
+
+    private static int GetMinSerializedSize(Protocol18Type typeCode)
+    {
+        return typeCode switch
+        {
+            Protocol18Type.Null or
+            Protocol18Type.BooleanFalse or
+            Protocol18Type.BooleanTrue or
+            Protocol18Type.ShortZero or
+            Protocol18Type.IntZero or
+            Protocol18Type.LongZero or
+            Protocol18Type.FloatZero or
+            Protocol18Type.DoubleZero or
+            Protocol18Type.ByteZero => 0,
+            Protocol18Type.Short => sizeof(short),
+            Protocol18Type.Float => sizeof(float),
+            Protocol18Type.Double => sizeof(double),
+            Protocol18Type.Int2 or Protocol18Type.Int2Negative or Protocol18Type.Long2 or Protocol18Type.Long2Negative => sizeof(ushort),
+            _ => 1,
+        };
     }
 
     private static void DeserializeDictionaryElements(ref Protocol18Reader input, IDictionary dictionary, int size, Protocol18Type keyTypeCode, Protocol18Type valueTypeCode)
@@ -564,41 +636,69 @@ public static class Protocol18Deserializer
 
     private static Type DeserializeDictionaryType(ref Protocol18Reader input)
     {
-        Protocol18Type keyTypeCode = (Protocol18Type) ReadByte(ref input);
-        Protocol18Type valueTypeCode = (Protocol18Type) ReadByte(ref input);
-
-        Type keyType = keyTypeCode == Protocol18Type.Unknown
-            ? typeof(object)
-            : GetAllowedDictionaryKeyType(keyTypeCode);
-
-        Type valueType = valueTypeCode switch
+        input.EnterDepth(MaxRecursionDepth);
+        try
         {
-            Protocol18Type.Unknown => typeof(object),
-            Protocol18Type.Dictionary => DeserializeDictionaryType(ref input),
-            Protocol18Type.Array => GetDictionaryArrayType(ref input),
-            _ => GetClrArrayType(valueTypeCode),
-        };
+            Protocol18Type keyTypeCode = (Protocol18Type) ReadByte(ref input);
+            Protocol18Type valueTypeCode = (Protocol18Type) ReadByte(ref input);
 
-        return GetCachedDictionaryType(keyType, valueType);
+            Type keyType = keyTypeCode == Protocol18Type.Unknown
+                ? typeof(object)
+                : GetAllowedDictionaryKeyType(keyTypeCode);
+
+            Type valueType = valueTypeCode switch
+            {
+                Protocol18Type.Unknown => typeof(object),
+                Protocol18Type.Dictionary => DeserializeDictionaryType(ref input),
+                Protocol18Type.Array => GetDictionaryArrayType(ref input),
+                _ => GetClrArrayType(valueTypeCode),
+            };
+
+            return GetCachedDictionaryType(keyType, valueType);
+        }
+        finally
+        {
+            input.ExitDepth();
+        }
     }
 
     private static Type GetCachedDictionaryType(Type keyType, Type valueType)
     {
-        return DictionaryTypeCache.GetOrAdd(
-            (keyType, valueType),
-            static pair => typeof(Dictionary<,>).MakeGenericType(pair.KeyType, pair.ValueType));
+        var key = (keyType, valueType);
+        if (DictionaryTypeCache.TryGetValue(key, out Type? cached))
+        {
+            return cached;
+        }
+
+        Type created = typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
+        if (DictionaryTypeCache.Count < MaxDictionaryCacheEntries)
+        {
+            DictionaryTypeCache.TryAdd(key, created);
+        }
+
+        return created;
     }
 
     private static Func<int, IDictionary> GetDictionaryFactory(Type dictionaryType)
     {
-        return DictionaryFactoryCache.GetOrAdd(dictionaryType, static type =>
+        if (DictionaryFactoryCache.TryGetValue(dictionaryType, out Func<int, IDictionary>? cached))
         {
-            var ctor = type.GetConstructor([typeof(int)])
-                ?? throw new InvalidOperationException($"Could not create dictionary type '{type}'.");
+            return cached;
+        }
+
+        if (DictionaryFactoryCache.Count < MaxDictionaryCacheEntries)
+        {
+            var ctor = dictionaryType.GetConstructor([typeof(int)])
+                ?? throw new InvalidOperationException($"Could not create dictionary type '{dictionaryType}'.");
             var capacityParam = Expression.Parameter(typeof(int), "capacity");
             var body = Expression.Convert(Expression.New(ctor, capacityParam), typeof(IDictionary));
-            return Expression.Lambda<Func<int, IDictionary>>(body, capacityParam).Compile();
-        });
+            var compiled = Expression.Lambda<Func<int, IDictionary>>(body, capacityParam).Compile();
+            DictionaryFactoryCache.TryAdd(dictionaryType, compiled);
+            return compiled;
+        }
+
+        return capacity => (IDictionary) (Activator.CreateInstance(dictionaryType, capacity)
+            ?? throw new InvalidOperationException($"Could not create dictionary type '{dictionaryType}'."));
     }
 
     private static Type GetDictionaryArrayType(ref Protocol18Reader input)
@@ -609,6 +709,11 @@ public static class Protocol18Deserializer
         while (typeCode == Protocol18Type.Array)
         {
             nestedArrayDepth++;
+            if (nestedArrayDepth > MaxNestedArrayDepth)
+            {
+                throw new InvalidDataException($"Protocol18 nested array depth exceeded maximum of {MaxNestedArrayDepth}.");
+            }
+
             typeCode = (Protocol18Type) ReadByte(ref input);
         }
 
@@ -695,6 +800,7 @@ public static class Protocol18Deserializer
     {
         int arrayLength = checked((int) ReadCompressedUInt32(ref input));
         byte typeCode = ReadByte(ref input);
+        input.EnsureRemaining(arrayLength);
         var array = new Protocol18CustomType[arrayLength];
 
         for (int i = 0; i < arrayLength; i++)
@@ -798,9 +904,7 @@ public static class Protocol18Deserializer
             return [];
         }
 
-        byte[] buffer = new byte[length];
-        input.ReadSpan(length).CopyTo(buffer);
-        return buffer;
+        return input.ReadSpan(length).ToArray();
     }
 
     private static int DecodeZigZag32(uint value)

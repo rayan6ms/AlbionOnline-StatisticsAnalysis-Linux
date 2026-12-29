@@ -2,14 +2,14 @@ use crate::capture::{
     capture_device_label, is_permission_error, spawn_capture, CaptureCounters, CaptureHandle,
 };
 use crate::protocol::{
-    encode_command_result, encode_status, read_command, write_all_frame, CommandKind,
+    encode_command_result, encode_status, write_all_frame, CommandKind, CommandReader,
     CommandStatus, SessionStatus, MAGIC,
 };
-use crate::sys::{get_authorized_desktop_uid, get_peer_uid};
+use crate::sys::{get_authorized_desktop_uid, get_peer_uid, geteuid};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{self, ErrorKind, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -21,6 +21,7 @@ use std::time::Duration;
 
 const MAX_CLIENT_QUEUE: usize = 4096;
 const MAX_CACHED_COMMANDS: usize = 256;
+const MAX_IPC_CLIENTS: usize = 16;
 
 struct ClientEntry {
     id: u64,
@@ -93,14 +94,27 @@ fn prepare_socket_path(socket_path: &Path) -> io::Result<()> {
     if !parent.exists() {
         fs::create_dir_all(parent)?;
         fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
-    } else {
-        let mode = fs::metadata(parent)?.permissions().mode();
-        if (mode & 0o077) != 0 {
-            return Err(io::Error::new(
-                ErrorKind::PermissionDenied,
-                format!("IPC directory must be private (chmod 700): {}", parent.display()),
-            ));
-        }
+    }
+    let meta = fs::symlink_metadata(parent)?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(io::Error::new(
+            ErrorKind::PermissionDenied,
+            format!("IPC directory must be a real directory (not a symlink): {}", parent.display()),
+        ));
+    }
+    let expected_uid = unsafe { geteuid() };
+    if meta.uid() != expected_uid {
+        return Err(io::Error::new(
+            ErrorKind::PermissionDenied,
+            format!("IPC directory is not owned by uid {expected_uid}: {}", parent.display()),
+        ));
+    }
+    let mode = meta.permissions().mode();
+    if (mode & 0o077) != 0 {
+        return Err(io::Error::new(
+            ErrorKind::PermissionDenied,
+            format!("IPC directory must be private (chmod 700): {}", parent.display()),
+        ));
     }
 
     if socket_path.exists() {
@@ -136,6 +150,7 @@ pub fn run_ipc_server(config: IpcServerConfig, shutdown: Arc<AtomicBool>) -> io:
         .authorized_uid
         .unwrap_or_else(get_authorized_desktop_uid);
     let state = Arc::new(Mutex::new(SharedState::new()));
+    let capture_lifecycle = Arc::new(Mutex::new(()));
     let device = Arc::new(config.device);
     let attach_filter = config.attach_filter;
 
@@ -147,7 +162,10 @@ pub fn run_ipc_server(config: IpcServerConfig, shutdown: Arc<AtomicBool>) -> io:
     // Match the previous LinuxProbe IPC daemon lifecycle: begin packet capture
     // automatically on service startup so the desktop client receives live Albion
     // traffic as soon as it connects.
-    let (init_status, init_msg) = start_capture(&state, &device, attach_filter);
+    let (init_status, init_msg) = {
+        let _lifecycle = capture_lifecycle.lock().unwrap();
+        start_capture(&state, &device, attach_filter)
+    };
     if init_status == CommandStatus::Succeeded {
         println!("{init_msg}");
     } else {
@@ -168,6 +186,7 @@ pub fn run_ipc_server(config: IpcServerConfig, shutdown: Arc<AtomicBool>) -> io:
                 handle_client(
                     stream,
                     Arc::clone(&state),
+                    Arc::clone(&capture_lifecycle),
                     Arc::clone(&device),
                     attach_filter,
                     Arc::clone(&shutdown),
@@ -199,6 +218,7 @@ pub fn run_ipc_server(config: IpcServerConfig, shutdown: Arc<AtomicBool>) -> io:
 fn handle_client(
     mut stream: UnixStream,
     state: Arc<Mutex<SharedState>>,
+    capture_lifecycle: Arc<Mutex<()>>,
     device: Arc<Option<String>>,
     attach_filter: bool,
     shutdown: Arc<AtomicBool>,
@@ -207,18 +227,12 @@ fn handle_client(
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
 
-    if stream.write_all(MAGIC).is_err() || stream.flush().is_err() {
-        return;
-    }
-
-    let mut writer_stream = match stream.try_clone() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-
     let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(MAX_CLIENT_QUEUE);
     let (client_id, initial_status) = {
         let mut guard = state.lock().unwrap();
+        if guard.clients.len() >= MAX_IPC_CLIENTS {
+            return;
+        }
         let id = guard.next_client_id;
         guard.next_client_id += 1;
         guard.clients.push(ClientEntry { id, tx: tx.clone() });
@@ -226,11 +240,28 @@ fn handle_client(
         (id, frame)
     };
 
+    if stream.write_all(MAGIC).is_err() || stream.flush().is_err() {
+        let mut guard = state.lock().unwrap();
+        guard.clients.retain(|c| c.id != client_id);
+        return;
+    }
+
+    let mut writer_stream = match stream.try_clone() {
+        Ok(s) => s,
+        Err(_) => {
+            let mut guard = state.lock().unwrap();
+            guard.clients.retain(|c| c.id != client_id);
+            return;
+        }
+    };
+
     let _ = tx.try_send(initial_status);
+    let client_closed = Arc::new(AtomicBool::new(false));
 
     // Writer thread
     let state_for_writer = Arc::clone(&state);
-    thread::Builder::new()
+    let closed_for_writer = Arc::clone(&client_closed);
+    if thread::Builder::new()
         .name(format!("ipc-writer-{client_id}"))
         .spawn(move || {
             for frame in rx {
@@ -238,27 +269,39 @@ fn handle_client(
                     break;
                 }
             }
+            closed_for_writer.store(true, Ordering::Relaxed);
             let mut guard = state_for_writer.lock().unwrap();
             guard.clients.retain(|c| c.id != client_id);
         })
-        .ok();
+        .is_err()
+    {
+        let mut guard = state.lock().unwrap();
+        guard.clients.retain(|c| c.id != client_id);
+        return;
+    }
 
     // Reader thread for client commands
-    thread::Builder::new()
+    let state_for_reader = Arc::clone(&state);
+    let closed_for_reader = Arc::clone(&client_closed);
+    if thread::Builder::new()
         .name(format!("ipc-reader-{client_id}"))
         .spawn(move || {
-            while !shutdown.load(Ordering::Relaxed) {
-                match read_command(&mut stream) {
+            let mut cmd_reader = CommandReader::new();
+            while !shutdown.load(Ordering::Relaxed) && !closed_for_reader.load(Ordering::Relaxed) {
+                match cmd_reader.read_command(&mut stream) {
                     Ok(Some(cmd)) => {
                         let (res_status, res_msg) = execute_command(
-                            &state,
+                            &state_for_reader,
+                            &capture_lifecycle,
                             cmd.command_id,
                             cmd.kind,
                             &device,
                             attach_filter,
                         );
                         let frame = encode_command_result(cmd.command_id, res_status, &res_msg);
-                        let _ = tx.send(frame);
+                        if tx.send(frame).is_err() {
+                            break;
+                        }
                     }
                     Ok(None) => break,
                     Err(err)
@@ -272,10 +315,16 @@ fn handle_client(
                     Err(_) => break,
                 }
             }
-            let mut guard = state.lock().unwrap();
+            closed_for_reader.store(true, Ordering::Relaxed);
+            let mut guard = state_for_reader.lock().unwrap();
             guard.clients.retain(|c| c.id != client_id);
         })
-        .ok();
+        .is_err()
+    {
+        client_closed.store(true, Ordering::Relaxed);
+        let mut guard = state.lock().unwrap();
+        guard.clients.retain(|c| c.id != client_id);
+    }
 }
 
 fn start_capture(
@@ -351,11 +400,13 @@ fn start_capture(
 
 fn execute_command(
     state: &Arc<Mutex<SharedState>>,
+    capture_lifecycle: &Arc<Mutex<()>>,
     command_id: [u8; 16],
     kind: CommandKind,
     device: &Option<String>,
     attach_filter: bool,
 ) -> (CommandStatus, String) {
+    let _lifecycle = capture_lifecycle.lock().unwrap();
     {
         let guard = state.lock().unwrap();
         if let Some(cached) = guard.command_cache.get(&command_id) {

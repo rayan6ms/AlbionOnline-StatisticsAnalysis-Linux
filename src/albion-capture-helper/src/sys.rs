@@ -19,6 +19,10 @@ pub const SO_PEERCRED: i32 = 17;
 pub const SO_ATTACH_FILTER: i32 = 26;
 
 pub const POLLIN: i16 = 0x0001;
+pub const POLLERR: i16 = 0x0008;
+pub const POLLHUP: i16 = 0x0010;
+pub const POLLNVAL: i16 = 0x0020;
+pub const SO_ERROR: i32 = 4;
 pub const EFD_NONBLOCK: i32 = 0o4000;
 pub const EFD_CLOEXEC: i32 = 0o2000000;
 
@@ -136,12 +140,15 @@ pub fn get_peer_uid(fd: RawFd) -> io::Result<u32> {
 }
 
 pub fn get_authorized_desktop_uid() -> u32 {
-    if let Ok(sudo_uid) = std::env::var("SUDO_UID") {
-        if let Ok(parsed) = sudo_uid.trim().parse::<u32>() {
-            return parsed;
+    let euid = unsafe { geteuid() };
+    if euid == 0 {
+        if let Ok(sudo_uid) = std::env::var("SUDO_UID") {
+            if let Ok(parsed) = sudo_uid.trim().parse::<u32>() {
+                return parsed;
+            }
         }
     }
-    unsafe { geteuid() }
+    euid
 }
 
 pub fn resolve_ifindex(device: &str) -> io::Result<i32> {

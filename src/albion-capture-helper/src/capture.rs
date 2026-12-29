@@ -2,10 +2,10 @@ use crate::bpf::{attach_albion_filter, ALBION_PORTS};
 use crate::defrag::Ipv4Defragmenter;
 use crate::protocol::{encode_packet, encode_stats, SessionStatus};
 use crate::sys::{
-    bind, close, create_wakeup_eventfd, drain_eventfd, now_unix_ms, poll, recvfrom,
+    bind, close, create_wakeup_eventfd, drain_eventfd, getsockopt, now_unix_ms, poll, recvfrom,
     resolve_ifindex, setsockopt, signal_eventfd, socket, PollFd, SockAddrLl, AF_PACKET,
-    ETH_P_ALL, ETH_P_IP, ETH_P_IPV6, POLLIN, SOCK_CLOEXEC, SOCK_DGRAM, SOCK_NONBLOCK, SOL_SOCKET,
-    SO_RCVBUF,
+    ETH_P_ALL, ETH_P_IP, ETH_P_IPV6, POLLERR, POLLHUP, POLLIN, POLLNVAL, SOCK_CLOEXEC,
+    SOCK_DGRAM, SOCK_NONBLOCK, SOL_SOCKET, SO_ERROR, SO_RCVBUF,
 };
 use std::io;
 use std::os::unix::io::RawFd;
@@ -116,7 +116,15 @@ pub fn open_packet_socket(device: Option<&str>, attach_filter: bool) -> io::Resu
 
     let ifindex = match device {
         Some(name) if !name.is_empty() && !name.eq_ignore_ascii_case("any") => {
-            resolve_ifindex(name)?
+            match resolve_ifindex(name) {
+                Ok(idx) => idx,
+                Err(err) => {
+                    unsafe {
+                        close(fd);
+                    }
+                    return Err(err);
+                }
+            }
         }
         _ => 0,
     };
@@ -179,7 +187,7 @@ where
     let stop_flag = Arc::new(AtomicBool::new(false));
     let stop_clone = Arc::clone(&stop_flag);
 
-    let thread = thread::Builder::new()
+    let thread = match thread::Builder::new()
         .name("albion-capture".to_string())
         .spawn(move || {
             let mut buf = vec![0u8; 65_536];
@@ -221,6 +229,34 @@ where
                     if stop_clone.load(Ordering::Relaxed) {
                         break;
                     }
+                }
+
+                if (poll_fds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0
+                    && (poll_fds[0].revents & POLLIN) == 0
+                {
+                    let mut so_err: i32 = 0;
+                    let mut so_err_len = std::mem::size_of::<i32>() as u32;
+                    let rc_err = unsafe {
+                        getsockopt(
+                            sock_fd,
+                            SOL_SOCKET,
+                            SO_ERROR,
+                            (&mut so_err as *mut i32).cast::<u8>(),
+                            &mut so_err_len,
+                        )
+                    };
+                    let detail = if rc_err == 0 && so_err != 0 {
+                        io::Error::from_raw_os_error(so_err).to_string()
+                    } else {
+                        format!("socket poll revents=0x{:x}", poll_fds[0].revents)
+                    };
+                    faulted = true;
+                    on_status(
+                        SessionStatus::Faulted,
+                        format!("Capture interface error: {detail}"),
+                    );
+                    stop_clone.store(true, Ordering::SeqCst);
+                    break;
                 }
 
                 if (poll_fds[0].revents & POLLIN) != 0 {
@@ -293,7 +329,16 @@ where
             if !faulted {
                 on_status(SessionStatus::Stopped, "Capture stopped.".to_string());
             }
-        })?;
+        }) {
+        Ok(t) => t,
+        Err(err) => {
+            unsafe {
+                close(sock_fd);
+                close(wakeup_fd);
+            }
+            return Err(err);
+        }
+    };
 
     Ok(CaptureHandle {
         stop_flag,
@@ -323,9 +368,6 @@ fn parse_udp_datagram(datagram: &[u8]) -> Option<(u16, u16, &[u8])> {
         return None;
     }
     let payload = &datagram[8..udp_len];
-    if !is_photon_udp(src_port, dst_port, payload) {
-        return None;
-    }
     Some((src_port, dst_port, payload))
 }
 
@@ -345,10 +387,10 @@ pub fn extract_photon_udp_frame(
                 return None;
             }
             let total_len = u16::from_be_bytes([ip_packet[2], ip_packet[3]]) as usize;
-            let ip_end = total_len.min(ip_packet.len());
-            if ip_end <= ihl {
+            if total_len <= ihl || total_len > ip_packet.len() {
                 return None;
             }
+            let ip_end = total_len;
 
             let src_ip = [ip_packet[12], ip_packet[13], ip_packet[14], ip_packet[15]];
             let dst_ip = [ip_packet[16], ip_packet[17], ip_packet[18], ip_packet[19]];
@@ -370,6 +412,9 @@ pub fn extract_photon_udp_frame(
                 )?;
                 let (src_port, dst_port, payload) = parse_udp_datagram(&reassembled)?;
                 counters.udp_packets.fetch_add(1, Ordering::Relaxed);
+                if !is_photon_udp(src_port, dst_port, payload) {
+                    return None;
+                }
                 counters.photon_candidates.fetch_add(1, Ordering::Relaxed);
                 return Some(encode_packet(
                     now_unix_ms(),
@@ -383,6 +428,9 @@ pub fn extract_photon_udp_frame(
 
             let (src_port, dst_port, payload) = parse_udp_datagram(&ip_packet[ihl..ip_end])?;
             counters.udp_packets.fetch_add(1, Ordering::Relaxed);
+            if !is_photon_udp(src_port, dst_port, payload) {
+                return None;
+            }
             counters.photon_candidates.fetch_add(1, Ordering::Relaxed);
             Some(encode_packet(
                 now_unix_ms(),

@@ -112,8 +112,11 @@ internal sealed class BinaryCaptureSessionDecoder
 
         lock (_sync)
         {
-            var startingFresh = status == TrackingSessionStatus.Connecting
-                || (status == TrackingSessionStatus.Capturing && !_captureActive);
+            var startingFresh = (status == TrackingSessionStatus.Connecting
+                    && _status != TrackingSessionStatus.Connecting)
+                || (status == TrackingSessionStatus.Capturing
+                    && !_captureActive
+                    && _status != TrackingSessionStatus.Connecting);
             if (startingFresh)
             {
                 ResetSessionStateUnlocked();
@@ -144,7 +147,7 @@ internal sealed class BinaryCaptureSessionDecoder
         var srcIpv4 = payload.Slice(9, 4);
         var udpPayload = payload[17..];
 
-        var observedAt = unixMs > 0
+        var observedAt = unixMs > 0 && unixMs <= 253_402_300_799_999L
             ? DateTimeOffset.FromUnixTimeMilliseconds(unixMs)
             : DateTimeOffset.UtcNow;
 

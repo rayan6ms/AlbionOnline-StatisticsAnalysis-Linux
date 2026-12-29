@@ -74,6 +74,12 @@ public sealed class CaptureIpcServer : IAsyncDisposable
                 UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
+        var directoryInfo = new DirectoryInfo(directory);
+        if (directoryInfo.LinkTarget is not null)
+        {
+            throw new IOException($"The IPC directory must not be a symbolic link: {directory}");
+        }
+
         var directoryMode = File.GetUnixFileMode(directory);
         const UnixFileMode nonOwnerPermissions =
             UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
@@ -109,11 +115,14 @@ public sealed class CaptureIpcServer : IAsyncDisposable
         {
             listener.Bind(new UnixDomainSocketEndPoint(fullPath));
             listener.Listen(8);
-            File.SetUnixFileMode(
-                fullPath,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite
-                                      | UnixFileMode.GroupRead | UnixFileMode.GroupWrite
-                                      | UnixFileMode.OtherRead | UnixFileMode.OtherWrite);
+            var effectiveUid = UnixPeerCredentials.GetEffectiveUserId();
+            var targetAuthorizedUid = authorizedClientUserId ?? UnixPeerCredentials.GetAuthorizedDesktopUserId();
+            var socketMode = effectiveUid == targetAuthorizedUid
+                ? UnixFileMode.UserRead | UnixFileMode.UserWrite
+                : UnixFileMode.UserRead | UnixFileMode.UserWrite
+                  | UnixFileMode.GroupRead | UnixFileMode.GroupWrite
+                  | UnixFileMode.OtherRead | UnixFileMode.OtherWrite;
+            File.SetUnixFileMode(fullPath, socketMode);
         }
         catch
         {

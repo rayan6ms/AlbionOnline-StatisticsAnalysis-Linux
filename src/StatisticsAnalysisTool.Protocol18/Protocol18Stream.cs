@@ -26,6 +26,11 @@ public class Protocol18Stream : Stream
         get => _position;
         set
         {
+            if (value < 0 || value > Array.MaxLength)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
             _position = (int) value;
             if (_length < _position)
             {
@@ -102,6 +107,11 @@ public class Protocol18Stream : Stream
 
     public override void SetLength(long value)
     {
+        if (value < 0 || value > Array.MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(value));
+        }
+
         _length = (int) value;
         ExpandIfNeeded(_length);
         if (_position > _length)
@@ -136,6 +146,11 @@ public class Protocol18Stream : Stream
 
     private void ExpandIfNeeded(long requiredSize)
     {
+        if (requiredSize < 0 || requiredSize > Array.MaxLength)
+        {
+            throw new ArgumentOutOfRangeException(nameof(requiredSize));
+        }
+
         if (requiredSize <= Capacity)
         {
             return;
@@ -150,7 +165,9 @@ public class Protocol18Stream : Stream
 
         while (requiredSize > newCapacity)
         {
-            newCapacity *= 2;
+            newCapacity = newCapacity > Array.MaxLength / 2
+                ? Array.MaxLength
+                : newCapacity * 2;
         }
 
         Array.Resize(ref _buffer, newCapacity);

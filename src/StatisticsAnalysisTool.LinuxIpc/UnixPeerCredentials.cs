@@ -47,10 +47,17 @@ internal readonly record struct UnixPeerCredentials(int ProcessId, uint UserId, 
 
     public static uint GetAuthorizedDesktopUserId()
     {
-        var sudoUserId = Environment.GetEnvironmentVariable("SUDO_UID");
-        return uint.TryParse(sudoUserId, out var parsed)
-            ? parsed
-            : GetEffectiveUserId();
+        var effectiveUserId = GetEffectiveUserId();
+        if (effectiveUserId == 0)
+        {
+            var sudoUserId = Environment.GetEnvironmentVariable("SUDO_UID");
+            if (uint.TryParse(sudoUserId, out var parsed))
+            {
+                return parsed;
+            }
+        }
+
+        return effectiveUserId;
     }
 
     [StructLayout(LayoutKind.Sequential)]

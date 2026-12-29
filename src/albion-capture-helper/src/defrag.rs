@@ -33,14 +33,43 @@ impl FragmentBuffer {
         }
     }
 
+    fn is_complete(&self, expected: usize) -> bool {
+        if self.received_count < expected {
+            return false;
+        }
+        let full_words = expected >> 6;
+        for word in &self.received_bits[..full_words] {
+            if *word != u64::MAX {
+                return false;
+            }
+        }
+        let rem = expected & 63;
+        if rem > 0 {
+            let mask = (1u64 << rem) - 1;
+            if (self.received_bits[full_words] & mask) != mask {
+                return false;
+            }
+        }
+        true
+    }
+
     fn insert(&mut self, offset: usize, data: &[u8], more_fragments: bool, now: Instant) -> Option<usize> {
         let end = offset.checked_add(data.len())?;
         if data.is_empty() || end > MAX_IPV4_PAYLOAD {
             return None;
         }
+        if let Some(expected) = self.total_length {
+            if end > expected {
+                return None;
+            }
+        }
         self.last_seen = now;
         if !more_fragments {
-            self.total_length = Some(end);
+            match self.total_length {
+                Some(existing) if existing != end => return None,
+                None => self.total_length = Some(end),
+                Some(_) => {}
+            }
         }
         self.payload[offset..end].copy_from_slice(data);
         for i in offset..end {
@@ -52,7 +81,7 @@ impl FragmentBuffer {
             }
         }
         if let Some(expected) = self.total_length {
-            if self.received_count >= expected {
+            if self.is_complete(expected) {
                 return Some(expected);
             }
         }
@@ -84,6 +113,14 @@ impl Ipv4Defragmenter {
         payload: &[u8],
         now: Instant,
     ) -> Option<Vec<u8>> {
+        if payload.is_empty()
+            || fragment_offset
+                .checked_add(payload.len())
+                .is_none_or(|end| end > MAX_IPV4_PAYLOAD)
+        {
+            return None;
+        }
+
         if !self.pending.is_empty() && now.duration_since(self.last_prune) >= Duration::from_secs(1) {
             self.last_prune = now;
             self.pending
@@ -146,5 +183,25 @@ mod tests {
             .push_fragment(src, dst, 42, 17, 0, true, part1, now)
             .expect("should reassemble");
         assert_eq!(&full, b"HELLO___WORLD!!!");
+    }
+
+    #[test]
+    fn rejects_hole_filled_premature_completion() {
+        let mut defrag = Ipv4Defragmenter::new();
+        let now = Instant::now();
+        let src = [5, 188, 125, 10];
+        let dst = [10, 0, 0, 2];
+
+        // Fragment beyond expected end arrives first (offset 100..200, MF=1)
+        let beyond = [0xAAu8; 100];
+        assert!(defrag
+            .push_fragment(src, dst, 99, 17, 100, true, &beyond, now)
+            .is_none());
+
+        // Final fragment (offset 80..100, MF=0) sets total_length=100; bytes 0..80 are still missing!
+        let tail = [0xBBu8; 20];
+        assert!(defrag
+            .push_fragment(src, dst, 99, 17, 80, false, &tail, now)
+            .is_none());
     }
 }

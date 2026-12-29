@@ -105,6 +105,7 @@ if (options.IpcSocketPath is { } ipcSocketPath)
     catch (Exception ex) when (ex is IOException or SocketException or UnauthorizedAccessException)
     {
         Console.Error.WriteLine($"Could not start capture IPC: {ex.Message}");
+        Environment.ExitCode = 1;
         return;
     }
 }
@@ -188,6 +189,7 @@ static async Task RunCaptureServiceAsync(ProbeOptions options)
     if (options.IpcSocketPath is not { } ipcSocketPath)
     {
         Console.Error.WriteLine("--ipc-service requires --ipc-socket.");
+        Environment.ExitCode = 1;
         return;
     }
 
@@ -230,6 +232,7 @@ static async Task RunCaptureServiceAsync(ProbeOptions options)
     catch (Exception ex) when (ex is IOException or SocketException or UnauthorizedAccessException)
     {
         Console.Error.WriteLine($"Could not run capture IPC service: {ex.Message}");
+        Environment.ExitCode = 1;
     }
     finally
     {
@@ -250,6 +253,12 @@ static IDisposable? RegisterTerminationSignal(CancellationTokenSource cancellati
     return PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
     {
         context.Cancel = true;
-        cancellation.Cancel();
+        try
+        {
+            cancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     });
 }
