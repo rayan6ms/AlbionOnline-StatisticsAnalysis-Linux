@@ -1,6 +1,6 @@
 [package]
 name = "albion-capture-helper"
-version = "10.0.6"
+version = "10.1.0"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Minimal privileged Linux AF_PACKET raw-UDP capture helper for Albion Online Statistics Analysis"

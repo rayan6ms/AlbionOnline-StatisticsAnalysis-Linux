@@ -42,17 +42,17 @@ TZ=America/New_York TMPDIR=/tmp dotnet test \
   --nologo -v minimal \
   --filter "FullyQualifiedName~Gathering|FullyQualifiedName~DashboardSession|FullyQualifiedName~GlobalSave|FullyQualifiedName~ServerUserData"
 
-echo "==> [5/5] Self-contained Linux x64 v10.0.6 package build & staged lifecycle test"
+echo "==> [5/5] Self-contained Linux x64 v10.1.0 package build & staged lifecycle test"
 pkg_tmp="$(mktemp -d "${TMPDIR:-/tmp}/sat-v10-acceptance.XXXXXX")"
 cleanup() {
   rm -rf -- "$pkg_tmp"
 }
 trap cleanup EXIT
 
-scripts/linux-package-build.sh --output "$pkg_tmp" --version v10.0.6-rc
-bundle_dir="$pkg_tmp/albion-statistics-analysis-v10.0.6-rc-linux-x64"
+scripts/linux-package-build.sh --output "$pkg_tmp" --version v10.1.0-rc
+bundle_dir="$pkg_tmp/albion-statistics-analysis-v10.1.0-rc-linux-x64"
 test -f "$bundle_dir/payload/desktop/Sounds/alert1.wav"
 test -f "$bundle_dir/payload/desktop/Sounds/deathalert1.wav"
 scripts/linux-package-lifecycle-test.sh "$bundle_dir"
 
-echo "==> All v10.0.6 Linux acceptance smoke checks passed."
+echo "==> All v10.1.0 Linux acceptance smoke checks passed."

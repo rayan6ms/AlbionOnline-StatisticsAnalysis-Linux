@@ -81,6 +81,14 @@ public class DashboardKillDeathTests
             new TrackingPlayerIdentity("PlayerOne", AlbionServerLocation.Europe));
         AlbionServerLocationResolver.FromSourceIp("5.188.125.42")
             .Should().Be(AlbionServerLocation.America);
+        AlbionServerLocationResolver.FromSourceIp("85.234.70.71")
+            .Should().Be(AlbionServerLocation.America);
+        AlbionServerLocationResolver.FromIPv4Bytes([85, 234, 70, 71])
+            .Should().Be(AlbionServerLocation.America);
+        AlbionServerLocationResolver.FromSourceIp("85.234.69.255")
+            .Should().Be(AlbionServerLocation.Unknown);
+        AlbionServerLocationResolver.FromSourceIp("85.234.71.0")
+            .Should().Be(AlbionServerLocation.Unknown);
         AlbionServerLocationResolver.FromSourceIp("5.45.187.9")
             .Should().Be(AlbionServerLocation.Asia);
         AlbionServerLocationResolver.FromSourceIp("193.169.238.4")

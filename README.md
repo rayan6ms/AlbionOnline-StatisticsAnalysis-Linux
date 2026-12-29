@@ -2,7 +2,7 @@
 >
 > This repository is an **unofficial, community-maintained Linux port** of
 > [Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis)
-> (based on upstream `v10.0.6`), licensed under **GNU GPLv3** (`LICENSE`).
+> (based on upstream `v10.1.0`), licensed under **GNU GPLv3** (`LICENSE`).
 >
 > - **Looking for Windows?** Please download the official Windows version from the original repository: **[Triky313/AlbionOnline-StatisticsAnalysis](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/latest)**. This fork publishes **Linux releases only**.
 > - **All credit for the original application, design, protocol research, and Windows implementation belongs to [Triky313](https://github.com/Triky313) and the upstream contributors.** All in-app credits, Thanks, and Donation links remain pointed directly to Triky313.

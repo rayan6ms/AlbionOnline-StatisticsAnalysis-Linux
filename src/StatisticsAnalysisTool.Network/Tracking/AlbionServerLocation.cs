@@ -17,7 +17,8 @@ public static class AlbionServerLocationResolver
             return AlbionServerLocation.Unknown;
         }
 
-        if (ipv4[0] == 5 && ipv4[1] == 188 && ipv4[2] == 125)
+        if ((ipv4[0] == 5 && ipv4[1] == 188 && ipv4[2] == 125)
+            || (ipv4[0] == 85 && ipv4[1] == 234 && ipv4[2] == 70))
         {
             return AlbionServerLocation.America;
         }
@@ -39,7 +40,8 @@ public static class AlbionServerLocationResolver
             return AlbionServerLocation.Unknown;
         }
 
-        if (sourceIp.StartsWith("5.188.125.", StringComparison.Ordinal))
+        if (sourceIp.StartsWith("5.188.125.", StringComparison.Ordinal)
+            || sourceIp.StartsWith("85.234.70.", StringComparison.Ordinal))
         {
             return AlbionServerLocation.America;
         }
