@@ -729,7 +729,14 @@ internal sealed class LoggingPanelViewModel : INotifyPropertyChanged
         SetCurrent(result);
         if (result.Comparator.ChestLogEntries.Count > before)
         {
-            ChestLogText = string.Empty;
+            if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            {
+                ChestLogText = string.Empty;
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() => ChestLogText = string.Empty);
+            }
         }
     }
 

@@ -60,8 +60,11 @@ internal sealed class TradeTimeOfDayHeatmapControl : Control
             return;
         }
 
-        var lookup = points.ToDictionary(
-            point => (point.DayOfWeek ?? DayOfWeek.Monday, point.Hour));
+        var lookup = new Dictionary<(DayOfWeek, int), TradeTimeOfDayPointViewModel>(points.Count);
+        foreach (var point in points)
+        {
+            lookup[(point.DayOfWeek ?? DayOfWeek.Monday, point.Hour)] = point;
+        }
         var values = points.Select(GetMetricValue).ToArray();
         var maxPositive = values.Where(value => value > 0d)
             .DefaultIfEmpty(0d)
@@ -221,7 +224,7 @@ internal sealed class TradeTimeOfDayHeatmapControl : Control
     private static readonly Color NeutralColor = Color.Parse("#101215");
     private static readonly Color PositiveColor = Color.Parse("#35DB6C");
     private static readonly Color NegativeColor = Color.Parse("#FA494C");
-    private static readonly Pen CachedCellStroke = new(new ImmutableSolidColorBrush(Color.Parse("#1A1D21")), 1);
+    private static readonly IPen CachedCellStroke = new ImmutablePen(new ImmutableSolidColorBrush(Color.Parse("#1A1D21")), 1);
     private static readonly IBrush CachedLabelBrush = new ImmutableSolidColorBrush(Color.Parse("#E9EDF1"));
     private static readonly Typeface CachedLabelTypeface = new(FontFamily.Default);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, IBrush> CellBrushCache = new();

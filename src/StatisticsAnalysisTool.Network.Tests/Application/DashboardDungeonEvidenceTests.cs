@@ -251,7 +251,7 @@ public class DashboardDungeonEvidenceTests
         f.Event(EventCodes.NewRandomDungeonExit, Exit(50, "T8_AVALON", 0, 4)); f.Select(50); f.Join(A); f.Value();
         var image = RoundTrip(f.Snapshot()); var value = Last(image); var proof = Provider(image);
         proof.ResolveMode(value).Should().Be(3); proof.Resolve(value)!.Run!.EntranceLevel.Should().Be(4);
-        ContextMode(value, proof).Should().Be(3); image.DungeonEvents.Single().Level.Should().Be(2);
+        ContextMode(value, proof).Should().Be(3); image.DungeonEvents.Single().Level.Should().Be(4);
         OracleModes(image).Should().Equal(3);
         var diagnostic = JsonSerializer.Deserialize<TrackingPacketSnapshot>(JsonSerializer.Serialize(image))!;
         Provider(diagnostic).ResolveMode(Last(diagnostic)).Should().Be(3);

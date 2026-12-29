@@ -191,19 +191,18 @@ public sealed class TradeQueryServiceTests
         result.Overview.MostExpensiveSale!.Record.Id.Should().Be(1);
         result.Overview.MostExpensivePurchase!.Record.Id.Should().Be(3);
 
-        // Expired mail remains visible and contributes to the overview, but
-        // the current Windows analytics adapter maps it to a zero record.
+        // Expired mail contributes consistently to both overview and analytics.
         result.Rows.Single(row => row.Record.Id == 2).Analytics
-            .Should().Be(new TradeProfitRecord(Now, 0, 0, 0));
+            .Should().Be(new TradeProfitRecord(Now, 900, 0, 27, 1, 0));
         result.ProfitOverTime.Points.Sum(point => point.TradeCount)
             .Should().Be(11);
         result.ProfitByTimeOfDay.HourlyPoints.Sum(point => point.TradeCount)
-            .Should().Be(9);
+            .Should().Be(11);
         result.Rankings.TopItemsByProfit.Should().NotBeEmpty();
     }
 
     [Test]
-    public void Build_PreservesCalendarYearPlusIsoWeekQuirkForOverview()
+    public void Build_UsesIsoWeekYearAcrossCalendarYearBoundaryForOverview()
     {
         var current = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         var previousCalendarYearSameIsoWeek =
@@ -224,7 +223,7 @@ public sealed class TradeQueryServiceTests
             Options(previousCalendarYearSameIsoWeek, current),
             utcNow: current);
 
-        result.Overview[TradeOverviewPeriod.ThisWeek].Sold.Should().Be(100);
+        result.Overview[TradeOverviewPeriod.ThisWeek].Sold.Should().Be(300);
         result.Overview[TradeOverviewPeriod.Total].Sold.Should().Be(300);
         result.Overview[TradeOverviewPeriod.Month].Sold.Should().Be(100);
         result.Overview[TradeOverviewPeriod.LastMonth].Sold.Should().Be(200);

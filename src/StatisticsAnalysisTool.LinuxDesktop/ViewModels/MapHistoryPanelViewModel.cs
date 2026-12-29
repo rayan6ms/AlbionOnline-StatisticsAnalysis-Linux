@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using StatisticsAnalysisTool.ApplicationCore.Dungeons;
 using StatisticsAnalysisTool.ApplicationCore.MapHistory;
 using StatisticsAnalysisTool.Network.Tracking;
@@ -125,8 +126,8 @@ internal sealed class MapHistoryEntryViewModel : INotifyPropertyChanged
 
     public void ToggleSelection()
     {
-        _onSelectionToggled(_entryIndex);
         IsSelectedInMapHistory = !IsSelectedInMapHistory;
+        _onSelectionToggled(_entryIndex);
     }
 
     internal static IBrush GetRowBackground(CurrentClusterMode mode)
@@ -365,7 +366,14 @@ internal sealed class MapHistoryPanelViewModel : INotifyPropertyChanged
             _lastSavedStorePath = store.FilePath;
         }
 
-        Refresh();
+        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            Refresh();
+        }
+        else
+        {
+            await Dispatcher.UIThread.InvokeAsync(Refresh);
+        }
     }
 
     public async Task<bool> SaveToStoreAsync(CancellationToken cancellationToken = default)

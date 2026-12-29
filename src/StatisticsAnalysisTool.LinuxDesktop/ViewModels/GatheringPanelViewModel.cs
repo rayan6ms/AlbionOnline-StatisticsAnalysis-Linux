@@ -338,7 +338,7 @@ internal sealed class GatheringCategoryTabViewModel : INotifyPropertyChanged
 
 internal sealed class GatheringPanelViewModel : INotifyPropertyChanged, IDisposable
 {
-    private static readonly Dictionary<string, IImage?> IconCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IImage?> IconCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string[] LocationPalette =
     [
         "#3498DB", "#2ECC71", "#F1C40F", "#9B59B6", "#E67E22", "#7F8C8D"

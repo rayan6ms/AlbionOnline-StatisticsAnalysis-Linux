@@ -111,11 +111,13 @@ public partial class TradeControl : UserControl
 
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        _searchCancellation = cts;
+        var token = cts.Token;
         try
         {
-            await Task.Delay(150, _searchCancellation.Token);
-            await panel.SetSearchAsync(search.Text, _searchCancellation.Token);
+            await Task.Delay(150, token);
+            await panel.SetSearchAsync(search.Text, token);
         }
         catch (OperationCanceledException)
         {

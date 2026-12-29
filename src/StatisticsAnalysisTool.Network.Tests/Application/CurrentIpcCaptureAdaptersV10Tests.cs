@@ -32,9 +32,9 @@ public sealed class CurrentIpcCaptureAdaptersV10Tests
         accumulator.Add(
             new ResponsePacket((short)OperationCodes.GetGuildAccountLogs, new Dictionary<byte, object>
             {
-                [1] = new long[] { t0.AddMinutes(-10).UtcDateTime.Ticks, t0.AddMinutes(-5).UtcDateTime.Ticks },
-                [2] = new[] { "Alice", "Bob" },
-                [3] = new long[] { 50_000L, -20_000L } // +5 and -2
+                [0] = new[] { "Bob", "Alice" },
+                [3] = new long[] { -20_000L, 50_000L }, // reversed wire order -> +5 (Alice) and -2 (Bob)
+                [4] = new long[] { t0.AddMinutes(-5).UtcDateTime.Ticks, t0.AddMinutes(-10).UtcDateTime.Ticks }
             }),
             t0.AddSeconds(1), t0.AddSeconds(1));
 
@@ -45,9 +45,9 @@ public sealed class CurrentIpcCaptureAdaptersV10Tests
         accumulator.Add(
             new ResponsePacket((short)OperationCodes.GetGuildAccountLogs, new Dictionary<byte, object>
             {
-                [1] = new long[] { t0.AddMinutes(-1).UtcDateTime.Ticks },
-                [2] = new[] { "Charlie" },
-                [3] = new long[] { 990_000L }
+                [0] = new[] { "Charlie" },
+                [3] = new long[] { 990_000L },
+                [4] = new long[] { t0.AddMinutes(-1).UtcDateTime.Ticks }
             }),
             t0.AddSeconds(3), t0.AddSeconds(3));
 

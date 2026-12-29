@@ -15,6 +15,9 @@ on:
       - "**/*.gitattributes"
       - "**/donations.json"
 
+permissions:
+  contents: read
+
 jobs:
   linux-verify:
     if: "!contains(github.event.head_commit.message, '--wip')"

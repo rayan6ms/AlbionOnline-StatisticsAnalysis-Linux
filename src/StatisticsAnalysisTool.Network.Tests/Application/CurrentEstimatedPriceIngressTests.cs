@@ -163,9 +163,9 @@ public class CurrentEstimatedPriceIngressTests
         snapshot.CurrentEstimatedPriceEvents[7].Input.Item!.Quality.Should().Be(TrackingItemQuality.Masterpiece);
         snapshot.CurrentEstimatedPriceEvents[7].Input.Item!.Spells.Should().HaveCount(2);
         snapshot.CurrentEstimatedPriceEvents[8].Input.Outcome.Should().Be(CurrentPriceDiscoveryOutcome.MissingObjectIdentity);
-        // The preserved six-family observer accepts missing object identity and does not apply shifted equipment quality.
-        snapshot.EstimatedMarketValueEvents.Should().HaveCount(8);
-        snapshot.EstimatedMarketValueEvents[^2].Quality.Should().Be(TrackingItemQuality.Unknown);
+        // The observer captures all seven item families (including NewSiegeBannerItem) and applies shifted equipment quality.
+        snapshot.EstimatedMarketValueEvents.Should().HaveCount(9);
+        snapshot.EstimatedMarketValueEvents[^2].Quality.Should().Be(TrackingItemQuality.Masterpiece);
         capture.Accumulator.SetCurrentServer(AlbionServerLocation.Asia);
         capture.Snapshot().CurrentEstimatedPriceEvents[0].Server.Should().Be(AlbionServerLocation.Europe);
     }

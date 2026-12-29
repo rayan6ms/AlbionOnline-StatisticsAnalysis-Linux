@@ -64,8 +64,8 @@ run_distro_test() {
       echo \"    helper caps: \$helper_caps\"
       [[ \"\$helper_caps\" == *cap_net_admin* && \"\$helper_caps\" == *cap_net_raw* ]]
       [[ -z \"\$desktop_caps\" ]]
-      ! ldd \"\$helper_bin\" | grep -q 'not found'
-      ! ldd \"\$desktop_bin\" | grep -q 'not found'
+      ! grep -q 'not found' < <(ldd \"\$helper_bin\")
+      ! grep -q 'not found' < <(ldd \"\$desktop_bin\")
 
       echo '  [3/5] Execute installed self-contained helper --list-devices (zero .NET SDK)'
       \"\$helper_bin\" --list-devices | head -n 8

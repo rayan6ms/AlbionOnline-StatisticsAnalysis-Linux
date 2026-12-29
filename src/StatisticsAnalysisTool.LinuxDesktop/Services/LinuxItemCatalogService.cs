@@ -453,16 +453,29 @@ internal sealed partial class LinuxItemCatalogService
                  {
                      Path.Combine(userProfile, ".local", "share", "Steam"),
                      Path.Combine(userProfile, ".steam", "steam"),
-                     Path.Combine(
-                         userProfile,
-                         ".var",
-                         "app",
-                         "com.valvesoftware.Steam",
-                         "data",
-                         "Steam")
+                     Path.Combine(userProfile, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+                     Path.Combine(userProfile, ".var", "app", "com.valvesoftware.Steam", ".steam", "steam"),
+                     Path.Combine(userProfile, ".var", "app", "com.valvesoftware.Steam", "data", "Steam"),
+                     Path.Combine(userProfile, "snap", "steam", "common", ".local", "share", "Steam")
                  })
         {
             AddSteamLibraryCandidates(candidates, steamRoot);
+        }
+
+        // Standalone native Linux, Flatpak Albion, Lutris, and Heroic installs.
+        foreach (var directCandidate in new[]
+                 {
+                     Path.Combine(userProfile, "albiononline"),
+                     Path.Combine(userProfile, "albiononline", "game_x64"),
+                     Path.Combine(userProfile, ".local", "share", "albiononline"),
+                     Path.Combine(userProfile, ".var", "app", "com.albiononline.AlbionOnline", "data", "albiononline"),
+                     Path.Combine(userProfile, ".var", "app", "com.albiononline.AlbionOnline", ".local", "share", "albiononline"),
+                     Path.Combine(userProfile, "Games", "albion-online"),
+                     Path.Combine(userProfile, "Games", "Heroic", "Albion Online"),
+                     "/opt/albiononline"
+                 })
+        {
+            AddCandidate(candidates, directCandidate);
         }
 
         return candidates.FirstOrDefault(_extractor.IsValidGameFolder);

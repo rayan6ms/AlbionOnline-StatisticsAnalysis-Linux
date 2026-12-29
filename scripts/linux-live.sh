@@ -30,7 +30,7 @@ dashboard_pid_file="$runtime_root/dashboard.pid"
 
 cd "$repo_root"
 
-if ss -ltn "sport = :$port" | grep -q LISTEN; then
+if grep -q LISTEN < <(ss -ltn "sport = :$port"); then
   echo "Dashboard already appears to be running at $url"
 else
   echo "Starting dashboard at $url"

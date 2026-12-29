@@ -38,7 +38,7 @@ internal sealed class DashboardTranslations
     public string MistsDungeon => T("MISTS_DUNGEON");
     public string AbyssalDepths => T("ABYSSALDEPTHS");
     public string Unknown => T("UNKNOWN");
-    public string Flat => T("Flat");
+    public string Flat => TranslateOrFallback("FLAT", "Flat");
     public string HourAbbreviation => T("HOUR_ABBREVIATION");
     public string AverageAbbreviation => T("AVERAGE_ABBREVIATION");
     public string Average => T("AVERAGE");
@@ -51,10 +51,10 @@ internal sealed class DashboardTranslations
     public string CheckPoint => T("CHECKPOINT");
     public string TotalLootedValue => T("TOTAL_LOOT_VALUE");
     public string MostValuableLoot => T("MOST_VALUABLE_LOOT");
-    public string Common => T("COMMON");
+    public string Common => TranslateOrFallback("COMMON", "Common");
     public string Uncommon => T("UNCOMMON");
     public string Rare => T("RARE");
-    public string Epic => T("EPIC");
+    public string Epic => TranslateOrFallback("EPIC", "Epic");
     public string Legendary => T("LEGENDARY");
     public string Solo => T("SOLO");
     public string Avalon => T("AVALON");
@@ -68,10 +68,10 @@ internal sealed class DashboardTranslations
     public string KilledBy => T("KILLED_BY");
     public string ChestStats => T("CHEST_STATS");
     public string BookChestStats => T("BOOK_CHEST_STATS");
-    public string StandardChests => T("STANDARD_CHESTS");
-    public string UncommonChests => T("UNCOMMON_CHESTS");
-    public string RareChests => T("RARE_CHESTS");
-    public string LegendaryChests => T("LEGENDARY_CHESTS");
+    public string StandardChests => TranslateOrFallback("STANDARD_CHESTS", "Standard");
+    public string UncommonChests => TranslateOrFallback("UNCOMMON_CHESTS", "Uncommon");
+    public string RareChests => TranslateOrFallback("RARE_CHESTS", "Rare");
+    public string LegendaryChests => TranslateOrFallback("LEGENDARY_CHESTS", "Legendary");
     public string Fights => T("FIGHTS");
     public string DeleteAndReset => T("DELETE_AND_RESET");
     public string DeleteSelectedDungeons => T("DELETE_SELECTED_DUNGEONS");
@@ -80,9 +80,9 @@ internal sealed class DashboardTranslations
     public string ResetTodaysDungeons => T("RESET_TODAYS_DUNGEONS");
     public string DungeonClosedSoundActive =>
         TranslateOrFallback("DUNGEON_CLOSED_SOUND_ACTIVE", "Dungeon closed sound active");
-    public string DungeonTimer => T("DUNGEON_TIMER");
+    public string DungeonTimer => TranslateOrFallback("DUNGEON_TIMER", "Dungeon timer");
     public string Safe => T("SAFE");
-    public string ResetDungeonTimer => T("RESET_DUNGEON_TIMER");
+    public string ResetDungeonTimer => TranslateOrFallback("RESET_DUNGEON_TIMER", "Reset dungeon timer");
     public string SureResetDungeonTracking =>
         T("SURE_YOU_WANT_TO_RESET_DUNGEON_TRACKER");
     public string SureResetTodaysDungeons =>
@@ -439,7 +439,7 @@ internal sealed class DashboardTranslations
     public string ItemsAreConvertedToSilver => T("ITEMS_ARE_CONVERTED_TO_SILVER");
     public string ThankYou => T("THANK_YOU");
     public string SiphonedEnergy => T("SIPHONED_ENERGY");
-    public string LootLogChecker => T("LOOT_LOG_CHECKER");
+    public string LootLogChecker => TranslateOrFallback("LOOT_LOG_CHECKER", "Loot Log Checker");
     public string Details => T("DETAILS");
     public string DeleteSelectedEntries => T("DELETE_SELECTED_ENTRIES");
     public string SureDeleteSelectedEntries =>
@@ -456,13 +456,13 @@ internal sealed class DashboardTranslations
     public string ExportAsCsv => T("EXPORT_AS_CSV");
     public string ResetFilters => T("RESET_FILTERS");
     public string SiphonedEnergyDescription1 =>
-        T("SIPHONED_ENERGY_DESCRIPTION_1");
+        T("SIPHONED_ENERGY_DESCRIPTION1");
     public string SiphonedEnergyDescription2 =>
-        T("SIPHONED_ENERGY_DESCRIPTION_2");
+        T("SIPHONED_ENERGY_DESCRIPTION2");
     public string SiphonedEnergyDescription3 =>
-        T("SIPHONED_ENERGY_DESCRIPTION_3");
+        T("SIPHONED_ENERGY_DESCRIPTION3");
     public string SiphonedEnergyDescription4 =>
-        T("SIPHONED_ENERGY_DESCRIPTION_4");
+        T("SIPHONED_ENERGY_DESCRIPTION4");
     public string Tier => T("TIER");
     public string Zone => T("ZONE");
     public string Note => T("NOTE");
@@ -541,14 +541,14 @@ internal sealed class DashboardTranslations
     public string MainLabel => T("MAIN");
     public string HistoryLabel => T("HISTORY");
     public string RealMoneyPrice => T("REAL_MONEY_PRICE");
-    public string Monitoring => T("MONITORING");
+    public string Monitoring => TranslateOrFallback("MONITORING", "Monitoring");
     public string ItemMonitoringDescription => T("ITEM_MONITORING_DESCRIPTION");
     public string PriceMonitoring => T("PRICE_MONITORING");
     public string PriceMonitoringDescription => T("PRICE_MONITORING_DESCRIPTION");
     public string PriceLimit => T("PRICE_LIMIT");
     public string MaximumPriceAge => T("MAXIMUM_PRICE_AGE");
     public string MinutesLabel => T("MINUTES");
-    public string IsAlertActiveLabel => T("IS_ALERT_ACTIVE");
+    public string IsAlertActiveLabel => TranslateOrFallback("IS_ALERT_ACTIVATE", "Is alert active");
     public string MarketAvailability => T("MARKET_AVAILABILITY");
     public string MarketAvailabilityDescription => T("MARKET_AVAILABILITY_DESCRIPTION");
     public string BlackMarketBuyOrderMonitoring => T("BLACK_MARKET_BUY_ORDER_MONITORING");
@@ -557,11 +557,11 @@ internal sealed class DashboardTranslations
     public string PlayAlertSound => T("PLAY_ALERT_SOUND");
     public string Durability => T("DURABILITY");
     public string CanBeOvercharged => T("CAN_BE_OVERCHARGED");
-    public string ShowInMarketplace => T("SHOW_IN_MARKETPLACE");
+    public string ShowInMarketplace => TranslateOrFallback("SHOW_IN_MARKETPLACE", "Show in marketplace");
     public string Weight => T("WEIGHT");
-    public string Spells => T("SPELLS");
-    public string ActiveSpells => T("ACTIVE");
-    public string PassiveSpells => T("PASSIVE");
+    public string Spells => TranslateOrFallback("SPELLS", "Spells");
+    public string ActiveSpells => TranslateOrFallback("ACTIVE", "Active");
+    public string PassiveSpells => TranslateOrFallback("PASSIVE", "Passive");
     public string CityLabel => T("CITY");
     public string SellPriceMin => T("SELL_PRICE_MIN");
     public string SellPriceMinDate => T("SELL_PRICE_MIN_DATE");

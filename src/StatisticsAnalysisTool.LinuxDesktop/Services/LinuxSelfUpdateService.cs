@@ -183,17 +183,22 @@ internal sealed class LinuxSelfUpdateService
             {
                 progress?.Report(new LinuxUpdateProgress("Verifying SHA-256 checksum…", null));
                 var sumsText = await DownloadStringAsync(checksumAsset.DownloadUrl, cancellationToken).ConfigureAwait(false);
-                if (TryParseSha256Sums(sumsText, asset.Name, out var expectedHash)
-                    && expectedHash is not null)
+                if (!TryParseSha256Sums(sumsText, asset.Name, out var expectedHash)
+                    || expectedHash is null)
                 {
-                    var actualHash = await ComputeSha256HexAsync(targetFile, cancellationToken).ConfigureAwait(false);
-                    if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return new LinuxSelfUpdateOutcome(
-                            Succeeded: false,
-                            ShouldRestartAndExit: false,
-                            Message: $"SHA-256 checksum mismatch for {asset.Name}. Download aborted for safety.");
-                    }
+                    return new LinuxSelfUpdateOutcome(
+                        Succeeded: false,
+                        ShouldRestartAndExit: false,
+                        Message: $"SHA-256 entry for {asset.Name} was missing from SHA256SUMS. Update aborted for safety.");
+                }
+
+                var actualHash = await ComputeSha256HexAsync(targetFile, cancellationToken).ConfigureAwait(false);
+                if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new LinuxSelfUpdateOutcome(
+                        Succeeded: false,
+                        ShouldRestartAndExit: false,
+                        Message: $"SHA-256 checksum mismatch for {asset.Name}. Download aborted for safety.");
                 }
             }
 
@@ -487,7 +492,26 @@ internal sealed class LinuxSelfUpdateService
 
         var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch
+            {
+                // Best-effort child cleanup on cancel.
+            }
+
+            throw;
+        }
         _ = await stdoutTask.ConfigureAwait(false);
         var stderr = await stderrTask.ConfigureAwait(false);
         return (process.ExitCode, stderr);

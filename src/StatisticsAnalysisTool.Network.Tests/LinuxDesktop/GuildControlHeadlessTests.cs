@@ -259,8 +259,8 @@ public sealed class GuildControlHeadlessTests
 
         var csv = panel.ExportAsCsv();
         csv.Should().StartWith(CurrentGuildService.CsvHeader);
-        csv.Should().Contain($"{new DateTime(t1.Ticks).ToUniversalTime():yyyy-MM-dd HH:mm:ss};Iron Vanguard;Vanguard1;400");
-        csv.Should().Contain($"{new DateTime(t2.Ticks).ToUniversalTime():yyyy-MM-dd HH:mm:ss};Iron Vanguard;Vanguard2;-150");
+        csv.Should().Contain($"{t1:yyyy-MM-dd HH:mm:ss};Iron Vanguard;Vanguard1;400");
+        csv.Should().Contain($"{t2:yyyy-MM-dd HH:mm:ss};Iron Vanguard;Vanguard2;-150");
     }
 
     [AvaloniaTest]

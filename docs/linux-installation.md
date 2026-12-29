@@ -43,11 +43,11 @@ Download the matching package from this repository's [**Releases**](https://gith
 
 ## Install From a Release Archive (`.tar.gz`)
 
-1. Download `albion-statistics-analysis-<version>-linux-x64.tar.gz` and its `.sha256` file from this fork's **Releases** page.
+1. Download `albion-statistics-analysis-<version>-linux-x64.tar.gz` and `SHA256SUMS` from this fork's **Releases** page.
 2. Verify and extract the archive:
 
 ```bash
-sha256sum --check albion-statistics-analysis-<version>-linux-x64.tar.gz.sha256
+sha256sum --check --ignore-missing SHA256SUMS
 tar -xzf albion-statistics-analysis-<version>-linux-x64.tar.gz
 cd albion-statistics-analysis-<version>-linux-x64
 ./install.sh
@@ -80,7 +80,7 @@ albion-statistics-analysis
 
 ## Building From Source
 
-Requires the **.NET 10 SDK** (`dotnet`).
+Requires the **.NET 10 SDK** (`dotnet`) and **Rust** (`cargo`, used to build the native `AF_PACKET` capture helper).
 
 ```bash
 # Build a self-contained x86-64 tar bundle under artifacts/linux-package/

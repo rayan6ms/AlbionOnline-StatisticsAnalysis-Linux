@@ -831,7 +831,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         {
             _ = _sessionService.RunAsync(_cancellationTokenSource.Token);
             if (!_hasExplicitIpcSocket
-                || LinuxSettingsViewModel.UsesManagedCaptureService(_captureSetupMode))
+                && LinuxSettingsViewModel.UsesManagedCaptureService(_captureSetupMode))
             {
                 _ = EnsureCaptureServiceAsync(
                     _cancellationTokenSource.Token);
@@ -1863,12 +1863,12 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         UnsubscribeRuntimeEvents();
         TradePanel.FlushPendingSplitterSave();
-        _gameProcessWatcher.Dispose();
-        _backgroundRuntime.Dispose();
         _cancellationTokenSource.Cancel();
 
         await Task.Run(async () =>
         {
+            _gameProcessWatcher.Dispose();
+            _backgroundRuntime.Dispose();
             using var saveCts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
             if (_fixture is null && !HasItemPresentationFixture)
             {
@@ -1887,8 +1887,8 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             await FlushFeatureStoresAsync(saveCts.Token).ConfigureAwait(false);
 
             if (!IsFixtureMode
-                && (!_hasExplicitIpcSocket
-                    || LinuxSettingsViewModel.UsesManagedCaptureService(_captureSetupMode)))
+                && !_hasExplicitIpcSocket
+                && LinuxSettingsViewModel.UsesManagedCaptureService(_captureSetupMode))
             {
                 try
                 {
@@ -1915,9 +1915,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         if (Interlocked.Exchange(ref _shutdownCompleted, 1) == 0)
         {
             UnsubscribeRuntimeEvents();
+            _cancellationTokenSource.Cancel();
             _gameProcessWatcher.Dispose();
             _backgroundRuntime.Dispose();
-            _cancellationTokenSource.Cancel();
 
             try
             {
@@ -2817,6 +2817,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         _footerBlinkTimer?.Stop();
         _footerBlinkTimer = null;
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
         if (_footerBlinkDesired)
         {
             _footerBlinkTimer = new DispatcherTimer
@@ -2949,6 +2953,9 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
                 _cancellationTokenSource.Token);
             _ = SwitchCraftingStoresAsync(
                 ActiveDataServer,
+                _cancellationTokenSource.Token);
+            _ = SwitchDamageMeterSnapshotStoreAsync(
+                ResolveDamageMeterSnapshotsPath(ActiveDataServer),
                 _cancellationTokenSource.Token);
             if (_fixture is null)
             {
@@ -3985,11 +3992,18 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             await CraftingPanel.SaveToStoreAsync(cancellationToken).ConfigureAwait(false);
-            CraftingPanel.SwitchStores(
-                ResolveCraftingStorePath(server),
-                ResolveBlackMarketStorePath(server),
-                server,
-                ResolveLossExplorerStorePath(server));
+            var craftingPath = ResolveCraftingStorePath(server);
+            var bmPath = ResolveBlackMarketStorePath(server);
+            var lossPath = ResolveLossExplorerStorePath(server);
+            if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            {
+                CraftingPanel.SwitchStores(craftingPath, bmPath, server, lossPath);
+            }
+            else
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                    CraftingPanel.SwitchStores(craftingPath, bmPath, server, lossPath));
+            }
             await CraftingPanel.LoadFromStoreAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -5324,6 +5338,7 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         {
             _killDeathPlayer = player;
             _killDeathSnapshot = DashboardKillDeathSnapshot.Waiting;
+            _killDeathLoading = false;
             _nextKillDeathRefreshAt = DateTimeOffset.MinValue;
         }
 
@@ -5362,6 +5377,20 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (Exception)
+        {
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_killDeathPlayer == player)
+                    {
+                        _killDeathLoading = false;
+                        RaiseKillDeathProperties();
+                    }
+                });
+            }
         }
     }
 
@@ -5427,6 +5456,10 @@ internal sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (OperationCanceledException) when (_cancellationTokenSource.IsCancellationRequested)
         {
+        }
+        catch (Exception ex)
+        {
+            CaptureCommandText = $"Capture command failed: {ex.Message}";
         }
     }
 

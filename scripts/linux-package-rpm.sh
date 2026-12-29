@@ -41,14 +41,18 @@ done
 command -v rpmbuild >/dev/null || { echo "Required command missing: rpmbuild" >&2; exit 1; }
 
 raw_version="$(tr -d '\r\n' < "$bundle_dir/VERSION")"
-rpm_version="${raw_version#v}"
+rpm_version="${raw_version#[vV]}"
 rpm_release="1"
 if [[ "$rpm_version" == *-* ]]; then
   base_part="${rpm_version%%-*}"
   pre_part="${rpm_version#*-}"
-  pre_part="${pre_part//-/.}"
+  pre_part_dot="${pre_part//-/.}"
   rpm_version="${base_part}"
-  rpm_release="0.${pre_part}"
+  if [[ "$pre_part" =~ ^linux(\.[0-9]+)?$ ]]; then
+    rpm_release="1.${pre_part_dot}"
+  else
+    rpm_release="0.${pre_part_dot}"
+  fi
 fi
 rpm_version="${rpm_version//[^A-Za-z0-9.]/}"
 rpm_release="${rpm_release//[^A-Za-z0-9._]/}"
@@ -58,6 +62,7 @@ work_dir="$(mktemp -d "${TMPDIR:-/tmp}/albion-rpm-build.XXXXXX")"
 trap 'rm -rf -- "$work_dir"' EXIT
 
 mkdir -p "$work_dir"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+cp -a "$bundle_dir" "$work_dir/SOURCES/bundle"
 
 rpm_libpcap_requires=""
 rpm_libpcap_install_dir=""
@@ -101,8 +106,8 @@ mkdir -p %{buildroot}/usr/share/icons/hicolor/128x128/apps
 mkdir -p %{buildroot}/usr/share/pixmaps
 mkdir -p %{buildroot}/usr/share/licenses/albion-statistics-analysis
 
-cp -a "${bundle_dir}/payload/desktop/." %{buildroot}/usr/lib/albion-statistics-analysis/desktop/
-cp -a "${bundle_dir}/payload/capture/." %{buildroot}/usr/libexec/albion-statistics-analysis/
+cp -a "%{_sourcedir}/bundle/payload/desktop/." %{buildroot}/usr/lib/albion-statistics-analysis/desktop/
+cp -a "%{_sourcedir}/bundle/payload/capture/." %{buildroot}/usr/libexec/albion-statistics-analysis/
 rm -f %{buildroot}/usr/libexec/albion-statistics-analysis/libpcap.so
 rm -f %{buildroot}/usr/libexec/albion-statistics-analysis/runtimes/linux-x64/lib/net7.0/libpcap.so
 
@@ -114,25 +119,26 @@ chmod 0755 %{buildroot}/usr/libexec/albion-statistics-analysis/StatisticsAnalysi
 ln -s ../lib/albion-statistics-analysis/desktop/StatisticsAnalysisTool.LinuxDesktop %{buildroot}/usr/bin/albion-statistics-analysis
 
 sed 's|/usr/local/libexec/albion-statistics-analysis/|/usr/libexec/albion-statistics-analysis/|g' \
-  "${bundle_dir}/systemd/albion-statistics-analysis-capture.service" \
+  "%{_sourcedir}/bundle/systemd/albion-statistics-analysis-capture.service" \
   > %{buildroot}/usr/lib/systemd/user/albion-statistics-analysis-capture.service
 chmod 0644 %{buildroot}/usr/lib/systemd/user/albion-statistics-analysis-capture.service
 
 sed 's|^Exec=.*|Exec=/usr/bin/albion-statistics-analysis|' \
-  "${bundle_dir}/applications/albion-statistics-analysis.desktop" \
+  "%{_sourcedir}/bundle/applications/albion-statistics-analysis.desktop" \
   > %{buildroot}/usr/share/applications/albion-statistics-analysis.desktop
 chmod 0644 %{buildroot}/usr/share/applications/albion-statistics-analysis.desktop
 
-install -m 0644 "${bundle_dir}/icons/albion-statistics-analysis.png" %{buildroot}/usr/share/icons/hicolor/128x128/apps/albion-statistics-analysis.png
-install -m 0644 "${bundle_dir}/icons/albion-statistics-analysis.png" %{buildroot}/usr/share/pixmaps/albion-statistics-analysis.png
-install -m 0644 "${bundle_dir}/LICENSE" %{buildroot}/usr/share/licenses/albion-statistics-analysis/LICENSE
+install -m 0644 "%{_sourcedir}/bundle/icons/albion-statistics-analysis.png" %{buildroot}/usr/share/icons/hicolor/128x128/apps/albion-statistics-analysis.png
+install -m 0644 "%{_sourcedir}/bundle/icons/albion-statistics-analysis.png" %{buildroot}/usr/share/pixmaps/albion-statistics-analysis.png
+install -m 0644 "%{_sourcedir}/bundle/LICENSE" %{buildroot}/usr/share/licenses/albion-statistics-analysis/LICENSE
 
 %post
 PROBE_DIR="/usr/libexec/albion-statistics-analysis"
 PROBE_BIN="\$PROBE_DIR/StatisticsAnalysisTool.LinuxProbe"
 
 if command -v setcap >/dev/null 2>&1 && [ -x "\$PROBE_BIN" ]; then
-  setcap cap_net_raw,cap_net_admin=ep "\$PROBE_BIN" || true
+  setcap cap_net_raw,cap_net_admin=ep "\$PROBE_BIN" \
+    || echo "Warning: could not set capture capabilities on \$PROBE_BIN" >&2
 fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then

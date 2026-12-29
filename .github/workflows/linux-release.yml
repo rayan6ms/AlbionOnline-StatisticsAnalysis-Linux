@@ -44,27 +44,37 @@ jobs:
 
       - name: Determine release version
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            tag="${{ inputs.tag }}"
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            tag="${INPUT_TAG}"
           else
             tag="${GITHUB_REF_NAME}"
           fi
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9._-]+)?$ ]]; then
+            echo "Invalid release tag format: ${tag}" >&2
+            exit 1
+          fi
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
       - name: Build all Linux release formats
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           mkdir -p dist-release
-          ./scripts/linux-package-formats.sh --version "${{ steps.meta.outputs.tag }}" --output dist-release
+          ./scripts/linux-package-formats.sh --version "$RELEASE_TAG" --output dist-release
 
       - name: Publish Linux GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          tag="${{ steps.meta.outputs.tag }}"
-          prerelease_flag=""
+          tag="$RELEASE_TAG"
+          prerelease_args=()
           if [[ "$tag" == *rc* || "$tag" == *alpha* || "$tag" == *beta* ]]; then
-            prerelease_flag="--prerelease"
+            prerelease_args=(--prerelease)
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" \
@@ -87,5 +97,5 @@ jobs:
               dist-release/SHA256SUMS \
               --title "AlbionOnline StatisticsAnalysisTool ${tag} (Linux)" \
               --notes "Unofficial Linux release based on upstream Triky313/AlbionOnline-StatisticsAnalysis. For Windows, use https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/releases/latest." \
-              ${prerelease_flag}
+              "${prerelease_args[@]}"
           fi

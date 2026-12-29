@@ -103,6 +103,12 @@ internal sealed class LinuxGameProcessWatcherService : IDisposable
 
     internal static bool IsAlbionProcessMatch(string? comm, string? cmdline)
     {
+        if (!string.IsNullOrWhiteSpace(cmdline)
+            && cmdline.Contains("launcher", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         if (MatchesProcessToken(comm))
         {
             return true;
@@ -149,12 +155,16 @@ internal sealed class LinuxGameProcessWatcherService : IDisposable
 
         return string.Equals(trimmed, "Albion-Online", StringComparison.OrdinalIgnoreCase)
                || string.Equals(trimmed, "Albion-Online.bin", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(trimmed, "AlbionOnline", StringComparison.OrdinalIgnoreCase);
+               || string.Equals(trimmed, "Albion-Online.exe", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(trimmed, "Albion-Online.e", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(trimmed, "Albion-Online.b", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(trimmed, "AlbionOnline", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(trimmed, "AlbionOnline.exe", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ExtractFileName(string path)
     {
-        var lastSlash = path.LastIndexOf('/');
+        var lastSlash = path.LastIndexOfAny(['/', '\\']);
         return lastSlash >= 0 && lastSlash < path.Length - 1
             ? path[(lastSlash + 1)..]
             : path;

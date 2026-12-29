@@ -35,7 +35,7 @@ validate_release_target "$previous_target"
   || die "Previous release target is missing: $previous_target"
 
 service_was_active=false
-if [[ -z "$staging_root" && "$start_service" == true ]] \
+if can_manage_user_service \
   && systemctl --user is-active --quiet "$unit_name"; then
   service_was_active=true
 fi

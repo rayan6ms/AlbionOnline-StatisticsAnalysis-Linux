@@ -43,13 +43,21 @@ for cmd in ar tar xz gzip md5sum du sed find install; do
 done
 
 raw_version="$(tr -d '\r\n' < "$bundle_dir/VERSION")"
-# Normalize to Debian policy version: strip leading 'v', turn prerelease '-...' into '~...'
-deb_version="${raw_version#v}"
+# Normalize to Debian policy version: strip leading 'v'/'V'; use '+' for stable '-linux.*'
+# fork suffixes so prereleases ('~rc', '~alpha', '~beta') always sort strictly lower.
+deb_version="${raw_version#[vV]}"
 if [[ "$deb_version" == *-* ]]; then
   upstream_base="${deb_version%%-*}"
-  prerelease_part="${deb_version#*-}"
-  prerelease_part="${prerelease_part//-/.}"
-  deb_version="${upstream_base}~${prerelease_part}"
+  suffix_part="${deb_version#*-}"
+  if [[ "$suffix_part" =~ ^linux\.([0-9]+)-(.+)$ ]]; then
+    pre_part="${BASH_REMATCH[2]//-/.}"
+    deb_version="${upstream_base}+linux.${BASH_REMATCH[1]}~${pre_part}"
+  elif [[ "$suffix_part" =~ ^linux(\.[0-9]+)?$ ]]; then
+    deb_version="${upstream_base}+${suffix_part}"
+  else
+    prerelease_part="${suffix_part//-/.}"
+    deb_version="${upstream_base}~${prerelease_part}"
+  fi
 fi
 deb_version="${deb_version//[^A-Za-z0-9.+~]/.}"
 [[ "$deb_version" =~ ^[0-9] ]] || deb_version="0.0.0~${deb_version}"
@@ -121,7 +129,7 @@ Section: games
 Priority: optional
 Architecture: amd64
 Installed-Size: ${installed_size}
-Depends: ${deb_libpcap_depends}libicu76 | libicu75 | libicu74 | libicu72 | libicu71 | libicu70, libcap2-bin, systemd
+Depends: ${deb_libpcap_depends}libicu78 | libicu77 | libicu76 | libicu75 | libicu74 | libicu73 | libicu72 | libicu71 | libicu70, libcap2-bin, systemd
 Maintainer: rayan6ms <https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux>
 Homepage: https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux
 Description: Statistics and session analysis tool for Albion Online (Linux)
@@ -161,7 +169,8 @@ if [ "$1" = "configure" ]; then
   fi
 
   if command -v setcap >/dev/null 2>&1 && [ -x "$PROBE_BIN" ]; then
-    setcap cap_net_raw,cap_net_admin=ep "$PROBE_BIN" || true
+    setcap cap_net_raw,cap_net_admin=ep "$PROBE_BIN" \
+      || echo "Warning: could not set capture capabilities on $PROBE_BIN" >&2
   fi
 
   if command -v update-desktop-database >/dev/null 2>&1; then

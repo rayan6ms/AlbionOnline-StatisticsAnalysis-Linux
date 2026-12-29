@@ -139,16 +139,24 @@ atomic_symlink() {
   run_root mv -fT -- "$temporary" "$destination"
 }
 
+can_manage_user_service() {
+  [[ -z "$staging_root" && "$start_service" == true ]] \
+    && ((EUID != 0)) \
+    && command -v systemctl >/dev/null \
+    && systemctl --user show-environment >/dev/null 2>&1
+}
+
 stop_user_service() {
-  if [[ -z "$staging_root" ]] && command -v systemctl >/dev/null; then
+  if can_manage_user_service; then
     systemctl --user stop "$unit_name" >/dev/null 2>&1 || true
   fi
 }
 
 reload_and_start_user_service() {
   local restart_active="${1:-false}"
-  [[ -z "$staging_root" ]] || return 0
-  [[ "$start_service" == true ]] || return 0
+  if ! can_manage_user_service; then
+    return 0
+  fi
 
   systemctl --user disable "$unit_name" >/dev/null 2>&1 || true
   systemctl --user daemon-reload
@@ -169,7 +177,8 @@ refresh_desktop_caches() {
 }
 
 preserved_data_message() {
-  echo "User configuration and diagnostic state were preserved:"
+  echo "User configuration, data, and diagnostic state were preserved:"
   echo "  ${XDG_CONFIG_HOME:-$HOME/.config}/albion-statistics-analysis"
+  echo "  ${XDG_DATA_HOME:-$HOME/.local/share}/albion-statistics-analysis"
   echo "  ${XDG_STATE_HOME:-$HOME/.local/state}/albion-statistics-analysis"
 }

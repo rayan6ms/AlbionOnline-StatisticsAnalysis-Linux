@@ -21,7 +21,7 @@ fi
 prepare_system_mutation
 stop_user_service
 
-if [[ -z "$staging_root" && "$start_service" == true ]]; then
+if can_manage_user_service; then
   systemctl --user disable "$unit_name" >/dev/null 2>&1 || true
 fi
 
@@ -45,7 +45,7 @@ done
 run_root rm -rf -- "$(rooted "$package_root")"
 refresh_desktop_caches
 
-if [[ -z "$staging_root" && "$start_service" == true ]]; then
+if can_manage_user_service; then
   systemctl --user daemon-reload
 fi
 

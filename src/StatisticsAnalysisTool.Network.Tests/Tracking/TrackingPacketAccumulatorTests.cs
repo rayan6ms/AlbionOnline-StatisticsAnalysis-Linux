@@ -1082,7 +1082,7 @@ public class TrackingPacketAccumulatorTests
             {
                 { 0, 200 },
                 { 1, new float[] { 12.5f, -8.25f } },
-                { 8, 3 },
+                { 9, 3 },
                 { 10, false }
             }),
             observedAt.AddSeconds(1));
@@ -1155,6 +1155,7 @@ public class TrackingPacketAccumulatorTests
                 TrackingDungeonEventKind.RandomDungeonExitDiscovered,
                 1)
             {
+                CaptureSequence = 2,
                 Zone = JoinZone(
                     "T6_FOREST",
                     "T5_FOREST"),
@@ -1362,6 +1363,7 @@ public class TrackingPacketAccumulatorTests
                 TrackingDungeonEventKind.LocalPlayerLootedItem,
                 1)
             {
+                CaptureSequence = 10,
                 Zone = JoinZone(
                     "T6_FOREST",
                     "T5_FOREST"),

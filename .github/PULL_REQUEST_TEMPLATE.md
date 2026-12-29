@@ -2,7 +2,7 @@
 
 <!-- Put an `x` in all the boxes that apply -->
 
-- [ ] This is not a **[duplicate](https://github.com/Triky313/AlbionOnline-StatisticsAnalysis/pulls)** of an existing merge request.
+- [ ] This is not a **[duplicate](https://github.com/rayan6ms/AlbionOnline-StatisticsAnalysis-Linux/pulls)** of an existing merge request.
 - [ ] I believe this falls into the scope of the project and should be part of the built-in functionality.
 - [ ] All new and existing tests pass.
 

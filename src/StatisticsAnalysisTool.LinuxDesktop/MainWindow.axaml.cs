@@ -1199,6 +1199,7 @@ public partial class MainWindow : Window
         var updated = await dialog.ShowDialog<bool>(this);
         if (updated && dialog.UpdateSucceededAndShouldRestart)
         {
+            await viewModel.ShutdownAsync();
             LinuxSelfUpdateService.TryRelaunchUpdatedApp(dialog.DetectedInstallMethod);
             Close();
         }
@@ -1226,10 +1227,22 @@ public partial class MainWindow : Window
 
     private static void OpenExternalUrl(Uri uri)
     {
-        Process.Start(new ProcessStartInfo
+        if (uri.Scheme is not ("http" or "https"))
         {
-            FileName = uri.AbsoluteUri,
-            UseShellExecute = true
-        });
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = uri.AbsoluteUri,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore missing desktop URL opener (xdg-open).
+        }
     }
 }

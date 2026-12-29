@@ -65,7 +65,7 @@ if [[ -z "$staging_root" ]]; then
   done
 fi
 service_was_active=false
-if [[ -z "$staging_root" && "$start_service" == true ]] \
+if can_manage_user_service \
   && systemctl --user is-active --quiet "$unit_name"; then
   service_was_active=true
 fi
@@ -78,9 +78,8 @@ cleanup_failed_install() {
     run_root rm -rf -- "$temporary_release"
   fi
   if [[ "$installation_complete" != true
-        && "$service_was_active" == true
-        && "$start_service" == true
-        && -z "$staging_root" ]]; then
+        && "$service_was_active" == true ]] \
+     && can_manage_user_service; then
     systemctl --user daemon-reload
     systemctl --user start "$unit_name"
   fi
@@ -128,7 +127,9 @@ if [[ -z "$staging_root" ]]; then
     "$temporary_release/capture/StatisticsAnalysisTool.LinuxProbe"
   installed_capabilities="$(getcap "$temporary_release/capture/StatisticsAnalysisTool.LinuxProbe")"
   if [[ "$installed_capabilities" != *"cap_net_admin,cap_net_raw=ep"* \
-        && "$installed_capabilities" != *"cap_net_raw,cap_net_admin=ep"* ]]; then
+        && "$installed_capabilities" != *"cap_net_raw,cap_net_admin=ep"* \
+        && "$installed_capabilities" != *"cap_net_admin,cap_net_raw+ep"* \
+        && "$installed_capabilities" != *"cap_net_raw,cap_net_admin+ep"* ]]; then
     die "Capture capabilities were not installed as expected: $installed_capabilities"
   fi
 fi

@@ -151,6 +151,7 @@ if [[ -f "$src_capture/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
 fi
 
 tmp_dir="/usr/local/libexec/.albion-capture-install.$$"
+trap 'rm -rf -- "$tmp_dir"' EXIT
 rm -rf -- "$tmp_dir"
 install -d -m 0755 "$tmp_dir"
 cp -a "$src_capture/." "$tmp_dir/"
@@ -167,6 +168,7 @@ setcap cap_net_raw,cap_net_admin=ep "$tmp_dir/StatisticsAnalysisTool.LinuxProbe"
 
 rm -rf -- "$dest_capture"
 mv -- "$tmp_dir" "$dest_capture"
+trap - EXIT
 install -d -m 0755 "$(dirname "$dest_unit")"
 install -m 0644 "$src_unit" "$dest_unit"
 EOF
@@ -181,6 +183,7 @@ DESKTOP_BIN="$HERE/usr/lib/albion-statistics-analysis/desktop/StatisticsAnalysis
 HELPER_INSTALLER="$HERE/usr/bin/install-capture-helper.sh"
 SRC_CAPTURE="$HERE/usr/libexec/albion-statistics-analysis"
 SRC_UNIT="$HERE/usr/lib/systemd/user/albion-statistics-analysis-capture.service"
+UNIT_NAME="albion-statistics-analysis-capture.service"
 
 run_privileged() {
   if ((EUID == 0)); then
@@ -194,11 +197,37 @@ run_privileged() {
   fi
 }
 
+# Stage payload outside the user FUSE mount ($HERE) because Linux FUSE denies
+# even root (EACCES) access to another user's mount without allow_root.
+run_staged_helper_installer() {
+  local action="$1"
+  local stage_dir
+  stage_dir="$(mktemp -d "${TMPDIR:-/tmp}/albion-sat-appimage-helper.XXXXXX")"
+  chmod 0755 "$stage_dir"
+  local rc=0
+  cp -a "$HELPER_INSTALLER" "$stage_dir/install-capture-helper.sh"
+  chmod 0755 "$stage_dir/install-capture-helper.sh"
+  if [[ "$action" == "install" ]]; then
+    cp -a "$SRC_CAPTURE" "$stage_dir/capture"
+    cp -a "$SRC_UNIT" "$stage_dir/$UNIT_NAME"
+    chmod -R a+rX "$stage_dir"
+    run_privileged "$stage_dir/install-capture-helper.sh" install "$stage_dir/capture" "$stage_dir/$UNIT_NAME" || rc=$?
+  else
+    run_privileged "$stage_dir/install-capture-helper.sh" uninstall || rc=$?
+  fi
+  rm -rf -- "$stage_dir"
+  return "$rc"
+}
+
 has_ready_capture_helper() {
   local probe
+  local bundled_probe="$SRC_CAPTURE/StatisticsAnalysisTool.LinuxProbe"
   local bundled_is_native=false
   if [[ ! -f "$SRC_CAPTURE/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
     bundled_is_native=true
+  fi
+  if [[ ! -f "/usr/lib/systemd/user/$UNIT_NAME" && ! -f "/usr/local/lib/systemd/user/$UNIT_NAME" ]]; then
+    return 1
   fi
   for probe in \
     /usr/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe \
@@ -206,6 +235,18 @@ has_ready_capture_helper() {
     if [[ -x "$probe" ]] && command -v getcap >/dev/null 2>&1; then
       if [[ "$bundled_is_native" == true && -f "$(dirname "$probe")/StatisticsAnalysisTool.LinuxProbe.dll" ]]; then
         continue
+      fi
+      # If managed in /usr/local/libexec (AppImage-installed), refresh when binary differs.
+      if [[ "$probe" == "/usr/local/libexec/albion-statistics-analysis/StatisticsAnalysisTool.LinuxProbe" ]] \
+        && [[ ! -L "/usr/local/libexec/albion-statistics-analysis" ]] \
+        && command -v sha256sum >/dev/null 2>&1 \
+        && [[ -f "$bundled_probe" ]]; then
+        local installed_sha bundled_sha
+        installed_sha="$(sha256sum "$probe" | awk '{print $1}')"
+        bundled_sha="$(sha256sum "$bundled_probe" | awk '{print $1}')"
+        if [[ "$installed_sha" != "$bundled_sha" ]]; then
+          continue
+        fi
       fi
       local caps
       caps="$(getcap "$probe" 2>/dev/null || true)"
@@ -217,16 +258,34 @@ has_ready_capture_helper() {
   return 1
 }
 
+install_helper_with_service_refresh() {
+  local was_active=false
+  if systemctl --user is-active --quiet "$UNIT_NAME" 2>/dev/null; then
+    was_active=true
+    systemctl --user stop "$UNIT_NAME" >/dev/null 2>&1 || true
+  fi
+  if run_staged_helper_installer install; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    if [[ "$was_active" == true ]]; then
+      systemctl --user start "$UNIT_NAME" >/dev/null 2>&1 || true
+    fi
+    return 0
+  fi
+  if [[ "$was_active" == true ]]; then
+    systemctl --user start "$UNIT_NAME" >/dev/null 2>&1 || true
+  fi
+  return 1
+}
+
 case "${1:-}" in
   --install-capture-service)
-    run_privileged "$HELPER_INSTALLER" install "$SRC_CAPTURE" "$SRC_UNIT"
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    install_helper_with_service_refresh
     echo "Installed AlbionOnline StatisticsAnalysisTool capture service."
     exit 0
     ;;
   --uninstall-capture-service)
-    systemctl --user stop albion-statistics-analysis-capture.service >/dev/null 2>&1 || true
-    run_privileged "$HELPER_INSTALLER" uninstall
+    systemctl --user stop "$UNIT_NAME" >/dev/null 2>&1 || true
+    run_staged_helper_installer uninstall
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     echo "Removed AlbionOnline StatisticsAnalysisTool capture service."
     exit 0
@@ -234,9 +293,7 @@ case "${1:-}" in
 esac
 
 if ! has_ready_capture_helper; then
-  if run_privileged "$HELPER_INSTALLER" install "$SRC_CAPTURE" "$SRC_UNIT"; then
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
-  fi
+  install_helper_with_service_refresh || true
 fi
 
 exec "$DESKTOP_BIN" "$@"

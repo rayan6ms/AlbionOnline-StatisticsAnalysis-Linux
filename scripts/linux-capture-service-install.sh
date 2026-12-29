@@ -59,7 +59,7 @@ if [[ -n "$staging_root" ]]; then
   esac
 
   mkdir -p "$staging_root"
-  if find "$staging_root" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+  if [[ -n "$(find "$staging_root" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
     echo "Staging root must be empty: $staging_root" >&2
     exit 1
   fi
@@ -153,7 +153,9 @@ sudo setcap cap_net_raw,cap_net_admin=ep "$install_root/StatisticsAnalysisTool.L
 
 installed_capabilities="$(getcap "$install_root/StatisticsAnalysisTool.LinuxProbe")"
 if [[ "$installed_capabilities" != *"cap_net_admin,cap_net_raw=ep"* \
-      && "$installed_capabilities" != *"cap_net_raw,cap_net_admin=ep"* ]]; then
+      && "$installed_capabilities" != *"cap_net_raw,cap_net_admin=ep"* \
+      && "$installed_capabilities" != *"cap_net_admin,cap_net_raw+ep"* \
+      && "$installed_capabilities" != *"cap_net_raw,cap_net_admin+ep"* ]]; then
   echo "Capture capabilities were not installed as expected: $installed_capabilities" >&2
   exit 1
 fi

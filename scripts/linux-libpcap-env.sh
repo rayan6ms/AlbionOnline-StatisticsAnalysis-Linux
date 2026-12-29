@@ -8,14 +8,16 @@ prepare_linux_libpcap_environment() {
   local system_libpcap
   system_libpcap="$(
     ldconfig -p 2>/dev/null \
-      | awk '$1 ~ /^libpcap\\.so\\.[0-9]/ && !found { found = $NF } END { if (found) print found }'
+      | awk '$1 ~ /^libpcap\.so\.[0-9]/ && !found { found = $NF } END { if (found) print found }'
   )"
 
   if [[ -z "$system_libpcap" ]]; then
     for candidate in \
       /lib64/libpcap.so.1 \
       /usr/lib64/libpcap.so.1 \
+      /usr/lib/libpcap.so.1 \
       /usr/lib/x86_64-linux-gnu/libpcap.so.0.8 \
+      /lib/x86_64-linux-gnu/libpcap.so.0.8 \
       /usr/lib/aarch64-linux-gnu/libpcap.so.0.8; do
       if [[ -e "$candidate" ]]; then
         system_libpcap="$candidate"

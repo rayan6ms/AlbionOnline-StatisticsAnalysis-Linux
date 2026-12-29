@@ -1002,8 +1002,19 @@ internal sealed class BlackMarketPanelViewModel : ViewModelBase
         }
 
         var now = _utcNowProvider();
-        _service.LoadEntries(entries, now);
-        RefreshAllRowsFromHistory();
+        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            _service.LoadEntries(entries, now);
+            RefreshAllRowsFromHistory();
+        }
+        else
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _service.LoadEntries(entries, now);
+                RefreshAllRowsFromHistory();
+            });
+        }
     }
 
     public async Task SaveToStoreAsync(CancellationToken cancellationToken = default)
@@ -2528,6 +2539,8 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
                 {
                     SavedCraftings.Add(CreateSavedCraftingRow(dto));
                 }
+
+                Volatile.Write(ref _savedCraftingsSnapshot, ordered);
             }
 
             if (Dispatcher.UIThread.CheckAccess())
@@ -2544,12 +2557,15 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         await LossExplorer.LoadFromStoreAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private CurrentSavedCraftingDto[] _savedCraftingsSnapshot = [];
+
     public async Task SaveToStoreAsync(CancellationToken cancellationToken = default)
     {
         if (_savedCraftingStore is not null)
         {
+            var snapshot = Volatile.Read(ref _savedCraftingsSnapshot);
             await _savedCraftingStore.SaveAsync(
-                    SavedCraftings.Select(x => x.Dto).ToArray(),
+                    snapshot,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -2916,15 +2932,17 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         }
 
         SelectedSavedCrafting = row;
+        var updatedSnapshot = SavedCraftings.Select(x => x.Dto).ToArray();
+        Volatile.Write(ref _savedCraftingsSnapshot, updatedSnapshot);
         if (_savedCraftingStore is not null)
         {
             await _savedCraftingStore.SaveAsync(
-                    SavedCraftings.Select(x => x.Dto).ToArray(),
+                    updatedSnapshot,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        StatusText = _translations.CraftingSaved;
+        SetStatusTextOnUi(_translations.CraftingSaved);
     }
 
     public async Task DeleteSelectedAsync(CancellationToken cancellationToken = default)
@@ -2936,15 +2954,17 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
 
         SavedCraftings.Remove(SelectedSavedCrafting);
         SelectedSavedCrafting = null;
+        var updatedSnapshot = SavedCraftings.Select(x => x.Dto).ToArray();
+        Volatile.Write(ref _savedCraftingsSnapshot, updatedSnapshot);
         if (_savedCraftingStore is not null)
         {
             await _savedCraftingStore.SaveAsync(
-                    SavedCraftings.Select(x => x.Dto).ToArray(),
+                    updatedSnapshot,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        StatusText = _translations.CraftingDeleted;
+        SetStatusTextOnUi(_translations.CraftingDeleted);
     }
 
     public async Task LoadPricesAsync(CancellationToken cancellationToken = default)
@@ -3023,7 +3043,19 @@ internal sealed class CraftingPanelViewModel : ViewModelBase
         }
         catch (Exception)
         {
-            StatusText = _translations.CraftingMarketPricesCouldNotBeLoaded;
+            SetStatusTextOnUi(_translations.CraftingMarketPricesCouldNotBeLoaded);
+        }
+    }
+
+    private void SetStatusTextOnUi(string text)
+    {
+        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            StatusText = text;
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => StatusText = text);
         }
     }
 

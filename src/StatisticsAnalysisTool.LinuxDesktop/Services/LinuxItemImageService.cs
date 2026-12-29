@@ -68,9 +68,11 @@ internal sealed class LinuxItemImageService(
         var lazy = _inFlight.GetOrAdd(
             item.UniqueName,
             _ => new Lazy<Task<IImage?>>(
-                () => Task.Run(() => LoadAndCacheAsync(item, cancellationToken)),
+                () => Task.Run(() => LoadAndCacheAsync(item, CancellationToken.None)),
                 LazyThreadSafetyMode.ExecutionAndPublication));
-        return lazy.Value;
+        return cancellationToken.CanBeCanceled
+            ? lazy.Value.WaitAsync(cancellationToken)
+            : lazy.Value;
     }
 
     public Task<IImage?> GetSpellAsync(
@@ -96,9 +98,11 @@ internal sealed class LinuxItemImageService(
         var lazy = _inFlight.GetOrAdd(
             cacheKey,
             _ => new Lazy<Task<IImage?>>(
-                () => Task.Run(() => LoadAndCacheSpellAsync(cacheKey, spellUniqueName, cancellationToken)),
+                () => Task.Run(() => LoadAndCacheSpellAsync(cacheKey, spellUniqueName, CancellationToken.None)),
                 LazyThreadSafetyMode.ExecutionAndPublication));
-        return lazy.Value;
+        return cancellationToken.CanBeCanceled
+            ? lazy.Value.WaitAsync(cancellationToken)
+            : lazy.Value;
     }
 
     public int GetCachedImageCount()
